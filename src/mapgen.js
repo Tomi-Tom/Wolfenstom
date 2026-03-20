@@ -15,7 +15,7 @@ function shuffle(arr) {
 }
 
 function dist(a, b) {
-  return Math.abs(a.x - b.x) + Math.abs(a.y - b.y);
+  return Math.sqrt((a.cx - b.cx) ** 2 + (a.cy - b.cy) ** 2);
 }
 
 function idx(x, y, w) {
@@ -138,32 +138,32 @@ function connectRooms(grid, width, height, rooms) {
     const { x, y, w, h } = room;
     const candidates = [];
 
-    // top edge
+    // top edge: place door one tile above room
     for (let dx = 0; dx < w; dx++) {
       const cx = x + dx, cy = y - 1;
       if (cy >= 0 && grid[idx(cx, cy, width)] === 0 && grid[idx(cx, y, width)] === 0) {
-        candidates.push({ x: cx, y: y });
+        candidates.push({ x: cx, y: cy });
       }
     }
-    // bottom edge
+    // bottom edge: place door one tile below room
     for (let dx = 0; dx < w; dx++) {
       const cx = x + dx, cy = y + h;
       if (cy < height && grid[idx(cx, cy, width)] === 0 && grid[idx(cx, y + h - 1, width)] === 0) {
-        candidates.push({ x: cx, y: y + h - 1 });
+        candidates.push({ x: cx, y: cy });
       }
     }
-    // left edge
+    // left edge: place door one tile left of room
     for (let dy = 0; dy < h; dy++) {
       const cx = x - 1, cy = y + dy;
       if (cx >= 0 && grid[idx(cx, cy, width)] === 0 && grid[idx(x, cy, width)] === 0) {
-        candidates.push({ x: x, y: cy });
+        candidates.push({ x: cx, y: cy });
       }
     }
-    // right edge
+    // right edge: place door one tile right of room
     for (let dy = 0; dy < h; dy++) {
       const cx = x + w, cy = y + dy;
       if (cx < width && grid[idx(cx, cy, width)] === 0 && grid[idx(x + w - 1, cy, width)] === 0) {
-        candidates.push({ x: x + w - 1, y: cy });
+        candidates.push({ x: cx, y: cy });
       }
     }
 
@@ -422,6 +422,8 @@ function placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropp
     }
   }
 
+  // Local tracking prevents duplicate weapon drops within this map.
+  // Cross-level tracking is handled by the caller via the weaponsDropped parameter.
   let weaponDroppedSet = new Set(weaponsDropped || []);
 
   for (let i = 0; i < rooms.length; i++) {
@@ -440,7 +442,17 @@ function placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropp
 
     for (let e = 0; e < enemyCount; e++) {
       const pos = findSpot(room, 1, 30);
-      entities.push({ type: 'enemy', subtype: enemySubtype(room), x: pos.x, y: pos.y });
+      let subtype;
+      if (t === 'empty') {
+        subtype = 0; // grunt
+      } else if (t === 'trap') {
+        subtype = Math.random() < 0.5 ? 1 : 2; // hussar or sniper
+      } else if (t === 'exit') {
+        subtype = Math.random() < 0.5 ? 1 : 2; // sniper or hussar
+      } else {
+        subtype = enemySubtype(room);
+      }
+      entities.push({ type: 'enemy', subtype, x: pos.x, y: pos.y });
     }
 
     // pickups
@@ -483,7 +495,10 @@ function validate(grid, width, height, rooms, spawnIdx, entities) {
   // spawn cell must be 0
   if (grid[idx(spawn.cx, spawn.cy, width)] !== 0) return false;
 
-  // BFS from spawn on grid (treat 0,2,3,4 as passable)
+  // BFS from spawn on grid (treat 0,2,3,4 as passable).
+  // Simplification: locked doors (cell 3) are treated as passable here because
+  // full key-ordering validation is complex and the generation already places
+  // keys before their corresponding doors along the critical path.
   const visited = new Uint8Array(width * height);
   const q = [spawn.cx + spawn.cy * width];
   visited[q[0]] = 1;
