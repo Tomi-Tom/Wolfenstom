@@ -1135,14 +1135,14 @@ function explodeBarrel(barrel) {
     const dx = e.x - barrel.x, dz = e.z - barrel.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
     if (dist < 8) {
-      const dmg = Math.floor(70 * (1 - dist / 8));
+      const dmg = Math.floor(150 * (1 - dist / 8));
       hitEnemy(e, dmg, false);
     }
   });
   // Damage player if close
   const pdx = player.x - barrel.x, pdz = player.y - barrel.z;
   const pdist = Math.sqrt(pdx * pdx + pdz * pdz);
-  if (pdist < 6) damagePlayer(Math.floor(40 * (1 - pdist / 6)));
+  if (pdist < 6) damagePlayer(Math.floor(80 * (1 - pdist / 6)));
   // Chain — explode nearby barrels
   barrels.forEach(b => {
     if (b.exploded) return;
