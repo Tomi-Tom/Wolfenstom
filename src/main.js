@@ -45,6 +45,23 @@ const WEAPONS = [
 ];
 
 // ═══════════════════════════════════════════
+// SECTION: BIOMES
+// ═══════════════════════════════════════════
+const BIOMES = [
+  { name: 'Foundry', fog: 0x0a0402, ambient: 0x9a5a28, ambientI: 0.9, lamp: 0xe8a030, wallTint: '#1e1610', floorTint: '#15100a' },
+  { name: 'Laboratory', fog: 0x020408, ambient: 0x4a6a9a, ambientI: 1.0, lamp: 0x5588cc, wallTint: '#101820', floorTint: '#0a1018' },
+  { name: 'Catacombs', fog: 0x040802, ambient: 0x4a8a3a, ambientI: 0.7, lamp: 0x44aa44, wallTint: '#121a10', floorTint: '#0a120a' },
+  { name: 'Void', fog: 0x060208, ambient: 0x6a3a8a, ambientI: 0.8, lamp: 0x8844cc, wallTint: '#14101a', floorTint: '#0c0a14' },
+  { name: 'Inferno', fog: 0x0a0200, ambient: 0xaa4420, ambientI: 1.1, lamp: 0xff6622, wallTint: '#1a0e08', floorTint: '#120a06' },
+  { name: 'Abyss', fog: 0x020202, ambient: 0x505050, ambientI: 0.5, lamp: 0x888888, wallTint: '#101010', floorTint: '#0a0a0a' },
+];
+
+function getBiome(level) {
+  const biomeIdx = Math.floor(level / 5) % BIOMES.length;
+  return BIOMES[biomeIdx];
+}
+
+// ═══════════════════════════════════════════
 // SECTION: MAP DATA
 // ═══════════════════════════════════════════
 // Legend: 0=empty, 1=wall, 2=door, 3=locked door(gold key), 4=exit
@@ -131,7 +148,43 @@ const player = {
   canShoot: true,
   stamina: 100,
   sprinting: false,
+  dashCooldown: 0,
+  dashTimer: 0,
+  dashDirX: 0,
+  dashDirZ: 0,
 };
+
+// ═══════════════════════════════════════════
+// SECTION: SCREEN SHAKE
+// ═══════════════════════════════════════════
+let screenShake = { intensity: 0, duration: 0, timer: 0 };
+
+function triggerShake(intensity, duration) {
+  screenShake.intensity = Math.max(screenShake.intensity, intensity);
+  screenShake.duration = Math.max(screenShake.duration, duration);
+  screenShake.timer = screenShake.duration;
+}
+
+// ═══════════════════════════════════════════
+// SECTION: SCORE COMBO SYSTEM
+// ═══════════════════════════════════════════
+let combo = { count: 0, timer: 0, multiplier: 1 };
+
+function addKillScore(baseScore) {
+  combo.count++;
+  combo.timer = 3.0 + (game.comboTimerBonus || 0);
+  combo.multiplier = Math.min(combo.count, 5); // x1 to x5
+  const points = baseScore * combo.multiplier;
+  game.score += points;
+  if (combo.multiplier >= 2) showMessage('COMBO x' + combo.multiplier + ' +' + points);
+}
+
+function updateCombo(dt) {
+  if (combo.timer > 0) {
+    combo.timer -= dt;
+    if (combo.timer <= 0) { combo.count = 0; combo.multiplier = 1; }
+  }
+}
 
 let enemies = [];
 let pickups = [];
@@ -555,6 +608,7 @@ function clearLevel() {
   projectiles = [];
   particles = [];
   doors = [];
+  barrels = [];
 }
 
 function buildLevel(levelIdx, floorIdx) {
@@ -572,7 +626,11 @@ function buildLevel(levelIdx, floorIdx) {
   const W = map.width;
   const H = map.height;
 
-  scene.add(new THREE.AmbientLight(0x9a5a28, 0.9));
+  // Apply biome
+  const biome = getBiome(levelIdx);
+  scene.fog = new THREE.FogExp2(biome.fog, CFG.FOG_DENSITY);
+  scene.background = new THREE.Color(biome.fog);
+  scene.add(new THREE.AmbientLight(biome.ambient, biome.ambientI));
 
   // Floor
   const floorGeo = new THREE.PlaneGeometry(W * T, H * T);
@@ -679,7 +737,7 @@ function buildLevel(levelIdx, floorIdx) {
     const roll = Math.random();
     const behavior = roll < 0.15 ? 'dead' : roll < 0.30 ? 'flicker' : 'normal';
     const startIntensity = behavior === 'dead' ? 0 : 60;
-    const light = new THREE.PointLight(0xe8a030, startIntensity, T * 6);
+    const light = new THREE.PointLight(biome.lamp, startIntensity, T * 6);
     light.position.set(pos.x, T * 0.75, pos.z);
     scene.add(light);
     lampLights.push({ light, behavior });
@@ -699,6 +757,7 @@ function buildLevel(levelIdx, floorIdx) {
     else if (ent.type === 'ammo') spawnPickup('ammo', ex, ez);
     else if (ent.type === 'weapon') spawnPickup('weapon', ex, ez, ent.weaponId);
     else if (ent.type === 'key') spawnPickup('key', ex, ez);
+    else if (ent.type === 'barrel') spawnBarrel(ex, ez);
   });
 
   // Steam particles
@@ -814,7 +873,11 @@ function spawnEnemy(subtype, x, z) {
   hbGroup.visible = false;
   mesh.add(hbGroup);
 
-  enemies.push({ mesh, subtype, x, z, health: et.health, maxHealth: et.health, speed: et.speed, damage: et.damage, attackRate: et.attackRate, attackTimer: 0, state: 'patrol', patrolAngle: Math.random() * Math.PI * 2, patrolTimer: 0, alertTimer: 0, deathTimer: 0, hitTimer: 0, hbGroup, hbFill, hbShowTimer: 0 });
+  // Scale enemy stats by level (+5% per level)
+  const scale = 1 + game.level * 0.05;
+  const scaledHealth = Math.ceil(et.health * scale);
+  const scaledDamage = Math.ceil(et.damage * scale);
+  enemies.push({ mesh, subtype, x, z, health: scaledHealth, maxHealth: scaledHealth, speed: et.speed, damage: scaledDamage, attackRate: et.attackRate, attackTimer: 0, state: 'patrol', patrolAngle: Math.random() * Math.PI * 2, patrolTimer: 0, alertTimer: 0, deathTimer: 0, hitTimer: 0, hbGroup, hbFill, hbShowTimer: 0 });
 }
 
 // ═══════════════════════════════════════════
@@ -848,6 +911,65 @@ function spawnPickup(type, x, z, extra) {
   group.position.set(x, type === 'key' ? 1.2 : 0.3, z);
   scene.add(group);
   pickups.push({ mesh: group, type, extra, x, z, bobPhase: Math.random() * Math.PI * 2, collected: false });
+}
+
+// ═══════════════════════════════════════════
+// SECTION: EXPLOSIVE BARRELS
+// ═══════════════════════════════════════════
+let barrels = [];
+
+function spawnBarrel(x, z) {
+  const group = new THREE.Group();
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.9, 8), new THREE.MeshLambertMaterial({ color: 0x8a2a0a }));
+  body.position.y = 0.45; group.add(body);
+  // Metal bands
+  [-0.15, 0.15].forEach(yo => {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.03, 6, 12), new THREE.MeshLambertMaterial({ color: 0x444444 }));
+    band.rotation.x = Math.PI / 2; band.position.y = 0.45 + yo; group.add(band);
+  });
+  // Danger symbol glow
+  const glow = new THREE.PointLight(0xff4400, 8, 3);
+  glow.position.y = 0.5; group.add(glow);
+  group.position.set(x, 0, z);
+  scene.add(group);
+  barrels.push({ mesh: group, x, z, health: 15, exploded: false });
+}
+
+function explodeBarrel(barrel) {
+  if (barrel.exploded) return;
+  barrel.exploded = true;
+  scene.remove(barrel.mesh);
+  playSound('cannon');
+  triggerShake(0.03, 0.4);
+  // Visual explosion
+  spawnParticles(barrel.x, 1.0, barrel.z, 20, CFG.COLORS.ember, 5, 1.0);
+  spawnParticles(barrel.x, 0.5, barrel.z, 10, 0xffaa00, 4, 0.8);
+  // Fire sphere
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff6622, transparent: true, opacity: 0.6 });
+  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 8), fireMat);
+  fire.position.set(barrel.x, 1, barrel.z);
+  scene.add(fire);
+  particles.push({ mesh: fire, type: 'steam', vx: 0, vy: 0.3, vz: 0, life: 0.5, maxLife: 0.5, expanding: true });
+  // Damage nearby enemies
+  enemies.forEach(e => {
+    if (e.state === 'dead') return;
+    const dx = e.x - barrel.x, dz = e.z - barrel.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist < 5) {
+      const dmg = Math.floor(50 * (1 - dist / 5));
+      hitEnemy(e, dmg, false);
+    }
+  });
+  // Damage player if close
+  const pdx = player.x - barrel.x, pdz = player.y - barrel.z;
+  const pdist = Math.sqrt(pdx * pdx + pdz * pdz);
+  if (pdist < 4) damagePlayer(Math.floor(30 * (1 - pdist / 4)));
+  // Chain — explode nearby barrels
+  barrels.forEach(b => {
+    if (b.exploded) return;
+    const bx = b.x - barrel.x, bz = b.z - barrel.z;
+    if (Math.sqrt(bx * bx + bz * bz) < 4) setTimeout(() => explodeBarrel(b), 100 + Math.random() * 200);
+  });
 }
 
 // ═══════════════════════════════════════════
@@ -1151,9 +1273,16 @@ function raycast(ox, oz, angle, maxDist) {
         // Head zone: enemy head is at ~1.7-2.1 world units (scaled by enemy type)
         const et = ENEMY_TYPES[e.subtype];
         const headY = 1.85 * et.scale;
-        const headshot = hitY > headY - 0.25 && hitY < headY + 0.35;
+        const hsBonus = 1 + (game.headshotBonus || 0);
+        const headshot = hitY > headY - 0.25 * hsBonus && hitY < headY + 0.35 * hsBonus;
         return { type: 'enemy', enemy: e, dist, headshot };
       }
+    }
+    // Check barrels
+    for (const b of barrels) {
+      if (b.exploded) continue;
+      const bx = b.x - cx, bz = b.z - cz;
+      if (bx * bx + bz * bz < 0.5) return { type: 'barrel', barrel: b, dist };
     }
     if (!isWalkable(cx, cz)) return { type: 'wall', x: cx, z: cz, dist };
   }
@@ -1222,6 +1351,10 @@ function shoot() {
     if (hit) {
       if (hit.type === 'enemy') {
         hitEnemy(hit.enemy, w.damage, hit.headshot);
+      } else if (hit.type === 'barrel') {
+        hit.barrel.health -= w.damage;
+        spawnImpactSparks(hit.barrel.x, 0.8, hit.barrel.z);
+        if (hit.barrel.health <= 0) explodeBarrel(hit.barrel);
       } else if (hit.type === 'wall') {
         spawnImpactSparks(hit.x, 1.0, hit.z);
       }
@@ -1348,10 +1481,11 @@ function killEnemy(enemy) {
   enemy.state = 'dead';
   enemy.deathTimer = 1.5;
   enemy.hbGroup.visible = false;
-  game.score += (enemy.subtype + 1) * 100;
+  addKillScore((enemy.subtype + 1) * 100);
   game.kills++;
   playSound('enemy_death');
   spawnDeathEffect(enemy.x, enemy.z);
+  triggerShake(0.015, 0.2);
 }
 
 // ═══════════════════════════════════════════
@@ -1462,6 +1596,21 @@ function updateHUD() {
   // Low health
   const lowHealthEl = document.getElementById('low-health-overlay');
   lowHealthEl.style.opacity = player.health < 30 ? (0.3 + Math.sin(Date.now() * 0.005) * 0.15) : '0';
+
+  // Dash cooldown
+  const dashPct = player.dashCooldown > 0 ? 1 - (player.dashCooldown / 1.5) : 1;
+  document.getElementById('hud-dash-fill').style.width = (dashPct * 100) + '%';
+  document.getElementById('hud-dash-fill').style.background = dashPct >= 1 ? 'linear-gradient(90deg, #44cc88, #88ffbb)' : 'linear-gradient(90deg, #555, #777)';
+
+  // Combo
+  const comboEl = document.getElementById('hud-combo');
+  if (combo.multiplier >= 2) {
+    comboEl.textContent = 'x' + combo.multiplier;
+    comboEl.style.opacity = '1';
+    comboEl.style.fontSize = (1.2 + combo.multiplier * 0.15) + 'rem';
+  } else {
+    comboEl.style.opacity = '0';
+  }
 
   // Weapon name
   document.getElementById('hud-weapon-name').textContent = WEAPONS[player.currentWeapon].name;
@@ -1649,6 +1798,8 @@ function updateEnemies(dt) {
 }
 
 function damagePlayer(amount) {
+  // Dash i-frames — invincible during dash
+  if (player.dashTimer > 0) return;
   player.health -= amount;
   playSound('hit');
   const flash = document.getElementById('damage-flash');
@@ -1835,6 +1986,47 @@ function levelComplete() {
 }
 
 // ═══════════════════════════════════════════
+// SECTION: UPGRADE SYSTEM
+// ═══════════════════════════════════════════
+const ALL_UPGRADES = [
+  { id: 'dmg', icon: '\u2694', name: 'BRASS ROUNDS', desc: '+25% weapon damage', apply: () => { WEAPONS.forEach(w => w.damage = Math.ceil(w.damage * 1.25)); } },
+  { id: 'hp', icon: '\u2764', name: 'IRON PLATING', desc: '+30 max health', apply: () => { CFG.MAX_HEALTH += 30; player.health = Math.min(player.health + 30, CFG.MAX_HEALTH); } },
+  { id: 'speed', icon: '\u26A1', name: 'STEAM PISTONS', desc: '+15% move speed', apply: () => { CFG.MOVE_SPEED *= 1.15; } },
+  { id: 'regen', icon: '\u2728', name: 'AETHER SIPHON', desc: 'Passive HP regen (1/s)', apply: () => { game.hasRegen = true; } },
+  { id: 'ammo', icon: '\u25CF', name: 'DEEP MAGAZINES', desc: '+50% ammo capacity', apply: () => { WEAPONS.forEach(w => w.ammoMax = Math.ceil(w.ammoMax * 1.5)); player.ammo = player.ammo.map((a, i) => Math.min(a, WEAPONS[i].ammoMax)); } },
+  { id: 'firerate', icon: '\u2604', name: 'GEAR OVERCLOCK', desc: '+20% fire rate', apply: () => { WEAPONS.forEach(w => w.fireRate *= 0.8); } },
+  { id: 'stamina', icon: '\u2615', name: 'PRESSURE TANK', desc: '+50% stamina capacity', apply: () => { /* stamina max is 100, we'll track a multiplier */ game.staminaMult = (game.staminaMult || 1) * 1.5; } },
+  { id: 'dash', icon: '\u27A4', name: 'FLASH STEP', desc: '-40% dash cooldown', apply: () => { game.dashCdMult = (game.dashCdMult || 1) * 0.6; } },
+  { id: 'headshot', icon: '\u2620', name: 'PRECISION GEARS', desc: 'Headshot zone +40% bigger', apply: () => { game.headshotBonus = (game.headshotBonus || 0) + 0.4; } },
+  { id: 'combo', icon: '\u2605', name: 'CHAIN REACTION', desc: 'Combo timer +2s', apply: () => { game.comboTimerBonus = (game.comboTimerBonus || 0) + 2; } },
+];
+
+function showUpgradeScreen() {
+  game.state = 'upgrading';
+  document.getElementById('upgrade-screen').style.display = 'flex';
+
+  // Pick 3 random upgrades
+  const shuffled = [...ALL_UPGRADES].sort(() => Math.random() - 0.5);
+  const choices = shuffled.slice(0, 3);
+
+  const container = document.getElementById('upgrade-choices');
+  container.innerHTML = '';
+  choices.forEach(upg => {
+    const card = document.createElement('div');
+    card.className = 'upgrade-card';
+    card.innerHTML = `<div class="uc-icon">${upg.icon}</div><div class="uc-name">${upg.name}</div><div class="uc-desc">${upg.desc}</div>`;
+    card.addEventListener('click', () => {
+      upg.apply();
+      document.getElementById('upgrade-screen').style.display = 'none';
+      showMessage('UPGRADED: ' + upg.name);
+      playSound('pickup');
+      nextLevel();
+    });
+    container.appendChild(card);
+  });
+}
+
+// ═══════════════════════════════════════════
 // SECTION: GAME LOOP
 // ═══════════════════════════════════════════
 let footstepTimer = 0;
@@ -1865,6 +2057,26 @@ function update(dt) {
     player.stamina = Math.min(100, player.stamina + regenRate * dt);
   }
   if (player.stamina <= 0) player.sprinting = false;
+
+  // Dash logic — Space to dash in movement direction
+  player.dashCooldown = Math.max(0, player.dashCooldown - dt);
+  if (inputKeys['Space'] && player.dashCooldown <= 0 && player.stamina >= 20 && moving) {
+    const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
+    player.dashDirX = moveX / len;
+    player.dashDirZ = moveZ / len;
+    player.dashTimer = 0.15;
+    player.dashCooldown = 1.5 * (game.dashCdMult || 1);
+    player.stamina -= 20;
+    triggerShake(0.01, 0.1);
+    playSound('footstep');
+  }
+  if (player.dashTimer > 0) {
+    player.dashTimer -= dt;
+    const dashSpeed = 30 * dt; // very fast
+    const result = moveWithCollision(player.x, player.y, player.dashDirX * dashSpeed, player.dashDirZ * dashSpeed);
+    player.x = result.x; player.y = result.z;
+  }
+
 
   if (moving) {
     const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
@@ -1906,8 +2118,17 @@ function update(dt) {
   const cameraBobY = player.bobActive ? Math.sin(player.bobPhase * 2) * 0.04 : 0;
   // Subtle horror tremor — always present, stronger at low health
   const fearFactor = 1 + (1 - player.health / CFG.MAX_HEALTH) * 3;
-  const tremX = (Math.random() - 0.5) * 0.003 * fearFactor;
-  const tremY = (Math.random() - 0.5) * 0.003 * fearFactor;
+  let tremX = (Math.random() - 0.5) * 0.003 * fearFactor;
+  let tremY = (Math.random() - 0.5) * 0.003 * fearFactor;
+  // Screen shake overlay
+  if (screenShake.timer > 0) {
+    screenShake.timer -= dt;
+    const shakePct = screenShake.timer / screenShake.duration;
+    const shakeAmt = screenShake.intensity * shakePct;
+    tremX += (Math.random() - 0.5) * shakeAmt;
+    tremY += (Math.random() - 0.5) * shakeAmt;
+    if (screenShake.timer <= 0) { screenShake.intensity = 0; screenShake.duration = 0; }
+  }
   camera.position.set(player.x, CFG.PLAYER_HEIGHT + cameraBobY, player.y);
   camera.rotation.set(player.pitch + tremY, -player.angle + tremX, 0, 'YXZ');
 
@@ -1944,6 +2165,12 @@ function update(dt) {
   updateProjectiles(dt);
   updateParticles(dt);
   updateDamageNumbers(dt);
+  updateCombo(dt);
+
+  // Passive regen upgrade
+  if (game.hasRegen && player.health < CFG.MAX_HEALTH) {
+    player.health = Math.min(CFG.MAX_HEALTH, player.health + 1 * dt);
+  }
   if (hitMarkerTimer > 0) hitMarkerTimer -= dt;
   checkExit();
 
@@ -1964,7 +2191,13 @@ function animate() {
 function startGame() {
   game.state = 'playing'; game.level = 0; game.score = 0; game.timer = 0; game.totalTimer = 0; game.kills = 0; game.totalKills = 0;
   game.weaponsDropped = [];
+  game.hasRegen = false;
+  game.dashCdMult = 1;
+  game.headshotBonus = 0;
+  game.comboTimerBonus = 0;
+  game.staminaMult = 1;
   currentMapData = null;
+  combo.count = 0; combo.timer = 0; combo.multiplier = 1;
   player.health = CFG.MAX_HEALTH; player.weapons = [true, false, false]; player.currentWeapon = 0; player.ammo = [12, 0, 0]; player.keys = 0; player.shootTimer = 0; player.stamina = 100; player.sprinting = false;
   buildLevel(0); buildWeaponModels();
   document.getElementById('splash-screen').style.display = 'none';
@@ -2018,7 +2251,10 @@ function resumeGame() {
 document.getElementById('btn-play').addEventListener('click', () => { if (audioCtx.state === 'suspended') audioCtx.resume(); startGame(); });
 document.getElementById('btn-controls').addEventListener('click', () => { const info = document.getElementById('controls-info'); info.style.display = info.style.display === 'none' ? 'block' : 'none'; });
 document.getElementById('btn-restart').addEventListener('click', restartGame);
-document.getElementById('btn-next-level').addEventListener('click', nextLevel);
+document.getElementById('btn-next-level').addEventListener('click', () => {
+  document.getElementById('level-complete-screen').style.display = 'none';
+  showUpgradeScreen();
+});
 document.getElementById('btn-win-restart').addEventListener('click', restartGame);
 document.getElementById('btn-resume').addEventListener('click', resumeGame);
 document.getElementById('btn-pause-restart').addEventListener('click', restartGame);

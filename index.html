@@ -59,8 +59,15 @@
     <div id="hud-stamina"><div id="hud-stamina-fill"></div></div>
     <!-- Keys -->
     <div id="hud-keys"></div>
+    <!-- Dash cooldown -->
+    <div id="hud-dash">
+      <div id="hud-dash-fill"></div>
+      <div id="hud-dash-label">DASH</div>
+    </div>
     <!-- Spacer -->
     <div style="flex:1"></div>
+    <!-- Combo -->
+    <div id="hud-combo"></div>
     <!-- Weapon + Ammo -->
     <div id="hud-weapon-block">
       <div id="hud-weapon-name">AETHER PISTOL</div>
@@ -91,6 +98,12 @@
   <h1>SECTOR CLEARED</h1>
   <div class="screen-stats" id="level-stats"></div>
   <button class="screen-btn" id="btn-next-level">NEXT SECTOR</button>
+</div>
+
+<div id="upgrade-screen">
+  <h1>UPGRADE</h1>
+  <div class="upgrade-subtitle">Choose your enhancement</div>
+  <div id="upgrade-choices"></div>
 </div>
 
 <div id="win-screen">

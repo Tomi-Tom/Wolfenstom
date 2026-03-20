@@ -399,6 +399,17 @@ function placeEntities(grid, W, H, rooms, level, spawnIdx, weaponsDropped) {
     } else if (t === 'key_room') {
       entities.push({ type: 'key', ...findSpot(room, 1) });
     }
+
+    // Explosive barrels — 30% chance in arena/trap rooms, 10% elsewhere (not spawn)
+    if (t !== 'spawn') {
+      const barrelChance = (t === 'arena' || t === 'trap') ? 0.3 : 0.1;
+      if (Math.random() < barrelChance) {
+        const barrelCount = t === 'arena' ? randomInt(1, 3) : 1;
+        for (let b = 0; b < barrelCount; b++) {
+          entities.push({ type: 'barrel', ...findSpot(room, 1) });
+        }
+      }
+    }
   }
   return entities;
 }

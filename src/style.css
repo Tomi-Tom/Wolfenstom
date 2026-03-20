@@ -248,6 +248,38 @@ body {
   display: flex; gap: 4px;
 }
 
+/* Dash indicator */
+#hud-dash {
+  width: 50px; height: 20px;
+  background: rgba(30,22,16,0.7);
+  border: 1px solid rgba(155,94,42,0.4);
+  border-radius: 3px;
+  overflow: hidden;
+  position: relative;
+}
+#hud-dash-fill {
+  height: 100%; width: 100%;
+  background: linear-gradient(90deg, #44cc88, #88ffbb);
+  border-radius: 2px;
+  transition: width 0.05s;
+}
+#hud-dash-label {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.55rem; color: var(--void);
+  font-weight: bold;
+}
+
+/* Combo display */
+#hud-combo {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 1.2rem; color: var(--ember);
+  text-shadow: 0 0 10px rgba(255,107,26,0.5);
+  min-width: 80px; text-align: center;
+  opacity: 0; transition: opacity 0.2s;
+}
+
 /* Weapon block (right side) */
 #hud-weapon-block {
   text-align: right;
@@ -425,6 +457,53 @@ body {
   color: var(--brass);
   font-size: 0.9rem;
   animation: pulse 2s ease-in-out infinite;
+}
+
+#upgrade-screen {
+  position: fixed; inset: 0;
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 2000;
+  background: rgba(5,2,0,0.92);
+}
+#upgrade-screen h1 {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 2.5rem; color: var(--burnished);
+  text-shadow: 0 0 25px rgba(245,208,122,0.4);
+}
+.upgrade-subtitle {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--copper); font-size: 0.9rem;
+  margin: 0.5rem 0 1.5rem;
+}
+#upgrade-choices {
+  display: flex; gap: 1.5rem; flex-wrap: wrap;
+  justify-content: center;
+}
+.upgrade-card {
+  background: rgba(30,22,16,0.8);
+  border: 2px solid var(--brass);
+  padding: 1.2rem 1.5rem;
+  text-align: center; min-width: 180px;
+  cursor: pointer; pointer-events: all;
+  transition: all 0.2s;
+}
+.upgrade-card:hover {
+  border-color: var(--burnished);
+  box-shadow: 0 0 25px rgba(245,208,122,0.3);
+  transform: translateY(-4px);
+}
+.upgrade-card .uc-icon {
+  font-size: 2rem; margin-bottom: 0.5rem;
+}
+.upgrade-card .uc-name {
+  font-family: 'Cinzel Decorative', cursive;
+  color: var(--gold); font-size: 1rem;
+}
+.upgrade-card .uc-desc {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--copper); font-size: 0.7rem;
+  margin-top: 0.4rem; line-height: 1.4;
 }
 
 #death-screen, #win-screen, #level-complete-screen, #pause-screen {
