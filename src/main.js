@@ -179,6 +179,7 @@ function addKillScore(baseScore) {
   const points = baseScore * combo.multiplier;
   game.score += points;
   if (combo.multiplier >= 2) showMessage('COMBO x' + combo.multiplier + ' +' + points);
+  return points;
 }
 
 function updateCombo(dt) {
@@ -662,6 +663,13 @@ function clearLevel() {
   doors = [];
   barrels = [];
   wallDecorGears = [];
+  impactDecals.forEach(d => { scene.remove(d.mesh); d.mesh.geometry.dispose(); d.mesh.material.dispose(); });
+  impactDecals.length = 0;
+  dmgIndicators.forEach(d => d.el.remove());
+  dmgIndicators.length = 0;
+  killFeedEntries.forEach(e => e.el.remove());
+  killFeedEntries.length = 0;
+  muzzleLight = null;
 }
 
 function buildLevel(levelIdx, floorIdx) {
@@ -1518,6 +1526,7 @@ function shoot() {
   player.shootTimer = w.fireRate;
   weaponRecoil = 0.08;
   muzzleFlash.material.opacity = 0.9;
+  flashMuzzleLight();
   if (player.currentWeapon === 0) playSound('pistol');
   else if (player.currentWeapon === 1) playSound('repeater');
   else playSound('cannon');
@@ -1536,6 +1545,7 @@ function shoot() {
         if (hit.barrel.health <= 0) explodeBarrel(hit.barrel);
       } else if (hit.type === 'wall') {
         spawnImpactSparks(hit.x, 1.0, hit.z);
+        spawnImpactDecal(hit.x, 1.0, hit.z);
       }
     }
   } else {
@@ -1552,6 +1562,7 @@ function shoot() {
 function hitEnemy(enemy, damage, headshot) {
   const finalDamage = headshot ? Math.floor(damage * 3) : damage;
   enemy.health -= finalDamage;
+  enemy._lastHitWasHeadshot = !!headshot;
   enemy.state = 'chase';
   enemy.alertTimer = 5;
   enemy.hitTimer = headshot ? 0.25 : 0.15;
@@ -1660,11 +1671,14 @@ function killEnemy(enemy) {
   enemy.state = 'dead';
   enemy.deathTimer = 1.5;
   enemy.hbGroup.visible = false;
-  addKillScore((enemy.subtype + 1) * 100);
+  const pts = addKillScore((enemy.subtype + 1) * 100);
   game.kills++;
   playSound('enemy_death');
   spawnDeathEffect(enemy.x, enemy.z);
   triggerShake(0.015, 0.2);
+  const etName = ENEMY_TYPES[enemy.subtype].name;
+  const hs = enemy._lastHitWasHeadshot;
+  addKillFeedEntry((hs ? 'HEADSHOT ' : '') + etName + ' +' + pts, hs);
 }
 
 // ═══════════════════════════════════════════
@@ -1999,7 +2013,7 @@ function updateEnemies(dt) {
       if (e.attackTimer <= 0) {
         e.attackTimer = e.attackRate;
         const hit = raycast(e.x, e.z, angleToPlayer, dist + 1);
-        if (!hit || (hit.type === 'enemy' && hit.enemy !== e) || hit.dist >= dist - 0.5) damagePlayer(e.damage);
+        if (!hit || (hit.type === 'enemy' && hit.enemy !== e) || hit.dist >= dist - 0.5) damagePlayer(e.damage, e.x, e.z);
       }
       if (dist > CFG.ENEMY_ATTACK_RANGE * 1.5) e.state = 'chase';
     }
@@ -2026,14 +2040,13 @@ function updateEnemies(dt) {
   });
 }
 
-function damagePlayer(amount) {
-  // Dash i-frames — invincible during dash
+function damagePlayer(amount, fromX, fromZ) {
   if (player.dashTimer > 0) return;
   player.health -= amount;
   playSound('hit');
-  const flash = DOM.damageFlash;
-  flash.style.opacity = '0.3';
-  setTimeout(() => flash.style.opacity = '0', 100);
+  DOM.damageFlash.style.opacity = '0.3';
+  setTimeout(() => DOM.damageFlash.style.opacity = '0', 100);
+  if (fromX !== undefined) showDamageDirection(fromX, fromZ);
   if (player.health <= 0) { player.health = 0; playerDeath(); }
 }
 
@@ -2259,6 +2272,145 @@ function showUpgradeScreen() {
 }
 
 // ═══════════════════════════════════════════
+// SECTION: KILL FEED
+// ═══════════════════════════════════════════
+const killFeedEl = document.getElementById('kill-feed');
+const killFeedEntries = [];
+
+function addKillFeedEntry(text, isHeadshot) {
+  const el = document.createElement('div');
+  el.className = 'kill-entry' + (isHeadshot ? ' headshot' : '');
+  el.textContent = text;
+  killFeedEl.appendChild(el);
+  killFeedEntries.push({ el, timer: 4.0 });
+  // Max 5 entries
+  while (killFeedEntries.length > 5) {
+    const old = killFeedEntries.shift();
+    old.el.remove();
+  }
+}
+
+function updateKillFeed(dt) {
+  for (let i = killFeedEntries.length - 1; i >= 0; i--) {
+    killFeedEntries[i].timer -= dt;
+    if (killFeedEntries[i].timer < 1) killFeedEntries[i].el.style.opacity = killFeedEntries[i].timer;
+    if (killFeedEntries[i].timer <= 0) {
+      killFeedEntries[i].el.remove();
+      killFeedEntries.splice(i, 1);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// SECTION: DAMAGE DIRECTION INDICATORS
+// ═══════════════════════════════════════════
+const dmgIndicators = [];
+
+function showDamageDirection(enemyX, enemyZ) {
+  // Compute relative angle from player to attacker
+  const dx = enemyX - player.x;
+  const dz = enemyZ - player.y;
+  const attackAngle = Math.atan2(dx, -dz);
+  let relAngle = attackAngle - player.angle;
+  while (relAngle > Math.PI) relAngle -= Math.PI * 2;
+  while (relAngle < -Math.PI) relAngle += Math.PI * 2;
+
+  // Create indicator element
+  const el = document.createElement('div');
+  el.style.cssText = `position:absolute;width:80px;height:10px;background:linear-gradient(90deg,transparent,rgba(255,40,20,0.8));opacity:0.9;transition:opacity 0.3s;pointer-events:none;`;
+
+  // Position based on relative angle
+  const cx = window.innerWidth / 2, cy = window.innerHeight / 2;
+  const radius = Math.min(cx, cy) * 0.7;
+  const screenAngle = -relAngle + Math.PI / 2; // adjust for screen coords
+  el.style.left = (cx + Math.cos(screenAngle) * radius - 40) + 'px';
+  el.style.top = (cy - Math.sin(screenAngle) * radius - 5) + 'px';
+  el.style.transform = `rotate(${-relAngle}rad)`;
+
+  document.getElementById('damage-indicators').appendChild(el);
+  dmgIndicators.push({ el, timer: 1.0 });
+}
+
+function updateDamageIndicators(dt) {
+  for (let i = dmgIndicators.length - 1; i >= 0; i--) {
+    dmgIndicators[i].timer -= dt;
+    if (dmgIndicators[i].timer < 0.5) dmgIndicators[i].el.style.opacity = dmgIndicators[i].timer * 2;
+    if (dmgIndicators[i].timer <= 0) {
+      dmgIndicators[i].el.remove();
+      dmgIndicators.splice(i, 1);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// SECTION: MUZZLE LIGHT + IMPACT DECALS
+// ═══════════════════════════════════════════
+let muzzleLight = null;
+
+function flashMuzzleLight() {
+  if (!muzzleLight) {
+    muzzleLight = new THREE.PointLight(0xffaa44, 0, 8);
+    scene.add(muzzleLight);
+  }
+  muzzleLight.position.set(player.x, CFG.PLAYER_HEIGHT, player.y);
+  muzzleLight.intensity = 120;
+}
+
+function updateMuzzleLight(dt) {
+  if (muzzleLight && muzzleLight.intensity > 0) {
+    muzzleLight.intensity -= 800 * dt;
+    if (muzzleLight.intensity < 0) muzzleLight.intensity = 0;
+  }
+}
+
+const impactDecals = [];
+
+function spawnImpactDecal(x, y, z) {
+  const decal = new THREE.Mesh(
+    new THREE.CircleGeometry(0.1 + Math.random() * 0.1, 6),
+    new THREE.MeshBasicMaterial({ color: 0x111111, transparent: true, opacity: 0.6, side: THREE.DoubleSide })
+  );
+  // Random orientation facing outward
+  decal.position.set(x + (Math.random() - 0.5) * 0.1, y, z + (Math.random() - 0.5) * 0.1);
+  decal.rotation.set(Math.random() * Math.PI, Math.random() * Math.PI, 0);
+  scene.add(decal);
+  impactDecals.push({ mesh: decal, timer: 8.0 });
+  // Cap decals
+  while (impactDecals.length > 30) {
+    const old = impactDecals.shift();
+    scene.remove(old.mesh);
+    old.mesh.geometry.dispose();
+    old.mesh.material.dispose();
+  }
+}
+
+function updateImpactDecals(dt) {
+  for (let i = impactDecals.length - 1; i >= 0; i--) {
+    impactDecals[i].timer -= dt;
+    if (impactDecals[i].timer < 2) impactDecals[i].mesh.material.opacity = impactDecals[i].timer / 2 * 0.6;
+    if (impactDecals[i].timer <= 0) {
+      scene.remove(impactDecals[i].mesh);
+      impactDecals[i].mesh.geometry.dispose();
+      impactDecals[i].mesh.material.dispose();
+      impactDecals.splice(i, 1);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
+// SECTION: LEVEL TRANSITIONS
+// ═══════════════════════════════════════════
+const transitionEl = document.getElementById('level-transition');
+
+function fadeTransition(callback) {
+  transitionEl.style.opacity = '1';
+  setTimeout(() => {
+    callback();
+    setTimeout(() => { transitionEl.style.opacity = '0'; }, 100);
+  }, 400);
+}
+
+// ═══════════════════════════════════════════
 // SECTION: GAME LOOP
 // ═══════════════════════════════════════════
 let footstepTimer = 0;
@@ -2399,7 +2551,10 @@ function update(dt) {
   updateParticles(dt);
   updateDamageNumbers(dt);
   updateCombo(dt);
-  // Spin wall decoration gears
+  updateKillFeed(dt);
+  updateDamageIndicators(dt);
+  updateMuzzleLight(dt);
+  updateImpactDecals(dt);
   wallDecorGears.forEach(g => { g.mesh.rotation.z += g.speed * dt; });
 
   // Passive regen upgrade
@@ -2446,20 +2601,21 @@ function startGame() {
 }
 
 function nextLevel() {
-  game.level++; game.timer = 0; game.kills = 0;
-  currentMapData = null;
-  player.ammo[player.currentWeapon] = WEAPONS[player.currentWeapon].ammoMax;
-  buildLevel(game.level, 0); buildWeaponModels();
-  switchWeapon(player.currentWeapon);
-  weaponMeshes.forEach((wm, i) => wm.visible = i === player.currentWeapon);
-  // Hide ALL overlay screens
-  DOM.levelComplete.style.display = 'none';
-  DOM.upgrade.style.display = 'none';
-  DOM.death.style.display = 'none';
-  DOM.pause.style.display = 'none';
-  DOM.hud.style.display = 'block';
-  game.state = 'playing'; document.body.classList.add('in-game');
-  pointerLockGrace = 1.0; requestPointerLock();
+  fadeTransition(() => {
+    game.level++; game.timer = 0; game.kills = 0;
+    currentMapData = null;
+    player.ammo[player.currentWeapon] = WEAPONS[player.currentWeapon].ammoMax;
+    buildLevel(game.level, 0); buildWeaponModels();
+    switchWeapon(player.currentWeapon);
+    weaponMeshes.forEach((wm, i) => wm.visible = i === player.currentWeapon);
+    DOM.levelComplete.style.display = 'none';
+    DOM.upgrade.style.display = 'none';
+    DOM.death.style.display = 'none';
+    DOM.pause.style.display = 'none';
+    DOM.hud.style.display = 'block';
+    game.state = 'playing'; document.body.classList.add('in-game');
+    pointerLockGrace = 1.0; requestPointerLock();
+  });
 }
 
 function restartGame() {

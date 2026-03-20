@@ -600,3 +600,45 @@ body.in-game { cursor: none; }
   pointer-events: none;
   text-align: center;
 }
+
+/* Kill feed — top right */
+#kill-feed {
+  position: fixed; top: 60px; right: 15px;
+  display: flex; flex-direction: column; gap: 4px;
+  z-index: 110; pointer-events: none;
+  max-width: 280px;
+}
+.kill-entry {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem; color: var(--brass);
+  background: rgba(10,7,5,0.6);
+  padding: 3px 8px; border-left: 2px solid var(--copper);
+  opacity: 1; transition: opacity 0.5s;
+  white-space: nowrap; overflow: hidden;
+}
+.kill-entry.headshot { border-left-color: var(--burnished); color: var(--burnished); }
+
+/* Damage direction indicators */
+#damage-indicators {
+  position: fixed; inset: 0;
+  pointer-events: none; z-index: 95;
+}
+.dmg-arrow {
+  position: absolute;
+  width: 60px; height: 8px;
+  background: linear-gradient(90deg, transparent, rgba(255,40,20,0.7));
+  opacity: 0; transition: opacity 0.1s;
+  transform-origin: center center;
+}
+.dmg-arrow.top { top: 15%; left: 50%; transform: translateX(-50%) rotate(0deg); }
+.dmg-arrow.bottom { bottom: 15%; left: 50%; transform: translateX(-50%) rotate(180deg); }
+.dmg-arrow.left { left: 10%; top: 50%; transform: translateY(-50%) rotate(-90deg); }
+.dmg-arrow.right { right: 10%; top: 50%; transform: translateY(-50%) rotate(90deg); }
+
+/* Level transition */
+#level-transition {
+  position: fixed; inset: 0;
+  background: var(--void);
+  z-index: 3000; pointer-events: none;
+  opacity: 0; transition: opacity 0.4s;
+}
