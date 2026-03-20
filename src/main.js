@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { generateMap } from './mapgen.js';
 
+function randomInt(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
+
 // ═══════════════════════════════════════════
 // SECTION: CONFIG
 // ═══════════════════════════════════════════
@@ -659,6 +661,7 @@ function clearLevel() {
   particles = [];
   doors = [];
   barrels = [];
+  wallDecorGears = [];
 }
 
 function buildLevel(levelIdx, floorIdx) {
@@ -797,6 +800,130 @@ function buildLevel(levelIdx, floorIdx) {
     lamp.position.copy(light.position);
     scene.add(lamp);
   });
+
+  // Wall decorations — random props on wall surfaces facing corridors/rooms
+  const decorCount = Math.min(Math.floor(W * H * 0.012), 60); // ~1.2% of tiles, max 60
+  let decorPlaced = 0;
+  for (let attempt = 0; attempt < decorCount * 4 && decorPlaced < decorCount; attempt++) {
+    const gx = randomInt(1, W - 2), gy = randomInt(1, H - 2);
+    if (map.grid[gy * W + gx] !== 0) continue; // must be empty tile
+    // Find adjacent wall and compute decoration position + facing
+    const wallDirs = [[0,-1,0,Math.PI],[0,1,0,0],[1,0,Math.PI/2,0],[-1,0,-Math.PI/2,0]];
+    for (const [ddx, ddy, rotY] of wallDirs) {
+      if (map.grid[(gy + ddy) * W + (gx + ddx)] !== 1) continue;
+      // Wall found — place decoration on this face
+      const wx = gx * T + T / 2 - ddx * T * 0.48;
+      const wz = gy * T + T / 2 - ddy * T * 0.48;
+      const decorType = Math.random();
+      const group = new THREE.Group();
+      group.position.set(wx, 0, wz);
+      group.rotation.y = rotY;
+
+      if (decorType < 0.2) {
+        // Horizontal pipe
+        const pipe = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.04, 0.04, T * 0.6, 6),
+          new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper })
+        );
+        pipe.rotation.z = Math.PI / 2;
+        pipe.position.y = 0.8 + Math.random() * 1.5;
+        group.add(pipe);
+        // Pipe joints
+        [-0.3 * T, 0.3 * T].forEach(off => {
+          const joint = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6),
+            new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+          );
+          joint.rotation.z = Math.PI / 2;
+          joint.position.set(off * 0.5, pipe.position.y, 0);
+          group.add(joint);
+        });
+      } else if (decorType < 0.35) {
+        // Gear / cog on wall
+        const gear = new THREE.Mesh(
+          new THREE.TorusGeometry(0.2 + Math.random() * 0.15, 0.04, 6, 12),
+          new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+        );
+        gear.position.y = 1.0 + Math.random() * 1.5;
+        gear.rotation.x = Math.PI / 2;
+        const spinSpeed = (Math.random() - 0.5) * 0.5;
+        group.add(gear);
+        wallDecorGears.push({ mesh: gear, speed: spinSpeed });
+        // Axle
+        const axle = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6),
+          new THREE.MeshLambertMaterial({ color: 0x444444 })
+        );
+        axle.position.y = gear.position.y;
+        group.add(axle);
+      } else if (decorType < 0.5) {
+        // Metal plate / panel
+        const plate = new THREE.Mesh(
+          new THREE.BoxGeometry(0.6 + Math.random() * 0.4, 0.4 + Math.random() * 0.3, 0.03),
+          new THREE.MeshLambertMaterial({ color: 0x2a2018 })
+        );
+        plate.position.y = 0.8 + Math.random() * 1.5;
+        group.add(plate);
+        // Rivets on corners
+        [[-0.25,-0.15],[0.25,-0.15],[-0.25,0.15],[0.25,0.15]].forEach(([rx,ry]) => {
+          const rivet = new THREE.Mesh(
+            new THREE.SphereGeometry(0.02, 4, 4),
+            new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+          );
+          rivet.position.set(rx, plate.position.y + ry, 0.02);
+          group.add(rivet);
+        });
+      } else if (decorType < 0.65) {
+        // Ventilation grate
+        const frame = new THREE.Mesh(
+          new THREE.BoxGeometry(0.5, 0.35, 0.02),
+          new THREE.MeshLambertMaterial({ color: 0x333333 })
+        );
+        frame.position.y = 1.2 + Math.random() * 1.0;
+        group.add(frame);
+        // Horizontal slats
+        for (let s = -2; s <= 2; s++) {
+          const slat = new THREE.Mesh(
+            new THREE.BoxGeometry(0.45, 0.015, 0.03),
+            new THREE.MeshLambertMaterial({ color: 0x222222 })
+          );
+          slat.position.set(0, frame.position.y + s * 0.06, 0.01);
+          group.add(slat);
+        }
+      } else if (decorType < 0.8) {
+        // Hanging chains
+        const chainLen = 3 + Math.floor(Math.random() * 4);
+        for (let c = 0; c < chainLen; c++) {
+          const link = new THREE.Mesh(
+            new THREE.TorusGeometry(0.04, 0.012, 4, 6),
+            new THREE.MeshLambertMaterial({ color: 0x555555 })
+          );
+          link.position.y = T - 0.1 - c * 0.1;
+          link.rotation.x = c % 2 === 0 ? 0 : Math.PI / 2;
+          group.add(link);
+        }
+      } else {
+        // Steampunk poster / sign (flat colored rectangle)
+        const poster = new THREE.Mesh(
+          new THREE.BoxGeometry(0.4, 0.5, 0.01),
+          new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.12 + 0.06, 0.5, 0.2) })
+        );
+        poster.position.y = 1.3 + Math.random() * 0.5;
+        group.add(poster);
+        // Frame
+        const border = new THREE.Mesh(
+          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.42, 0.52, 0.01)),
+          new THREE.LineBasicMaterial({ color: CFG.COLORS.brass })
+        );
+        border.position.copy(poster.position);
+        group.add(border);
+      }
+
+      scene.add(group);
+      decorPlaced++;
+      break; // one decoration per empty tile
+    }
+  }
 
   // Spawn entities
   map.entities.forEach(ent => {
@@ -967,6 +1094,7 @@ function spawnPickup(type, x, z, extra) {
 // SECTION: EXPLOSIVE BARRELS
 // ═══════════════════════════════════════════
 let barrels = [];
+let wallDecorGears = [];
 
 function spawnBarrel(x, z) {
   const group = new THREE.Group();
@@ -2271,6 +2399,8 @@ function update(dt) {
   updateParticles(dt);
   updateDamageNumbers(dt);
   updateCombo(dt);
+  // Spin wall decoration gears
+  wallDecorGears.forEach(g => { g.mesh.rotation.z += g.speed * dt; });
 
   // Passive regen upgrade
   if (game.hasRegen && player.health < CFG.MAX_HEALTH) {
