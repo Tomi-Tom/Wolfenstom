@@ -546,6 +546,39 @@ function playSound(type) {
       src.start(now);
       break;
     }
+    case 'enemy_alert': {
+      // Steam burst + metallic clang — enemy spotted player
+      const noise = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.15, audioCtx.sampleRate);
+      const nd = noise.getChannelData(0);
+      for (let i = 0; i < nd.length; i++) nd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.05));
+      const ns = audioCtx.createBufferSource(); ns.buffer = noise;
+      const nf = audioCtx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2000;
+      const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.08, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
+      ns.connect(nf).connect(ng).connect(audioCtx.destination); ns.start(now);
+      // Clang
+      const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(1200, now); osc.frequency.exponentialRampToValueAtTime(400, now + 0.1);
+      g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
+      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.12);
+      break;
+    }
+    case 'enemy_shoot': {
+      // Enemy gunshot — distant, muffled
+      const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(60, now + 0.08);
+      g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.1);
+      break;
+    }
+    case 'enemy_step': {
+      // Heavy metallic footstep
+      const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      osc.type = 'sine'; osc.frequency.setValueAtTime(50 + Math.random() * 20, now);
+      osc.frequency.exponentialRampToValueAtTime(25, now + 0.06);
+      g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
+      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.06);
+      break;
+    }
   }
 }
 
@@ -1990,7 +2023,7 @@ function updateEnemies(dt) {
 
     if (e.state === 'patrol' && dist < CFG.ENEMY_SIGHT_RANGE) {
       const hit = raycast(e.x, e.z, angleToPlayer, dist);
-      if (!hit || hit.type === 'enemy') { e.state = 'chase'; e.alertTimer = 5; }
+      if (!hit || hit.type === 'enemy') { e.state = 'chase'; e.alertTimer = 5; playSound('enemy_alert'); }
     }
     if (e.alertTimer > 0) { e.alertTimer -= dt; if (e.alertTimer <= 0 && dist > CFG.ENEMY_SIGHT_RANGE) e.state = 'patrol'; }
     if (e.state === 'patrol') {
@@ -2013,11 +2046,21 @@ function updateEnemies(dt) {
       if (e.attackTimer <= 0) {
         e.attackTimer = e.attackRate;
         const hit = raycast(e.x, e.z, angleToPlayer, dist + 1);
-        if (!hit || (hit.type === 'enemy' && hit.enemy !== e) || hit.dist >= dist - 0.5) damagePlayer(e.damage, e.x, e.z);
+        if (!hit || (hit.type === 'enemy' && hit.enemy !== e) || hit.dist >= dist - 0.5) { playSound('enemy_shoot'); damagePlayer(e.damage, e.x, e.z); }
       }
       if (dist > CFG.ENEMY_ATTACK_RANGE * 1.5) e.state = 'chase';
     }
     e.mesh.position.x = e.x; e.mesh.position.z = e.z;
+
+    // Enemy footstep sound (throttled, distance-based volume)
+    if (e.state === 'chase' || e.state === 'patrol') {
+      if (!e._stepTimer) e._stepTimer = 0;
+      e._stepTimer -= dt;
+      if (e._stepTimer <= 0) {
+        e._stepTimer = e.state === 'chase' ? 0.5 : 0.8;
+        if (dist < 15) playSound('enemy_step');
+      }
+    }
 
     // Hit flash recovery
     if (e.hitTimer > 0) {
