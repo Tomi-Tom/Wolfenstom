@@ -1834,7 +1834,18 @@ function updateEnemies(dt) {
     const dx = player.x - e.x, dz = player.y - e.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
     const angleToPlayer = Math.atan2(dx, -dz);
-    if (e.state === 'chase' || e.state === 'attack') e.mesh.rotation.y = angleToPlayer;
+
+    // Smooth rotation toward target angle
+    const turnSpeed = e.state === 'patrol' ? 2.5 : (e.state === 'chase' ? 5.0 : 7.0);
+    let targetAngle = e.mesh.rotation.y;
+    if (e.state === 'chase' || e.state === 'attack') targetAngle = angleToPlayer;
+    else if (e.state === 'patrol') targetAngle = e.patrolAngle;
+    // Shortest angle difference (handles -PI/+PI wraparound)
+    let angleDiff = targetAngle - e.mesh.rotation.y;
+    while (angleDiff > Math.PI) angleDiff -= Math.PI * 2;
+    while (angleDiff < -Math.PI) angleDiff += Math.PI * 2;
+    e.mesh.rotation.y += angleDiff * Math.min(1, turnSpeed * dt);
+
     if (e.state === 'patrol' && dist < CFG.ENEMY_SIGHT_RANGE) {
       const hit = raycast(e.x, e.z, angleToPlayer, dist);
       if (!hit || hit.type === 'enemy') { e.state = 'chase'; e.alertTimer = 5; }
@@ -1845,7 +1856,6 @@ function updateEnemies(dt) {
       if (e.patrolTimer <= 0) { e.patrolAngle = Math.random() * Math.PI * 2; e.patrolTimer = 2 + Math.random() * 3; }
       const mx = Math.sin(e.patrolAngle) * e.speed * 0.3 * dt, mz = -Math.cos(e.patrolAngle) * e.speed * 0.3 * dt;
       if (isWalkable(e.x + mx, e.z + mz)) { e.x += mx; e.z += mz; } else e.patrolAngle += Math.PI;
-      e.mesh.rotation.y = e.patrolAngle;
     } else if (e.state === 'chase') {
       if (dist < CFG.ENEMY_ATTACK_RANGE && dist > 2) {
         const speed = e.speed * dt;
