@@ -124,7 +124,7 @@ function getMap(level) {
 // ═══════════════════════════════════════════
 // SECTION: GAME STATE
 // ═══════════════════════════════════════════
-const game = {
+const game: Record<string, any> = {
   state: 'menu',
   level: 0,
   score: 0,
@@ -132,7 +132,7 @@ const game = {
   totalTimer: 0,
   kills: 0,
   totalKills: 0,
-  weaponsDropped: [],
+  weaponsDropped: [] as number[],
 };
 
 const player = {
@@ -226,36 +226,36 @@ const clock = new THREE.Clock();
 // SECTION: DOM ELEMENT CACHE
 // ═══════════════════════════════════════════
 const DOM = {
-  healthFill: DOM.healthFill,
-  healthText: DOM.healthText,
-  ammoCurrent: DOM.ammoCurrent,
-  ammoMax: DOM.ammoMax,
-  score: DOM.score,
-  level: DOM.level,
-  timer: DOM.timer,
-  keys: DOM.keys,
-  staminaFill: DOM.staminaFill,
-  lowHealth: DOM.lowHealth,
-  dashFill: DOM.dashFill,
-  combo: DOM.combo,
-  weaponName: DOM.weaponName,
-  hitMarker: DOM.hitMarker,
-  hitMarkerLines: document.querySelectorAll('#hit-marker .hm-line'),
-  damageFlash: DOM.damageFlash,
-  messageDisplay: DOM.messageDisplay,
-  hud: DOM.hud,
-  splash: DOM.splash,
-  death: DOM.death,
-  deathStats: DOM.deathStats,
-  levelComplete: DOM.levelComplete,
-  levelStats: DOM.levelStats,
-  win: DOM.win,
-  winStats: DOM.winStats,
-  pause: DOM.pause,
-  pauseLevel: DOM.pauseLevel,
-  upgrade: DOM.upgrade,
-  upgradeChoices: DOM.upgradeChoices,
-  weaponSwap: DOM.weaponSwap,
+  healthFill: document.getElementById('hud-health-fill')!,
+  healthText: document.getElementById('hud-health-text')!,
+  ammoCurrent: document.getElementById('hud-ammo-current')!,
+  ammoMax: document.getElementById('hud-ammo-max')!,
+  score: document.getElementById('hud-score')!,
+  level: document.getElementById('hud-level')!,
+  timer: document.getElementById('hud-timer')!,
+  keys: document.getElementById('hud-keys')!,
+  staminaFill: document.getElementById('hud-stamina-fill')!,
+  lowHealth: document.getElementById('low-health-overlay')!,
+  dashFill: document.getElementById('hud-dash-fill')!,
+  combo: document.getElementById('hud-combo')!,
+  weaponName: document.getElementById('hud-weapon-name')!,
+  hitMarker: document.getElementById('hit-marker')!,
+  hitMarkerLines: document.querySelectorAll<HTMLElement>('#hit-marker .hm-line'),
+  damageFlash: document.getElementById('damage-flash')!,
+  messageDisplay: document.getElementById('message-display')!,
+  hud: document.getElementById('hud')!,
+  splash: document.getElementById('splash-screen')!,
+  death: document.getElementById('death-screen')!,
+  deathStats: document.getElementById('death-stats')!,
+  levelComplete: document.getElementById('level-complete-screen')!,
+  levelStats: document.getElementById('level-stats')!,
+  win: document.getElementById('win-screen')!,
+  winStats: document.getElementById('win-stats')!,
+  pause: document.getElementById('pause-screen')!,
+  pauseLevel: document.getElementById('pause-level')!,
+  upgrade: document.getElementById('upgrade-screen')!,
+  upgradeChoices: document.getElementById('upgrade-choices')!,
+  weaponSwap: document.getElementById('weapon-swap-screen')!,
 };
 
 // ═══════════════════════════════════════════
@@ -387,7 +387,7 @@ const exitMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass, emissiv
 // ═══════════════════════════════════════════
 // SECTION: AUDIO ENGINE
 // ═══════════════════════════════════════════
-const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
 
 function playSound(type) {
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -678,7 +678,7 @@ let lampLights = [];
 
 function clearLevel() {
   // Dispose geometries and materials to prevent memory leaks
-  scene.traverse(child => {
+  scene.traverse((child: any) => {
     if (child.isMesh) {
       if (child.geometry) child.geometry.dispose();
       if (child.material) {
@@ -706,12 +706,12 @@ function clearLevel() {
   muzzleLight = null;
 }
 
-function buildLevel(levelIdx, floorIdx) {
+function buildLevel(levelIdx: number, floorIdx?: number) {
   clearLevel();
   // Reuse existing mapData if switching floors within same level
-  if (!currentMapData || currentMapData._levelIdx !== levelIdx) {
+  if (!currentMapData || (currentMapData as any)._levelIdx !== levelIdx) {
     const mapData = getMap(levelIdx);
-    mapData._levelIdx = levelIdx;
+    (mapData as any)._levelIdx = levelIdx;
     currentMapData = mapData;
   }
   currentFloor = floorIdx || 0;
@@ -1111,7 +1111,7 @@ function spawnEnemy(subtype, x, z) {
 // ═══════════════════════════════════════════
 // SECTION: PICKUPS
 // ═══════════════════════════════════════════
-function spawnPickup(type, x, z, extra) {
+function spawnPickup(type: string, x: number, z: number, extra?: any) {
   const group = new THREE.Group();
   let mesh;
   if (type === 'health') {
@@ -1608,7 +1608,7 @@ function shoot() {
   });
 }
 
-function hitEnemy(enemy, damage, headshot) {
+function hitEnemy(enemy: any, damage: number, headshot?: boolean) {
   const finalDamage = headshot ? Math.floor(damage * 3) : damage;
   enemy.health -= finalDamage;
   enemy._lastHitWasHeadshot = !!headshot;
@@ -1621,7 +1621,7 @@ function hitEnemy(enemy, damage, headshot) {
   // Flash — red for headshot, white for body
   const flashColor = headshot ? 0xff2200 : 0xffffff;
   const flashIntensity = headshot ? 4 : 2;
-  enemy.mesh.traverse(child => {
+  enemy.mesh.traverse((child: any) => {
     if (child.isMesh && child.material && child.material.emissive) {
       child.material = child.material.clone();
       child.material.emissive.set(flashColor);
@@ -1814,12 +1814,12 @@ function updateHUD() {
     healthPct > 0.5 ? 'linear-gradient(90deg, #c8922a, #e8b84b)' :
     healthPct > 0.25 ? 'linear-gradient(90deg, #cc6600, #c8922a)' :
     'linear-gradient(90deg, #cc2200, #ff4400)';
-  DOM.healthText.textContent = Math.ceil(player.health);
+  DOM.healthText.textContent = String(Math.ceil(player.health));
 
   // Ammo counter
   const w = WEAPONS[player.currentWeapon];
-  DOM.ammoCurrent.textContent = player.ammo[player.currentWeapon];
-  DOM.ammoMax.textContent = w.ammoMax;
+  DOM.ammoCurrent.textContent = String(player.ammo[player.currentWeapon]);
+  DOM.ammoMax.textContent = String(w.ammoMax);
 
   // Score, level, timer
   DOM.score.textContent = game.score;
@@ -1842,7 +1842,7 @@ function updateHUD() {
 
   // Low health
   const lowHealthEl = DOM.lowHealth;
-  lowHealthEl.style.opacity = player.health < 30 ? (0.3 + Math.sin(Date.now() * 0.005) * 0.15) : '0';
+  lowHealthEl.style.opacity = player.health < 30 ? String(0.3 + Math.sin(Date.now() * 0.005) * 0.15) : '0';
 
   // Dash cooldown
   const dashPct = player.dashCooldown > 0 ? 1 - (player.dashCooldown / 1.5) : 1;
@@ -1876,7 +1876,7 @@ function updateHUD() {
 // ═══════════════════════════════════════════
 // SECTION: MINIMAP
 // ═══════════════════════════════════════════
-const minimapCanvas = document.getElementById('minimap');
+const minimapCanvas = document.getElementById('minimap') as HTMLCanvasElement;
 const mmCtx = minimapCanvas.getContext('2d');
 
 function updateMinimap() {
@@ -2092,7 +2092,7 @@ function updateEnemies(dt) {
     if (e.hitTimer > 0) {
       e.hitTimer -= dt;
       if (e.hitTimer <= 0) {
-        e.mesh.traverse(child => {
+        e.mesh.traverse((child: any) => {
           if (child.isMesh && child.material && child.material.emissive) {
             child.material.emissiveIntensity = 0;
           }
@@ -2109,7 +2109,7 @@ function updateEnemies(dt) {
   });
 }
 
-function damagePlayer(amount, fromX, fromZ) {
+function damagePlayer(amount: number, fromX?: number, fromZ?: number) {
   if (player.dashTimer > 0) return;
   player.health -= amount;
   playSound('hit');
