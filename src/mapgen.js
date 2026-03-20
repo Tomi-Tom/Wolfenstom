@@ -34,16 +34,29 @@ function initGrid(level) {
 
 /* ---------- Pass 2: Room Placement ---------- */
 function placeRooms(grid, width, height, level) {
-  const targetCount = Math.min(5 + level * 2, 25);
+  const targetCount = Math.min(8 + level * 3, 35);
   const minGap = width < 25 ? 1 : 2;
   const rooms = [];
 
   for (let r = 0; r < targetCount; r++) {
     let placed = false;
-    for (let attempt = 0; attempt < 50; attempt++) {
-      const large = Math.random() < 0.3;
-      const rw = large ? randomInt(6, 8) : randomInt(3, 5);
-      const rh = large ? randomInt(6, 8) : randomInt(3, 5);
+    for (let attempt = 0; attempt < 80; attempt++) {
+      // More variety: small (30%), medium (40%), large (20%), huge (10%)
+      const roll = Math.random();
+      let rw, rh;
+      if (roll < 0.1) {
+        // Huge arena rooms
+        rw = randomInt(9, 12); rh = randomInt(9, 12);
+      } else if (roll < 0.3) {
+        // Large rooms
+        rw = randomInt(6, 9); rh = randomInt(6, 9);
+      } else if (roll < 0.7) {
+        // Medium rooms
+        rw = randomInt(4, 7); rh = randomInt(4, 7);
+      } else {
+        // Small rooms
+        rw = randomInt(3, 5); rh = randomInt(3, 5);
+      }
       const rx = randomInt(1, width - rw - 1);
       const ry = randomInt(1, height - rh - 1);
 
@@ -113,8 +126,8 @@ function connectRooms(grid, width, height, rooms) {
     rooms[bestB].connections.push(bestA);
   }
 
-  // extra random edges for loops
-  const extraCount = Math.floor(rooms.length * 0.2);
+  // extra random edges for loops — 40% for more interconnected layout
+  const extraCount = Math.floor(rooms.length * 0.4);
   for (let i = 0; i < extraCount; i++) {
     const a = randomInt(0, rooms.length - 1);
     let b = randomInt(0, rooms.length - 1);
@@ -129,7 +142,7 @@ function connectRooms(grid, width, height, rooms) {
   for (const [ai, bi] of edges) {
     const ra = rooms[ai];
     const rb = rooms[bi];
-    carveLCorridor(grid, width, ra.cx, ra.cy, rb.cx, rb.cy);
+    carveLCorridor(grid, width, height, ra.cx, ra.cy, rb.cx, rb.cy);
   }
 
   // place doors at room-corridor junctions (30%)
@@ -175,30 +188,41 @@ function connectRooms(grid, width, height, rooms) {
   }
 }
 
-function carveLCorridor(grid, width, x1, y1, x2, y2) {
+function carveLCorridor(grid, width, height, x1, y1, x2, y2) {
+  // Corridor width: 2 tiles (occasionally 3 for main paths)
+  const cw = Math.random() < 0.25 ? 2 : 1;
   const horizFirst = Math.random() < 0.5;
   if (horizFirst) {
-    carveHLine(grid, width, y1, x1, x2);
-    carveVLine(grid, width, x2, y1, y2);
+    carveHLine(grid, width, height, y1, x1, x2, cw);
+    carveVLine(grid, width, height, x2, y1, y2, cw);
   } else {
-    carveVLine(grid, width, x1, y1, y2);
-    carveHLine(grid, width, y2, x1, x2);
+    carveVLine(grid, width, height, x1, y1, y2, cw);
+    carveHLine(grid, width, height, y2, x1, x2, cw);
   }
 }
 
-function carveHLine(grid, w, y, x1, x2) {
+function carveHLine(grid, w, h, y, x1, x2, extra) {
   const lo = Math.min(x1, x2);
   const hi = Math.max(x1, x2);
   for (let x = lo; x <= hi; x++) {
-    if (grid[idx(x, y, w)] === 1) grid[idx(x, y, w)] = 0;
+    // Wobble: slight random vertical offset every few tiles
+    const wobble = (x % 4 === 0 && Math.random() < 0.3) ? (Math.random() < 0.5 ? 1 : -1) : 0;
+    for (let dy = -extra; dy <= extra; dy++) {
+      const ny = y + dy + wobble;
+      if (ny > 0 && ny < h - 1 && grid[idx(x, ny, w)] === 1) grid[idx(x, ny, w)] = 0;
+    }
   }
 }
 
-function carveVLine(grid, w, x, y1, y2) {
+function carveVLine(grid, w, h, x, y1, y2, extra) {
   const lo = Math.min(y1, y2);
   const hi = Math.max(y1, y2);
   for (let y = lo; y <= hi; y++) {
-    if (grid[idx(x, y, w)] === 1) grid[idx(x, y, w)] = 0;
+    const wobble = (y % 4 === 0 && Math.random() < 0.3) ? (Math.random() < 0.5 ? 1 : -1) : 0;
+    for (let dx = -extra; dx <= extra; dx++) {
+      const nx = x + dx + wobble;
+      if (nx > 0 && nx < w - 1 && grid[idx(nx, y, w)] === 1) grid[idx(nx, y, w)] = 0;
+    }
   }
 }
 
@@ -307,14 +331,16 @@ function typeRooms(grid, width, rooms, level) {
 
     const weights = [];
     const r = rooms[i];
-    // arena: weight 3, min 5x5
-    if (r.w >= 5 && r.h >= 5) weights.push({ type: 'arena', w: 3 });
+    // Huge rooms (9+) are always arenas
+    if (r.w >= 9 && r.h >= 9) { rooms[i].type = 'arena'; continue; }
+    // arena: weight 4, min 5x5
+    if (r.w >= 5 && r.h >= 5) weights.push({ type: 'arena', w: 4 });
     // treasure: weight 2, min 3x3
     if (r.w >= 3 && r.h >= 3) weights.push({ type: 'treasure', w: 2 });
     // trap: weight 2, only 1 connection
     if (r.connections.length === 1) weights.push({ type: 'trap', w: 2 });
-    // empty: weight 3
-    weights.push({ type: 'empty', w: 3 });
+    // empty: weight 1 (reduced — less empty rooms)
+    weights.push({ type: 'empty', w: 1 });
 
     const totalW = weights.reduce((s, e) => s + e.w, 0);
     let roll = Math.random() * totalW;

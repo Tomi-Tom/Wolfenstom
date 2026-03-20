@@ -149,31 +149,13 @@ let pointerLocked = false;
 // ═══════════════════════════════════════════
 // SECTION: THREE.JS SETUP
 // ═══════════════════════════════════════════
-const PIXEL_SCALE = 3; // render at 1/3 resolution for pixelated look
-
 const canvas = document.getElementById('game-canvas');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(1);
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 2.5;
-
-// Low-res render target with nearest-neighbor filtering
-let pixelRT = new THREE.WebGLRenderTarget(
-  Math.floor(window.innerWidth / PIXEL_SCALE),
-  Math.floor(window.innerHeight / PIXEL_SCALE),
-  { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter }
-);
-
-// Fullscreen quad to blit the pixelated render target
-const pixelScene = new THREE.Scene();
-const pixelCamera = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
-const pixelQuad = new THREE.Mesh(
-  new THREE.PlaneGeometry(2, 2),
-  new THREE.MeshBasicMaterial({ map: pixelRT.texture })
-);
-pixelScene.add(pixelQuad);
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(CFG.COLORS.abyss);
@@ -1641,11 +1623,7 @@ function update(dt) {
 function animate() {
   requestAnimationFrame(animate);
   update(clock.getDelta());
-  // Render scene to low-res target, then blit to screen
-  renderer.setRenderTarget(pixelRT);
   renderer.render(scene, camera);
-  renderer.setRenderTarget(null);
-  renderer.render(pixelScene, pixelCamera);
 }
 
 // ═══════════════════════════════════════════
@@ -1695,7 +1673,6 @@ window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
-  pixelRT.setSize(Math.floor(window.innerWidth / PIXEL_SCALE), Math.floor(window.innerHeight / PIXEL_SCALE));
 });
 
 animate();
