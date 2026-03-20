@@ -1520,10 +1520,10 @@ document.addEventListener('mousemove', e => {
 });
 document.addEventListener('mousedown', e => { if (e.button === 0) mouseDown = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
+let pointerLockGrace = 0; // grace period to prevent auto-pause after level transition
 document.addEventListener('pointerlockchange', () => {
   pointerLocked = document.pointerLockElement === canvas;
-  // If we lost pointer lock while playing, pause
-  if (!pointerLocked && game.state === 'playing') pauseGame();
+  if (!pointerLocked && game.state === 'playing' && pointerLockGrace <= 0) pauseGame();
 });
 
 function requestPointerLock() { canvas.requestPointerLock(); }
@@ -2080,6 +2080,7 @@ function update(dt) {
   dt = Math.min(dt, 0.05);
   game.timer += dt;
   if (floorTransitionCooldown > 0) floorTransitionCooldown -= dt;
+  if (pointerLockGrace > 0) pointerLockGrace -= dt;
 
   let moveX = 0, moveZ = 0;
   const forward = { x: Math.sin(player.angle), z: -Math.cos(player.angle) };
@@ -2251,7 +2252,7 @@ function startGame() {
   document.getElementById('win-screen').style.display = 'none';
   document.getElementById('pause-screen').style.display = 'none';
   document.body.classList.add('in-game');
-  requestPointerLock(); startAmbient();
+  pointerLockGrace = 1.0; requestPointerLock(); startAmbient();
 }
 
 function nextLevel() {
@@ -2267,7 +2268,8 @@ function nextLevel() {
   document.getElementById('death-screen').style.display = 'none';
   document.getElementById('pause-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
-  game.state = 'playing'; document.body.classList.add('in-game'); requestPointerLock();
+  game.state = 'playing'; document.body.classList.add('in-game');
+  pointerLockGrace = 1.0; requestPointerLock();
 }
 
 function restartGame() {
@@ -2293,7 +2295,7 @@ function resumeGame() {
   document.body.classList.add('in-game');
   document.getElementById('pause-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
-  requestPointerLock();
+  pointerLockGrace = 1.0; requestPointerLock();
 }
 
 // ═══════════════════════════════════════════
