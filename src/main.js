@@ -1111,6 +1111,10 @@ function killEnemy(enemy) {
 // ═══════════════════════════════════════════
 document.addEventListener('keydown', e => {
   inputKeys[e.code] = true;
+  if (e.code === 'Escape') {
+    if (game.state === 'playing') { pauseGame(); return; }
+    if (game.state === 'paused') { resumeGame(); return; }
+  }
   if (game.state === 'playing') {
     if (e.code === 'Digit1') switchWeapon(0);
     if (e.code === 'Digit2') switchWeapon(1);
@@ -1127,7 +1131,11 @@ document.addEventListener('mousemove', e => {
 });
 document.addEventListener('mousedown', e => { if (e.button === 0) mouseDown = true; });
 document.addEventListener('mouseup', e => { if (e.button === 0) mouseDown = false; });
-document.addEventListener('pointerlockchange', () => { pointerLocked = document.pointerLockElement === canvas; });
+document.addEventListener('pointerlockchange', () => {
+  pointerLocked = document.pointerLockElement === canvas;
+  // If we lost pointer lock while playing, pause
+  if (!pointerLocked && game.state === 'playing') pauseGame();
+});
 
 function requestPointerLock() { canvas.requestPointerLock(); }
 
@@ -1641,6 +1649,7 @@ function startGame() {
   document.getElementById('death-screen').style.display = 'none';
   document.getElementById('level-complete-screen').style.display = 'none';
   document.getElementById('win-screen').style.display = 'none';
+  document.getElementById('pause-screen').style.display = 'none';
   requestPointerLock(); startAmbient();
 }
 
@@ -1659,7 +1668,25 @@ function nextLevel() {
 function restartGame() {
   document.getElementById('death-screen').style.display = 'none';
   document.getElementById('win-screen').style.display = 'none';
+  document.getElementById('pause-screen').style.display = 'none';
   startGame();
+}
+
+function pauseGame() {
+  if (game.state !== 'playing') return;
+  game.state = 'paused';
+  document.exitPointerLock();
+  document.getElementById('pause-screen').style.display = 'flex';
+  document.getElementById('pause-level').textContent = game.level + 1;
+  document.getElementById('hud').style.display = 'none';
+}
+
+function resumeGame() {
+  if (game.state !== 'paused') return;
+  game.state = 'playing';
+  document.getElementById('pause-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  requestPointerLock();
 }
 
 // ═══════════════════════════════════════════
@@ -1670,6 +1697,8 @@ document.getElementById('btn-controls').addEventListener('click', () => { const 
 document.getElementById('btn-restart').addEventListener('click', restartGame);
 document.getElementById('btn-next-level').addEventListener('click', nextLevel);
 document.getElementById('btn-win-restart').addEventListener('click', restartGame);
+document.getElementById('btn-resume').addEventListener('click', resumeGame);
+document.getElementById('btn-pause-restart').addEventListener('click', restartGame);
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();

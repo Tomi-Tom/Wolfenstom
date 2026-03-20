@@ -307,7 +307,7 @@ body {
 /* ═══════════════════════════════
    SECTION: DEATH / WIN SCREENS
    ═══════════════════════════════ */
-#death-screen, #win-screen, #level-complete-screen {
+#death-screen, #win-screen, #level-complete-screen, #pause-screen {
   position: fixed; inset: 0;
   display: none; flex-direction: column;
   align-items: center; justify-content: center;
@@ -346,6 +346,19 @@ body {
   -webkit-text-fill-color: transparent;
   background-clip: text;
   filter: drop-shadow(0 0 20px rgba(200,146,42,0.6));
+}
+
+#pause-screen h1 {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 3.5rem;
+  color: var(--brass);
+  text-shadow: 0 0 30px rgba(200,146,42,0.4);
+}
+.pause-info {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--copper);
+  font-size: 1rem;
+  margin-top: 0.5rem;
 }
 
 .screen-btn {
