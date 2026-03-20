@@ -179,6 +179,7 @@ function addKillScore(baseScore) {
   const points = baseScore * combo.multiplier;
   game.score += points;
   if (combo.multiplier >= 2) showMessage('COMBO x' + combo.multiplier + ' +' + points);
+  if (combo.multiplier > (game.bestCombo || 0)) game.bestCombo = combo.multiplier;
   return points;
 }
 
@@ -1574,6 +1575,7 @@ function shoot() {
   weaponRecoil = 0.08;
   muzzleFlash.material.opacity = 0.9;
   flashMuzzleLight();
+  game.totalShots++;
   if (player.currentWeapon === 0) playSound('pistol');
   else if (player.currentWeapon === 1) playSound('repeater');
   else playSound('cannon');
@@ -1610,6 +1612,8 @@ function hitEnemy(enemy, damage, headshot) {
   const finalDamage = headshot ? Math.floor(damage * 3) : damage;
   enemy.health -= finalDamage;
   enemy._lastHitWasHeadshot = !!headshot;
+  game.totalHits++;
+  if (headshot) game.totalHeadshots++;
   enemy.state = 'chase';
   enemy.alertTimer = 5;
   enemy.hitTimer = headshot ? 0.25 : 0.15;
@@ -1781,7 +1785,7 @@ function interactDoor() {
         else showMessage('REQUIRES BRASS KEY');
       } else {
         door.open = true; door.openTimer = 0; playSound('door');
-        if (door.secret) showMessage('SECRET FOUND');
+        if (door.secret) { showMessage('SECRET FOUND'); game.secretsFound++; }
       }
       return;
     }
@@ -2122,6 +2126,8 @@ function playerDeath() {
   DOM.hud.style.display = 'none';
   DOM.death.style.display = 'flex';
   DOM.deathStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>LEVEL: ${game.level + 1}`;
+  document.getElementById('death-run-stats').innerHTML = buildRunStats();
+  saveHighScore();
 }
 
 // ═══════════════════════════════════════════
@@ -2288,6 +2294,8 @@ function levelComplete() {
   if (game.level >= MAX_LEVEL) {
     DOM.win.style.display = 'flex';
     DOM.winStats.innerHTML = `FINAL SCORE: ${game.score}<br>TOTAL KILLS: ${game.totalKills}<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
+    document.getElementById('run-stats').innerHTML = buildRunStats();
+    saveHighScore();
   } else {
     DOM.levelComplete.style.display = 'flex';
     DOM.levelStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>TIME: ${formatTime(game.timer)}`;
@@ -2334,6 +2342,24 @@ function showUpgradeScreen() {
     });
     container.appendChild(card);
   });
+}
+
+// ═══════════════════════════════════════════
+// SECTION: RUN STATS & LEADERBOARD
+// ═══════════════════════════════════════════
+function buildRunStats() {
+  const accuracy = game.totalShots > 0 ? Math.round(game.totalHits / game.totalShots * 100) : 0;
+  const hsRate = game.totalHits > 0 ? Math.round(game.totalHeadshots / game.totalHits * 100) : 0;
+  return `<br>ACCURACY: ${accuracy}%<br>HEADSHOT RATE: ${hsRate}%<br>BEST COMBO: x${game.bestCombo || 1}<br>SECRETS: ${game.secretsFound || 0}`;
+}
+
+function saveHighScore() {
+  try {
+    const scores = JSON.parse(localStorage.getItem('wolfenstom_scores') || '[]');
+    scores.push({ score: game.score, level: game.level + 1, kills: game.totalKills, date: Date.now() });
+    scores.sort((a, b) => b.score - a.score);
+    localStorage.setItem('wolfenstom_scores', JSON.stringify(scores.slice(0, 10)));
+  } catch (e) { /* localStorage not available */ }
 }
 
 // ═══════════════════════════════════════════
@@ -2725,6 +2751,7 @@ function animate() {
 // ═══════════════════════════════════════════
 function startGame() {
   game.state = 'playing'; game.level = 0; game.score = 0; game.timer = 0; game.totalTimer = 0; game.kills = 0; game.totalKills = 0;
+  game.totalShots = 0; game.totalHits = 0; game.totalHeadshots = 0; game.bestCombo = 0; game.secretsFound = 0;
   game.weaponsDropped = [];
   game.hasRegen = false;
   game.dashCdMult = 1;
