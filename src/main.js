@@ -675,11 +675,17 @@ function buildLevel(levelIdx, floorIdx) {
     lampPositions.splice(Math.floor(Math.random() * lampPositions.length), 1);
   }
   lampPositions.forEach(pos => {
-    const light = new THREE.PointLight(0xe8a030, 80, T * 6);
+    // Assign lamp behavior: 70% normal, 15% flickering, 15% dead
+    const roll = Math.random();
+    const behavior = roll < 0.15 ? 'dead' : roll < 0.30 ? 'flicker' : 'normal';
+    const startIntensity = behavior === 'dead' ? 0 : 60;
+    const light = new THREE.PointLight(0xe8a030, startIntensity, T * 6);
     light.position.set(pos.x, T * 0.75, pos.z);
     scene.add(light);
-    lampLights.push(light);
-    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), new THREE.MeshBasicMaterial({ color: CFG.COLORS.burnished }));
+    lampLights.push({ light, behavior });
+    // Lamp bulb — dimmer for dead lamps
+    const bulbColor = behavior === 'dead' ? 0x1a1208 : CFG.COLORS.burnished;
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), new THREE.MeshBasicMaterial({ color: bulbColor }));
     lamp.position.copy(light.position);
     scene.add(lamp);
   });
@@ -1680,13 +1686,20 @@ function update(dt) {
   camera.position.set(player.x, CFG.PLAYER_HEIGHT + cameraBobY, player.y);
   camera.rotation.set(player.pitch + tremY, -player.angle + tremX, 0, 'YXZ');
 
-  // Horror flickering — aggressive, with random blackouts
-  lampLights.forEach((l, i) => {
-    const t = Date.now() * 0.001;
-    const base = Math.sin(t * 3 + i * 1.7) * 0.3 + 0.5;
-    const flicker = Math.random() < 0.03 ? 0 : 1; // 3% chance per frame to go dark
-    const strobe = Math.sin(t * 20 + i * 5) > 0.92 ? 0.2 : 1; // occasional harsh strobe
-    l.intensity = 60 * base * flicker * strobe;
+  // Per-lamp behavior
+  const t = Date.now() * 0.001;
+  lampLights.forEach(({ light: l, behavior }, i) => {
+    if (behavior === 'dead') { l.intensity = 0; return; }
+    if (behavior === 'flicker') {
+      // Rapid erratic flickering — on/off rapidly
+      const on = Math.sin(t * 30 + i * 7) > 0 && Math.random() > 0.25;
+      l.intensity = on ? 50 + Math.random() * 30 : 0;
+      return;
+    }
+    // Normal — gentle sway with rare blackout
+    const base = Math.sin(t * 3 + i * 1.7) * 0.3 + 0.6;
+    const blackout = Math.random() < 0.003 ? 0 : 1;
+    l.intensity = 60 * base * blackout;
   });
   doors.forEach(d => {
     if (d.open) { d.openTimer += dt; d.mesh.position.y = d.origY + Math.min(d.openTimer * 3, 1) * CFG.TILE; if (d.mesh.position.y > d.origY + CFG.TILE) d.mesh.position.y = d.origY + CFG.TILE; }
@@ -1694,11 +1707,10 @@ function update(dt) {
 
   // Random blackout event — all lights go dark for a moment
   if (Math.random() < 0.0008) { // ~once every 20 seconds at 60fps
-    lampLights.forEach(l => { l.intensity = 0; });
-    playSound('hit'); // distant thud
+    lampLights.forEach(({ light: l }) => { l.intensity = 0; });
+    playSound('hit');
     setTimeout(() => {
-      // Lights come back with a flicker
-      lampLights.forEach(l => { l.intensity = 40; });
+      lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
     }, 300 + Math.random() * 700);
   }
 
