@@ -13,7 +13,7 @@ const CFG = {
   PLAYER_HEIGHT: 1.6,
   GRAVITY: 20,
   MAX_HEALTH: 100,
-  FOG_DENSITY: 0.038,
+  FOG_DENSITY: 0.032,
   ENEMY_SIGHT_RANGE: 15,
   ENEMY_ATTACK_RANGE: 12,
   MINIMAP_SCALE: 6,
@@ -155,7 +155,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.6;
+renderer.toneMappingExposure = 2.0;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(CFG.COLORS.abyss);
@@ -572,7 +572,7 @@ function buildLevel(levelIdx, floorIdx) {
   const W = map.width;
   const H = map.height;
 
-  scene.add(new THREE.AmbientLight(0x8a4a20, 0.6));
+  scene.add(new THREE.AmbientLight(0x9a5a28, 0.9));
 
   // Floor
   const floorGeo = new THREE.PlaneGeometry(W * T, H * T);
