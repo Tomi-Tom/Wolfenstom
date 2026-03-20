@@ -1,0 +1,72 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>IRON REICH — Steampunk Wolfenstein</title>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/src/style.css">
+</head>
+<body>
+
+<div id="splash-screen">
+  <div class="gears-bg">
+    <div class="gear"></div><div class="gear"></div><div class="gear"></div>
+    <div class="gear"></div><div class="gear"></div>
+  </div>
+  <h1>IRON REICH</h1>
+  <div class="subtitle">A STEAMPUNK DESCENT</div>
+  <button class="menu-btn" id="btn-play" style="margin-top:3rem">BEGIN DESCENT</button>
+  <button class="menu-btn" id="btn-controls">CONTROLS</button>
+  <div class="click-prompt" id="controls-info" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1rem;line-height:1.8">
+    WASD — Move &nbsp;|&nbsp; Mouse — Look<br>
+    Left Click — Fire &nbsp;|&nbsp; 1/2/3 — Weapons<br>
+    E — Interact &nbsp;|&nbsp; R — Reload<br>
+    ESC — Pause
+  </div>
+</div>
+
+<canvas id="game-canvas"></canvas>
+
+<div id="hud">
+  <canvas id="minimap" width="150" height="150"></canvas>
+  <div id="hud-health"></div>
+  <div id="hud-ammo"></div>
+  <div id="hud-score">0</div>
+  <div id="hud-weapon-name">AETHER PISTOL</div>
+  <div id="hud-keys"></div>
+  <div id="hud-level">LEVEL 1</div>
+  <div id="hud-timer">00:00</div>
+  <div id="crosshair"></div>
+  <div id="hit-marker">
+    <div class="hm-line"></div><div class="hm-line"></div>
+    <div class="hm-line"></div><div class="hm-line"></div>
+  </div>
+</div>
+
+<div id="vignette"></div>
+<div id="damage-flash"></div>
+<div id="low-health-overlay"></div>
+<div id="message-display"></div>
+
+<div id="death-screen">
+  <h1>SYSTEM FAILURE</h1>
+  <div class="screen-stats" id="death-stats"></div>
+  <button class="screen-btn" id="btn-restart">REINITIALIZE</button>
+</div>
+
+<div id="level-complete-screen">
+  <h1>SECTOR CLEARED</h1>
+  <div class="screen-stats" id="level-stats"></div>
+  <button class="screen-btn" id="btn-next-level">NEXT SECTOR</button>
+</div>
+
+<div id="win-screen">
+  <h1>VICTORY ACHIEVED</h1>
+  <div class="screen-stats" id="win-stats"></div>
+  <button class="screen-btn" id="btn-win-restart">PLAY AGAIN</button>
+</div>
+
+<script type="module" src="/src/main.js"></script>
+</body>
+</html>

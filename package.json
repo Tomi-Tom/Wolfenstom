@@ -1,0 +1,17 @@
+{
+  "name": "iron-reich",
+  "version": "1.0.0",
+  "description": "Iron Reich — Steampunk Wolfenstein 3D",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "devDependencies": {
+    "vite": "^8.0.1"
+  },
+  "dependencies": {
+    "three": "^0.183.2"
+  }
+}
