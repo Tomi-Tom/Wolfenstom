@@ -601,42 +601,112 @@ function fallbackMap() {
   };
 }
 
-/* ---------- Main ---------- */
-export function generateMap(level, weaponsDropped) {
+/* ---------- Single floor generation ---------- */
+function generateFloor(level, weaponsDropped, placeExit) {
   for (let attempt = 0; attempt < 10; attempt++) {
-    // Pass 1
     const { width, height, grid } = initGrid(level);
-
-    // Pass 2
     const rooms = placeRooms(grid, width, height, level);
     if (rooms.length < 3) continue;
 
-    // Pass 3
     connectRooms(grid, width, height, rooms);
-
-    // Pass 4
     const { spawnIdx, exitIdx } = typeRooms(grid, width, rooms, level);
     if (spawnIdx < 0) continue;
 
-    // Pass 5
-    const entities = placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropped);
+    // If this floor should NOT have the exit, remove cell 4 and re-mark exit room as arena
+    if (!placeExit && exitIdx >= 0) {
+      const er = rooms[exitIdx];
+      grid[idx(er.cx, er.cy, width)] = 0;
+      rooms[exitIdx].type = 'arena';
+    }
 
-    // Pass 6
+    const entities = placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropped);
     if (!validate(grid, width, height, rooms, spawnIdx, entities)) continue;
 
-    // Player start
     const spawnRoom = rooms[spawnIdx];
     const angle = computePlayerAngle(grid, width, height, spawnRoom);
 
     return {
-      width,
-      height,
-      grid,
+      width, height, grid,
       playerStart: { x: spawnRoom.cx, y: spawnRoom.cy, angle },
-      entities,
+      entities, rooms, spawnIdx,
     };
   }
+  return null;
+}
 
-  // all attempts failed
-  return fallbackMap();
+/* ---------- Place stairs in a floor ---------- */
+function placeStairs(floorData, cellValue) {
+  // Find a room that is not spawn/exit/key_room to place stairs
+  const { grid, width, rooms, spawnIdx } = floorData;
+  // Pick a room far from spawn but not the exit
+  const candidates = rooms
+    .map((r, i) => ({ r, i }))
+    .filter(({ r, i }) => i !== spawnIdx && r.type !== 'exit' && r.type !== 'key_room' && r.type !== 'spawn')
+    .sort((a, b) => {
+      const da = Math.abs(a.r.cx - rooms[spawnIdx].cx) + Math.abs(a.r.cy - rooms[spawnIdx].cy);
+      const db = Math.abs(b.r.cx - rooms[spawnIdx].cx) + Math.abs(b.r.cy - rooms[spawnIdx].cy);
+      return db - da;
+    });
+
+  if (candidates.length === 0) return null;
+  // Pick from top 3 farthest
+  const pick = candidates[randInt(0, Math.min(2, candidates.length - 1))];
+  const sx = pick.r.cx, sy = pick.r.cy;
+  grid[idx(sx, sy, width)] = cellValue;
+  return { x: sx, y: sy };
+}
+
+/* ---------- Main ---------- */
+export function generateMap(level, weaponsDropped) {
+  const numFloors = 1 + Math.floor(level / 10);
+
+  if (numFloors === 1) {
+    // Single floor — original behavior
+    const floor = generateFloor(level, weaponsDropped, true);
+    if (floor) {
+      return {
+        numFloors: 1,
+        currentFloor: 0,
+        floors: [{
+          width: floor.width, height: floor.height, grid: floor.grid,
+          playerStart: floor.playerStart, entities: floor.entities,
+          stairUp: null, stairDown: null,
+        }],
+      };
+    }
+    const fb = fallbackMap();
+    return { numFloors: 1, currentFloor: 0, floors: [{ ...fb, stairUp: null, stairDown: null }] };
+  }
+
+  // Multi-floor generation
+  const floors = [];
+  for (let f = 0; f < numFloors; f++) {
+    const isLastFloor = f === numFloors - 1;
+    const floor = generateFloor(level, weaponsDropped, isLastFloor);
+    if (!floor) {
+      const fb = fallbackMap();
+      floors.push({ ...fb, stairUp: null, stairDown: null });
+      continue;
+    }
+
+    // Cell 5 = stairs up, cell 6 = stairs down
+    let stairUp = null, stairDown = null;
+
+    if (f < numFloors - 1) {
+      // Place stairs going UP (cell 5)
+      stairUp = placeStairs(floor, 5);
+    }
+    if (f > 0) {
+      // Place stairs going DOWN (cell 6)
+      stairDown = placeStairs(floor, 6);
+    }
+
+    floors.push({
+      width: floor.width, height: floor.height, grid: floor.grid,
+      playerStart: floor.playerStart, entities: floor.entities,
+      stairUp, stairDown,
+    });
+  }
+
+  return { numFloors, currentFloor: 0, floors };
 }
