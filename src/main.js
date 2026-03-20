@@ -13,7 +13,7 @@ const CFG = {
   PLAYER_HEIGHT: 1.6,
   GRAVITY: 20,
   MAX_HEALTH: 100,
-  FOG_DENSITY: 0.025,
+  FOG_DENSITY: 0.038,
   ENEMY_SIGHT_RANGE: 15,
   ENEMY_ATTACK_RANGE: 12,
   MINIMAP_SCALE: 6,
@@ -155,11 +155,11 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.shadowMap.enabled = false;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 2.5;
+renderer.toneMappingExposure = 1.6;
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(CFG.COLORS.abyss);
-scene.fog = new THREE.FogExp2(CFG.COLORS.abyss, CFG.FOG_DENSITY);
+scene.fog = new THREE.FogExp2(0x0a0402, CFG.FOG_DENSITY);
 
 const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 100);
 
@@ -460,19 +460,84 @@ function playSound(type) {
 let ambientInterval = null;
 function startAmbient() {
   if (ambientInterval) return;
+
+  // Deep drone layer — constant unsettling hum
   ambientInterval = setInterval(() => {
+    if (game.state !== 'playing' && game.state !== 'paused') return;
+    const now = audioCtx.currentTime;
+
+    // Ominous low drone
+    const drone = audioCtx.createOscillator();
+    const droneGain = audioCtx.createGain();
+    drone.type = 'sine';
+    drone.frequency.value = 28 + Math.random() * 8;
+    droneGain.gain.setValueAtTime(0.06, now);
+    droneGain.gain.linearRampToValueAtTime(0.08, now + 1.5);
+    droneGain.gain.linearRampToValueAtTime(0.0, now + 3);
+    drone.connect(droneGain).connect(audioCtx.destination);
+    drone.start(now); drone.stop(now + 3);
+
+    // Dissonant overtone
+    const over = audioCtx.createOscillator();
+    const overGain = audioCtx.createGain();
+    over.type = 'sine';
+    over.frequency.value = 55 + Math.random() * 5;
+    overGain.gain.setValueAtTime(0.0, now + 0.5);
+    overGain.gain.linearRampToValueAtTime(0.03, now + 1.5);
+    overGain.gain.linearRampToValueAtTime(0.0, now + 3);
+    over.connect(overGain).connect(audioCtx.destination);
+    over.start(now + 0.5); over.stop(now + 3);
+  }, 3000);
+
+  // Random horror events — metallic clangs, distant whispers, steam bursts
+  setInterval(() => {
     if (game.state !== 'playing') return;
     const now = audioCtx.currentTime;
-    const osc = audioCtx.createOscillator();
-    const gain = audioCtx.createGain();
-    osc.type = 'sine';
-    osc.frequency.value = 40 + Math.random() * 10;
-    gain.gain.setValueAtTime(0.03, now);
-    gain.gain.linearRampToValueAtTime(0.04, now + 1);
-    gain.gain.linearRampToValueAtTime(0.0, now + 2);
-    osc.connect(gain).connect(audioCtx.destination);
-    osc.start(now); osc.stop(now + 2);
-  }, 2000);
+    const roll = Math.random();
+
+    if (roll < 0.3) {
+      // Distant metallic clang
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(800 + Math.random() * 600, now);
+      osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
+      g.gain.setValueAtTime(0.04, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
+      osc.connect(g).connect(audioCtx.destination);
+      osc.start(now); osc.stop(now + 0.4);
+    } else if (roll < 0.5) {
+      // Breathy whisper / wind
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.5, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) {
+        data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.6));
+      }
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const f = audioCtx.createBiquadFilter();
+      f.type = 'bandpass'; f.frequency.value = 600 + Math.random() * 400; f.Q.value = 5;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.0, now);
+      g.gain.linearRampToValueAtTime(0.04, now + 0.3);
+      g.gain.linearRampToValueAtTime(0.0, now + 1.5);
+      src.connect(f).connect(g).connect(audioCtx.destination);
+      src.start(now);
+    } else if (roll < 0.65) {
+      // Steam pipe burst
+      const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+      for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.2));
+      const src = audioCtx.createBufferSource(); src.buffer = buf;
+      const f = audioCtx.createBiquadFilter();
+      f.type = 'highpass'; f.frequency.value = 2000;
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.06, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
+      src.connect(f).connect(g).connect(audioCtx.destination);
+      src.start(now);
+    }
+    // else: silence — the absence of sound is also scary
+  }, 4000 + Math.random() * 6000);
 }
 
 // ═══════════════════════════════════════════
@@ -507,7 +572,7 @@ function buildLevel(levelIdx, floorIdx) {
   const W = map.width;
   const H = map.height;
 
-  scene.add(new THREE.AmbientLight(0xffe0b0, 1.5));
+  scene.add(new THREE.AmbientLight(0x8a4a20, 0.6));
 
   // Floor
   const floorGeo = new THREE.PlaneGeometry(W * T, H * T);
@@ -674,7 +739,7 @@ function createEnemyMesh(subtype) {
   head.position.y = 1.85; group.add(head);
   const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), new THREE.MeshBasicMaterial({ color: et.eyeColor }));
   eye.position.set(0, 1.85, 0.26); group.add(eye);
-  const eyeLight = new THREE.PointLight(et.eyeColor, 15, 5);
+  const eyeLight = new THREE.PointLight(et.eyeColor, 40, 8);
   eyeLight.position.copy(eye.position); group.add(eyeLight);
   if (subtype === 1) {
     const hat = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.4, 8), new THREE.MeshLambertMaterial({ color: 0x1a1a1a }));
@@ -1608,13 +1673,34 @@ function update(dt) {
   }
 
   const cameraBobY = player.bobActive ? Math.sin(player.bobPhase * 2) * 0.04 : 0;
+  // Subtle horror tremor — always present, stronger at low health
+  const fearFactor = 1 + (1 - player.health / CFG.MAX_HEALTH) * 3;
+  const tremX = (Math.random() - 0.5) * 0.003 * fearFactor;
+  const tremY = (Math.random() - 0.5) * 0.003 * fearFactor;
   camera.position.set(player.x, CFG.PLAYER_HEIGHT + cameraBobY, player.y);
-  camera.rotation.set(player.pitch, -player.angle, 0, 'YXZ');
+  camera.rotation.set(player.pitch + tremY, -player.angle + tremX, 0, 'YXZ');
 
-  lampLights.forEach((l, i) => { l.intensity = 80 * (Math.sin(Date.now() * 0.003 + i * 1.7) * 0.3 + 0.7); });
+  // Horror flickering — aggressive, with random blackouts
+  lampLights.forEach((l, i) => {
+    const t = Date.now() * 0.001;
+    const base = Math.sin(t * 3 + i * 1.7) * 0.3 + 0.5;
+    const flicker = Math.random() < 0.03 ? 0 : 1; // 3% chance per frame to go dark
+    const strobe = Math.sin(t * 20 + i * 5) > 0.92 ? 0.2 : 1; // occasional harsh strobe
+    l.intensity = 60 * base * flicker * strobe;
+  });
   doors.forEach(d => {
     if (d.open) { d.openTimer += dt; d.mesh.position.y = d.origY + Math.min(d.openTimer * 3, 1) * CFG.TILE; if (d.mesh.position.y > d.origY + CFG.TILE) d.mesh.position.y = d.origY + CFG.TILE; }
   });
+
+  // Random blackout event — all lights go dark for a moment
+  if (Math.random() < 0.0008) { // ~once every 20 seconds at 60fps
+    lampLights.forEach(l => { l.intensity = 0; });
+    playSound('hit'); // distant thud
+    setTimeout(() => {
+      // Lights come back with a flicker
+      lampLights.forEach(l => { l.intensity = 40; });
+    }, 300 + Math.random() * 700);
+  }
 
   updateEnemies(dt);
   updatePickups(dt);
