@@ -219,6 +219,42 @@ const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerH
 const clock = new THREE.Clock();
 
 // ═══════════════════════════════════════════
+// SECTION: DOM ELEMENT CACHE
+// ═══════════════════════════════════════════
+const DOM = {
+  healthFill: DOM.healthFill,
+  healthText: DOM.healthText,
+  ammoCurrent: DOM.ammoCurrent,
+  ammoMax: DOM.ammoMax,
+  score: DOM.score,
+  level: DOM.level,
+  timer: DOM.timer,
+  keys: DOM.keys,
+  staminaFill: DOM.staminaFill,
+  lowHealth: DOM.lowHealth,
+  dashFill: DOM.dashFill,
+  combo: DOM.combo,
+  weaponName: DOM.weaponName,
+  hitMarker: DOM.hitMarker,
+  hitMarkerLines: document.querySelectorAll('#hit-marker .hm-line'),
+  damageFlash: DOM.damageFlash,
+  messageDisplay: DOM.messageDisplay,
+  hud: DOM.hud,
+  splash: DOM.splash,
+  death: DOM.death,
+  deathStats: DOM.deathStats,
+  levelComplete: DOM.levelComplete,
+  levelStats: DOM.levelStats,
+  win: DOM.win,
+  winStats: DOM.winStats,
+  pause: DOM.pause,
+  pauseLevel: DOM.pauseLevel,
+  upgrade: DOM.upgrade,
+  upgradeChoices: DOM.upgradeChoices,
+  weaponSwap: DOM.weaponSwap,
+};
+
+// ═══════════════════════════════════════════
 // SECTION: PROCEDURAL TEXTURES
 // ═══════════════════════════════════════════
 function createTexture(drawFunc, w, h) {
@@ -510,12 +546,16 @@ function playSound(type) {
   }
 }
 
-let ambientInterval = null;
+let ambientIntervals = [];
+function stopAmbient() {
+  ambientIntervals.forEach(id => clearInterval(id));
+  ambientIntervals = [];
+}
 function startAmbient() {
-  if (ambientInterval) return;
+  stopAmbient();
 
   // Deep drone layer — constant unsettling hum
-  ambientInterval = setInterval(() => {
+  ambientIntervals.push(setInterval(() => {
     if (game.state !== 'playing' && game.state !== 'paused') return;
     const now = audioCtx.currentTime;
 
@@ -540,10 +580,10 @@ function startAmbient() {
     overGain.gain.linearRampToValueAtTime(0.0, now + 3);
     over.connect(overGain).connect(audioCtx.destination);
     over.start(now + 0.5); over.stop(now + 3);
-  }, 3000);
+  }, 3000));
 
   // Random horror events — metallic clangs, distant whispers, steam bursts
-  setInterval(() => {
+  ambientIntervals.push(setInterval(() => {
     if (game.state !== 'playing') return;
     const now = audioCtx.currentTime;
     const roll = Math.random();
@@ -590,7 +630,7 @@ function startAmbient() {
       src.start(now);
     }
     // else: silence — the absence of sound is also scary
-  }, 4000 + Math.random() * 6000);
+  }, 4000 + Math.random() * 6000));
 }
 
 // ═══════════════════════════════════════════
@@ -600,6 +640,16 @@ let wallMeshes = [];
 let lampLights = [];
 
 function clearLevel() {
+  // Dispose geometries and materials to prevent memory leaks
+  scene.traverse(child => {
+    if (child.isMesh) {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) {
+        if (child.material.map) child.material.map.dispose();
+        child.material.dispose();
+      }
+    }
+  });
   while (scene.children.length > 0) scene.remove(scene.children[0]);
   wallMeshes = [];
   lampLights = [];
@@ -1041,7 +1091,7 @@ function switchWeapon(idx) {
   if (!player.weapons[idx] || idx === player.currentWeapon) return;
   player.currentWeapon = idx;
   weaponMeshes.forEach((wm, i) => wm.visible = i === idx);
-  document.getElementById('hud-weapon-name').textContent = WEAPONS[idx].name;
+  DOM.weaponName.textContent = WEAPONS[idx].name;
   player.shootTimer = 0.3;
 }
 
@@ -1147,8 +1197,8 @@ function showWeaponSwap(pickup, newWeaponId) {
   swapState = { pickup, newWeaponId };
   game.state = 'swapping';
   document.exitPointerLock();
-  document.getElementById('hud').style.display = 'none';
-  document.getElementById('weapon-swap-screen').style.display = 'flex';
+  DOM.hud.style.display = 'none';
+  DOM.weaponSwap.style.display = 'flex';
 
   const currentW = WEAPONS[player.currentWeapon];
   const newW = WEAPONS[newWeaponId];
@@ -1216,8 +1266,8 @@ function closeWeaponSwap(takeNew) {
   if (swapRenderers.new) swapRenderers.new.dispose();
   swapState = null;
 
-  document.getElementById('weapon-swap-screen').style.display = 'none';
-  document.getElementById('hud').style.display = 'block';
+  DOM.weaponSwap.style.display = 'none';
+  DOM.hud.style.display = 'block';
   game.state = 'playing';
   requestPointerLock();
 }
@@ -1551,7 +1601,7 @@ function interactDoor() {
 // ═══════════════════════════════════════════
 let messageTimer = 0;
 function showMessage(text) {
-  const el = document.getElementById('message-display');
+  const el = DOM.messageDisplay;
   el.textContent = text;
   el.style.opacity = '1';
   messageTimer = 2.5;
@@ -1563,27 +1613,27 @@ function showMessage(text) {
 function updateHUD() {
   // Health bar
   const healthPct = player.health / CFG.MAX_HEALTH;
-  document.getElementById('hud-health-fill').style.width = (healthPct * 100) + '%';
-  document.getElementById('hud-health-fill').style.background =
+  DOM.healthFill.style.width = (healthPct * 100) + '%';
+  DOM.healthFill.style.background =
     healthPct > 0.5 ? 'linear-gradient(90deg, #c8922a, #e8b84b)' :
     healthPct > 0.25 ? 'linear-gradient(90deg, #cc6600, #c8922a)' :
     'linear-gradient(90deg, #cc2200, #ff4400)';
-  document.getElementById('hud-health-text').textContent = Math.ceil(player.health);
+  DOM.healthText.textContent = Math.ceil(player.health);
 
   // Ammo counter
   const w = WEAPONS[player.currentWeapon];
-  document.getElementById('hud-ammo-current').textContent = player.ammo[player.currentWeapon];
-  document.getElementById('hud-ammo-max').textContent = w.ammoMax;
+  DOM.ammoCurrent.textContent = player.ammo[player.currentWeapon];
+  DOM.ammoMax.textContent = w.ammoMax;
 
   // Score, level, timer
-  document.getElementById('hud-score').textContent = game.score;
+  DOM.score.textContent = game.score;
   const floorLabel = currentMapData && currentMapData.numFloors > 1 ? ' F' + (currentFloor + 1) + '/' + currentMapData.numFloors : '';
-  document.getElementById('hud-level').textContent = 'LVL ' + (game.level + 1) + floorLabel;
+  DOM.level.textContent = 'LVL ' + (game.level + 1) + floorLabel;
   const mins = Math.floor(game.timer / 60), secs = Math.floor(game.timer % 60);
-  document.getElementById('hud-timer').textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+  DOM.timer.textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
 
   // Keys
-  const keysDiv = document.getElementById('hud-keys');
+  const keysDiv = DOM.keys;
   keysDiv.innerHTML = '';
   for (let i = 0; i < player.keys; i++) {
     const k = document.createElement('div');
@@ -1592,19 +1642,19 @@ function updateHUD() {
   }
 
   // Stamina
-  document.getElementById('hud-stamina-fill').style.width = player.stamina + '%';
+  DOM.staminaFill.style.width = player.stamina + '%';
 
   // Low health
-  const lowHealthEl = document.getElementById('low-health-overlay');
+  const lowHealthEl = DOM.lowHealth;
   lowHealthEl.style.opacity = player.health < 30 ? (0.3 + Math.sin(Date.now() * 0.005) * 0.15) : '0';
 
   // Dash cooldown
   const dashPct = player.dashCooldown > 0 ? 1 - (player.dashCooldown / 1.5) : 1;
-  document.getElementById('hud-dash-fill').style.width = (dashPct * 100) + '%';
-  document.getElementById('hud-dash-fill').style.background = dashPct >= 1 ? 'linear-gradient(90deg, #44cc88, #88ffbb)' : 'linear-gradient(90deg, #555, #777)';
+  DOM.dashFill.style.width = (dashPct * 100) + '%';
+  DOM.dashFill.style.background = dashPct >= 1 ? 'linear-gradient(90deg, #44cc88, #88ffbb)' : 'linear-gradient(90deg, #555, #777)';
 
   // Combo
-  const comboEl = document.getElementById('hud-combo');
+  const comboEl = DOM.combo;
   if (combo.multiplier >= 2) {
     comboEl.textContent = 'x' + combo.multiplier;
     comboEl.style.opacity = '1';
@@ -1614,14 +1664,14 @@ function updateHUD() {
   }
 
   // Weapon name
-  document.getElementById('hud-weapon-name').textContent = WEAPONS[player.currentWeapon].name;
+  DOM.weaponName.textContent = WEAPONS[player.currentWeapon].name;
 
   // Hit marker
-  const hmEl = document.getElementById('hit-marker');
+  const hmEl = DOM.hitMarker;
   hmEl.style.opacity = hitMarkerTimer > 0 ? '1' : '0';
   hmEl.style.transform = hitMarkerTimer > 0 && hitMarkerHeadshot
     ? 'translate(-50%,-50%) scale(1.6)' : 'translate(-50%,-50%) scale(1)';
-  hmEl.querySelectorAll('.hm-line').forEach(l => {
+  DOM.hitMarkerLines.forEach(l => {
     l.style.background = hitMarkerHeadshot && hitMarkerTimer > 0 ? '#f5d07a' : '';
     l.style.boxShadow = hitMarkerHeadshot && hitMarkerTimer > 0 ? '0 0 10px #f5d07a' : '';
   });
@@ -1843,7 +1893,7 @@ function damagePlayer(amount) {
   if (player.dashTimer > 0) return;
   player.health -= amount;
   playSound('hit');
-  const flash = document.getElementById('damage-flash');
+  const flash = DOM.damageFlash;
   flash.style.opacity = '0.3';
   setTimeout(() => flash.style.opacity = '0', 100);
   if (player.health <= 0) { player.health = 0; playerDeath(); }
@@ -1853,9 +1903,9 @@ function playerDeath() {
   game.state = 'dead';
   document.body.classList.remove('in-game');
   document.exitPointerLock();
-  document.getElementById('hud').style.display = 'none';
-  document.getElementById('death-screen').style.display = 'flex';
-  document.getElementById('death-stats').innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>LEVEL: ${game.level + 1}`;
+  DOM.hud.style.display = 'none';
+  DOM.death.style.display = 'flex';
+  DOM.deathStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>LEVEL: ${game.level + 1}`;
 }
 
 // ═══════════════════════════════════════════
@@ -2018,13 +2068,13 @@ function levelComplete() {
   game.totalKills += game.kills;
   game.totalTimer += game.timer;
   document.exitPointerLock();
-  document.getElementById('hud').style.display = 'none';
+  DOM.hud.style.display = 'none';
   if (game.level >= MAX_LEVEL) {
-    document.getElementById('win-screen').style.display = 'flex';
-    document.getElementById('win-stats').innerHTML = `FINAL SCORE: ${game.score}<br>TOTAL KILLS: ${game.totalKills}<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
+    DOM.win.style.display = 'flex';
+    DOM.winStats.innerHTML = `FINAL SCORE: ${game.score}<br>TOTAL KILLS: ${game.totalKills}<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
   } else {
-    document.getElementById('level-complete-screen').style.display = 'flex';
-    document.getElementById('level-stats').innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>TIME: ${formatTime(game.timer)}`;
+    DOM.levelComplete.style.display = 'flex';
+    DOM.levelStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>TIME: ${formatTime(game.timer)}`;
   }
 }
 
@@ -2047,13 +2097,13 @@ const ALL_UPGRADES = [
 function showUpgradeScreen() {
   game.state = 'upgrading';
   document.body.classList.remove('in-game');
-  document.getElementById('upgrade-screen').style.display = 'flex';
+  DOM.upgrade.style.display = 'flex';
 
   // Pick 3 random upgrades
   const shuffled = [...ALL_UPGRADES].sort(() => Math.random() - 0.5);
   const choices = shuffled.slice(0, 3);
 
-  const container = document.getElementById('upgrade-choices');
+  const container = DOM.upgradeChoices;
   container.innerHTML = '';
   choices.forEach(upg => {
     const card = document.createElement('div');
@@ -2061,7 +2111,7 @@ function showUpgradeScreen() {
     card.innerHTML = `<div class="uc-icon">${upg.icon}</div><div class="uc-name">${upg.name}</div><div class="uc-desc">${upg.desc}</div>`;
     card.addEventListener('click', () => {
       upg.apply();
-      document.getElementById('upgrade-screen').style.display = 'none';
+      DOM.upgrade.style.display = 'none';
       showMessage('UPGRADED: ' + upg.name);
       playSound('pickup');
       nextLevel();
@@ -2219,7 +2269,7 @@ function update(dt) {
   if (hitMarkerTimer > 0) hitMarkerTimer -= dt;
   checkExit();
 
-  if (messageTimer > 0) { messageTimer -= dt; if (messageTimer <= 0) document.getElementById('message-display').style.opacity = '0'; }
+  if (messageTimer > 0) { messageTimer -= dt; if (messageTimer <= 0) DOM.messageDisplay.style.opacity = '0'; }
   updateHUD();
   updateMinimap();
 }
@@ -2245,12 +2295,12 @@ function startGame() {
   combo.count = 0; combo.timer = 0; combo.multiplier = 1;
   player.health = CFG.MAX_HEALTH; player.weapons = [true, false, false]; player.currentWeapon = 0; player.ammo = [12, 0, 0]; player.keys = 0; player.shootTimer = 0; player.stamina = 100; player.sprinting = false;
   buildLevel(0); buildWeaponModels();
-  document.getElementById('splash-screen').style.display = 'none';
-  document.getElementById('hud').style.display = 'block';
-  document.getElementById('death-screen').style.display = 'none';
-  document.getElementById('level-complete-screen').style.display = 'none';
-  document.getElementById('win-screen').style.display = 'none';
-  document.getElementById('pause-screen').style.display = 'none';
+  DOM.splash.style.display = 'none';
+  DOM.hud.style.display = 'block';
+  DOM.death.style.display = 'none';
+  DOM.levelComplete.style.display = 'none';
+  DOM.win.style.display = 'none';
+  DOM.pause.style.display = 'none';
   document.body.classList.add('in-game');
   pointerLockGrace = 1.0; requestPointerLock(); startAmbient();
 }
@@ -2263,19 +2313,19 @@ function nextLevel() {
   switchWeapon(player.currentWeapon);
   weaponMeshes.forEach((wm, i) => wm.visible = i === player.currentWeapon);
   // Hide ALL overlay screens
-  document.getElementById('level-complete-screen').style.display = 'none';
-  document.getElementById('upgrade-screen').style.display = 'none';
-  document.getElementById('death-screen').style.display = 'none';
-  document.getElementById('pause-screen').style.display = 'none';
-  document.getElementById('hud').style.display = 'block';
+  DOM.levelComplete.style.display = 'none';
+  DOM.upgrade.style.display = 'none';
+  DOM.death.style.display = 'none';
+  DOM.pause.style.display = 'none';
+  DOM.hud.style.display = 'block';
   game.state = 'playing'; document.body.classList.add('in-game');
   pointerLockGrace = 1.0; requestPointerLock();
 }
 
 function restartGame() {
-  document.getElementById('death-screen').style.display = 'none';
-  document.getElementById('win-screen').style.display = 'none';
-  document.getElementById('pause-screen').style.display = 'none';
+  DOM.death.style.display = 'none';
+  DOM.win.style.display = 'none';
+  DOM.pause.style.display = 'none';
   startGame();
 }
 
@@ -2284,17 +2334,17 @@ function pauseGame() {
   document.body.classList.remove('in-game');
   game.state = 'paused';
   document.exitPointerLock();
-  document.getElementById('pause-screen').style.display = 'flex';
-  document.getElementById('pause-level').textContent = game.level + 1;
-  document.getElementById('hud').style.display = 'none';
+  DOM.pause.style.display = 'flex';
+  DOM.pauseLevel.textContent = game.level + 1;
+  DOM.hud.style.display = 'none';
 }
 
 function resumeGame() {
   if (game.state !== 'paused') return;
   game.state = 'playing';
   document.body.classList.add('in-game');
-  document.getElementById('pause-screen').style.display = 'none';
-  document.getElementById('hud').style.display = 'block';
+  DOM.pause.style.display = 'none';
+  DOM.hud.style.display = 'block';
   pointerLockGrace = 1.0; requestPointerLock();
 }
 
@@ -2305,7 +2355,7 @@ document.getElementById('btn-play').addEventListener('click', () => { if (audioC
 document.getElementById('btn-controls').addEventListener('click', () => { const info = document.getElementById('controls-info'); info.style.display = info.style.display === 'none' ? 'block' : 'none'; });
 document.getElementById('btn-restart').addEventListener('click', restartGame);
 document.getElementById('btn-next-level').addEventListener('click', () => {
-  document.getElementById('level-complete-screen').style.display = 'none';
+  DOM.levelComplete.style.display = 'none';
   showUpgradeScreen();
 });
 document.getElementById('btn-win-restart').addEventListener('click', restartGame);
