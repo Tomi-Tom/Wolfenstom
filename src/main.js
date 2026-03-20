@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { generateMap } from './mapgen.js';
 
 // ═══════════════════════════════════════════
 // SECTION: CONFIG
@@ -47,8 +48,8 @@ const WEAPONS = [
 // SECTION: MAP DATA
 // ═══════════════════════════════════════════
 // Legend: 0=empty, 1=wall, 2=door, 3=locked door(gold key), 4=exit
-const MAPS = [
-  { // Level 1
+const HANDCRAFTED = {
+  0: { // Level 1
     width: 20, height: 20,
     grid: [
       1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
@@ -87,97 +88,15 @@ const MAPS = [
       { type:'weapon', weaponId:1, x:3, y:7 },
       { type:'key', x:3, y:15 },
     ]
-  },
-  { // Level 2
-    width: 20, height: 20,
-    grid: [
-      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-      1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,
-      1,0,0,0,1,0,0,0,0,0,0,0,0,0,0,0,1,0,0,1,
-      1,0,0,0,2,0,0,0,1,1,1,1,0,0,0,0,2,0,0,1,
-      1,1,1,1,1,0,0,0,1,0,0,1,0,0,0,0,1,1,1,1,
-      1,0,0,0,0,0,0,0,2,0,0,2,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,1,
-      1,1,2,1,1,1,0,0,0,0,0,0,0,0,1,1,1,2,1,1,
-      1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
-      1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
-      1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
-      1,1,1,3,1,1,1,0,0,0,0,0,0,1,1,1,3,1,1,1,
-      1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,1,1,1,2,1,1,2,1,1,1,0,0,0,0,1,
-      1,0,0,0,0,1,0,0,0,0,0,0,0,0,1,0,0,0,0,1,
-      1,0,0,0,0,1,0,0,0,4,0,0,0,0,1,0,0,0,0,1,
-      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-    ],
-    playerStart: { x: 2, y: 2, angle: Math.PI * 0.5 },
-    entities: [
-      { type:'enemy', subtype:0, x:7, y:2 },
-      { type:'enemy', subtype:0, x:13, y:2 },
-      { type:'enemy', subtype:1, x:9, y:5 },
-      { type:'enemy', subtype:1, x:3, y:10 },
-      { type:'enemy', subtype:2, x:16, y:10 },
-      { type:'enemy', subtype:1, x:8, y:14 },
-      { type:'enemy', subtype:2, x:14, y:14 },
-      { type:'enemy', subtype:0, x:9, y:17 },
-      { type:'health', x:17, y:1 },
-      { type:'health', x:2, y:14 },
-      { type:'ammo', x:17, y:9 },
-      { type:'ammo', x:2, y:9 },
-      { type:'weapon', weaponId:2, x:9, y:9 },
-      { type:'key', x:17, y:15 },
-      { type:'key', x:2, y:5 },
-    ]
-  },
-  { // Level 3
-    width: 20, height: 20,
-    grid: [
-      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
-      1,0,0,1,1,1,0,0,1,1,1,1,0,0,1,1,1,0,0,1,
-      1,0,0,1,0,1,0,0,1,0,0,1,0,0,1,0,1,0,0,1,
-      1,0,0,1,0,2,0,0,2,0,0,2,0,0,2,0,1,0,0,1,
-      1,0,0,1,1,1,0,0,1,0,0,1,0,0,1,1,1,0,0,1,
-      1,0,0,0,0,0,0,0,1,0,0,1,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,1,2,2,1,0,0,0,0,0,0,0,1,
-      1,1,1,1,1,2,1,1,1,0,0,1,1,1,2,1,1,1,1,1,
-      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,1,
-      1,1,1,3,1,1,1,0,0,0,0,0,0,1,1,1,3,1,1,1,
-      1,0,0,0,0,0,0,0,0,1,1,0,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,0,1,1,1,1,0,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,1,1,0,0,1,1,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,1,0,0,0,0,1,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,1,0,0,4,0,1,0,0,0,0,0,0,1,
-      1,0,0,0,0,0,0,1,1,1,1,1,1,0,0,0,0,0,0,1,
-      1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,
-    ],
-    playerStart: { x: 1, y: 1, angle: Math.PI * 0.75 },
-    entities: [
-      { type:'enemy', subtype:0, x:9, y:4 },
-      { type:'enemy', subtype:1, x:4, y:4 },
-      { type:'enemy', subtype:1, x:14, y:4 },
-      { type:'enemy', subtype:2, x:9, y:7 },
-      { type:'enemy', subtype:0, x:3, y:10 },
-      { type:'enemy', subtype:0, x:16, y:10 },
-      { type:'enemy', subtype:1, x:5, y:14 },
-      { type:'enemy', subtype:2, x:14, y:14 },
-      { type:'enemy', subtype:1, x:9, y:15 },
-      { type:'enemy', subtype:2, x:9, y:11 },
-      { type:'health', x:1, y:10 },
-      { type:'health', x:18, y:10 },
-      { type:'health', x:9, y:1 },
-      { type:'ammo', x:1, y:1 },
-      { type:'ammo', x:18, y:1 },
-      { type:'ammo', x:9, y:2 },
-      { type:'key', x:17, y:2 },
-      { type:'key', x:2, y:17 },
-    ]
   }
-];
+};
+
+const MAX_LEVEL = 10;
+
+function getMap(level) {
+  if (HANDCRAFTED[level]) return HANDCRAFTED[level];
+  return generateMap(level, game.weaponsDropped || []);
+}
 
 // ═══════════════════════════════════════════
 // SECTION: GAME STATE
@@ -190,6 +109,7 @@ const game = {
   totalTimer: 0,
   kills: 0,
   totalKills: 0,
+  weaponsDropped: [],
 };
 
 const player = {
@@ -532,7 +452,7 @@ function clearLevel() {
 
 function buildLevel(levelIdx) {
   clearLevel();
-  const map = MAPS[levelIdx];
+  const map = getMap(levelIdx);
   currentMap = map;
   const T = CFG.TILE;
   const W = map.width;
@@ -609,6 +529,10 @@ function buildLevel(levelIdx) {
         }
       }
     }
+  }
+  // Cap lamps at 40 for performance on large maps
+  while (lampPositions.length > 40) {
+    lampPositions.splice(Math.floor(Math.random() * lampPositions.length), 1);
   }
   lampPositions.forEach(pos => {
     const light = new THREE.PointLight(0xe8a030, 80, T * 6);
@@ -1182,7 +1106,8 @@ const mmCtx = minimapCanvas.getContext('2d');
 
 function updateMinimap() {
   if (!currentMap) return;
-  const S = CFG.MINIMAP_SCALE, W = currentMap.width, H = currentMap.height;
+  const W = currentMap.width, H = currentMap.height;
+  const S = Math.min(6, Math.floor(150 / Math.max(W, H)));
   minimapCanvas.width = W * S; minimapCanvas.height = H * S;
   minimapCanvas.style.width = (W * S) + 'px'; minimapCanvas.style.height = (H * S) + 'px';
   mmCtx.fillStyle = 'rgba(10,7,5,0.85)'; mmCtx.fillRect(0, 0, W * S, H * S);
@@ -1316,6 +1241,7 @@ function collectPickup(p) {
   } else if (p.type === 'weapon') {
     const wid = p.extra;
     player.weapons[wid] = true;
+    if (!game.weaponsDropped.includes(wid)) game.weaponsDropped.push(wid);
     player.ammo[wid] = WEAPONS[wid].ammoMax;
     switchWeapon(wid);
     showMessage('ACQUIRED: ' + WEAPONS[wid].name);
@@ -1392,7 +1318,7 @@ function levelComplete() {
   game.totalTimer += game.timer;
   document.exitPointerLock();
   document.getElementById('hud').style.display = 'none';
-  if (game.level >= MAPS.length - 1) {
+  if (game.level >= MAX_LEVEL) {
     document.getElementById('win-screen').style.display = 'flex';
     document.getElementById('win-stats').innerHTML = `FINAL SCORE: ${game.score}<br>TOTAL KILLS: ${game.totalKills}<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
   } else {
@@ -1489,6 +1415,7 @@ function animate() {
 // ═══════════════════════════════════════════
 function startGame() {
   game.state = 'playing'; game.level = 0; game.score = 0; game.timer = 0; game.totalTimer = 0; game.kills = 0; game.totalKills = 0;
+  game.weaponsDropped = [];
   player.health = CFG.MAX_HEALTH; player.weapons = [true, false, false]; player.currentWeapon = 0; player.ammo = [12, 0, 0]; player.keys = 0; player.shootTimer = 0;
   buildLevel(0); buildWeaponModels();
   document.getElementById('splash-screen').style.display = 'none';
