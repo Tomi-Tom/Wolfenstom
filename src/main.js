@@ -1425,72 +1425,46 @@ function showMessage(text) {
 // ═══════════════════════════════════════════
 // SECTION: HUD
 // ═══════════════════════════════════════════
-const healthCanvas = document.createElement('canvas');
-healthCanvas.width = 160; healthCanvas.height = 160;
-document.getElementById('hud-health').appendChild(healthCanvas);
-const healthCtx = healthCanvas.getContext('2d');
-
 function updateHUD() {
-  healthCtx.clearRect(0, 0, 160, 160);
-  const cx = 80, cy = 80, r = 60;
+  // Health bar
   const healthPct = player.health / CFG.MAX_HEALTH;
-  healthCtx.beginPath();
-  const teeth = 16;
-  for (let i = 0; i < teeth * 2; i++) {
-    const a = (i * Math.PI) / teeth - Math.PI / 2;
-    const gr = i % 2 === 0 ? r : r - 10;
-    const px = cx + gr * Math.cos(a), py = cy + gr * Math.sin(a);
-    i === 0 ? healthCtx.moveTo(px, py) : healthCtx.lineTo(px, py);
-  }
-  healthCtx.closePath();
-  healthCtx.fillStyle = 'rgba(30,22,16,0.8)'; healthCtx.fill();
-  healthCtx.strokeStyle = '#c8922a'; healthCtx.lineWidth = 2; healthCtx.stroke();
-  healthCtx.beginPath(); healthCtx.moveTo(cx, cy);
-  healthCtx.arc(cx, cy, r - 12, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * healthPct);
-  healthCtx.closePath();
-  healthCtx.fillStyle = healthPct > 0.3 ? '#c8922a' : '#ff6b1a';
-  healthCtx.globalAlpha = 0.6; healthCtx.fill(); healthCtx.globalAlpha = 1;
-  healthCtx.font = '28px "Share Tech Mono"'; healthCtx.fillStyle = '#f5d07a';
-  healthCtx.textAlign = 'center'; healthCtx.textBaseline = 'middle';
-  healthCtx.fillText(Math.ceil(player.health), cx, cy);
-  if (healthPct < 0.3) {
-    healthCtx.strokeStyle = 'rgba(255,107,26,0.5)'; healthCtx.lineWidth = 1;
-    for (let i = 0; i < 3; i++) {
-      healthCtx.beginPath();
-      healthCtx.moveTo(cx + (i - 1) * 20, cy - 30);
-      healthCtx.lineTo(cx + (i - 1) * 15 + 5, cy);
-      healthCtx.lineTo(cx + (i - 1) * 20 - 5, cy + 25);
-      healthCtx.stroke();
-    }
-  }
-  const ammoDiv = document.getElementById('hud-ammo');
+  document.getElementById('hud-health-fill').style.width = (healthPct * 100) + '%';
+  document.getElementById('hud-health-fill').style.background =
+    healthPct > 0.5 ? 'linear-gradient(90deg, #c8922a, #e8b84b)' :
+    healthPct > 0.25 ? 'linear-gradient(90deg, #cc6600, #c8922a)' :
+    'linear-gradient(90deg, #cc2200, #ff4400)';
+  document.getElementById('hud-health-text').textContent = Math.ceil(player.health);
+
+  // Ammo counter
   const w = WEAPONS[player.currentWeapon];
-  const curAmmo = player.ammo[player.currentWeapon];
-  const maxAmmo = w.ammoMax;
-  if (ammoDiv.childElementCount !== maxAmmo) {
-    ammoDiv.innerHTML = '';
-    for (let i = 0; i < maxAmmo; i++) { const b = document.createElement('div'); b.className = 'ammo-bullet'; ammoDiv.appendChild(b); }
-  }
-  const bullets = ammoDiv.children;
-  for (let i = 0; i < maxAmmo; i++) bullets[i].className = 'ammo-bullet' + (i >= curAmmo ? ' spent' : '');
+  document.getElementById('hud-ammo-current').textContent = player.ammo[player.currentWeapon];
+  document.getElementById('hud-ammo-max').textContent = w.ammoMax;
+
+  // Score, level, timer
   document.getElementById('hud-score').textContent = game.score;
   const floorLabel = currentMapData && currentMapData.numFloors > 1 ? ' F' + (currentFloor + 1) + '/' + currentMapData.numFloors : '';
-  document.getElementById('hud-level').textContent = 'LEVEL ' + (game.level + 1) + floorLabel;
+  document.getElementById('hud-level').textContent = 'LVL ' + (game.level + 1) + floorLabel;
   const mins = Math.floor(game.timer / 60), secs = Math.floor(game.timer % 60);
   document.getElementById('hud-timer').textContent = String(mins).padStart(2, '0') + ':' + String(secs).padStart(2, '0');
+
+  // Keys
   const keysDiv = document.getElementById('hud-keys');
   keysDiv.innerHTML = '';
   for (let i = 0; i < player.keys; i++) {
     const k = document.createElement('div');
-    k.style.cssText = 'width:24px;height:24px;background:#e8b84b;border-radius:50%;border:2px solid #c8922a;display:flex;align-items:center;justify-content:center;font-size:12px;color:#0a0705;font-weight:bold';
+    k.style.cssText = 'width:20px;height:20px;background:#e8b84b;border-radius:50%;border:2px solid #c8922a;display:flex;align-items:center;justify-content:center;font-size:10px;color:#0a0705;font-weight:bold';
     k.textContent = '\u26B7'; keysDiv.appendChild(k);
   }
+
+  // Stamina
+  document.getElementById('hud-stamina-fill').style.width = player.stamina + '%';
+
+  // Low health
   const lowHealthEl = document.getElementById('low-health-overlay');
   lowHealthEl.style.opacity = player.health < 30 ? (0.3 + Math.sin(Date.now() * 0.005) * 0.15) : '0';
-  document.getElementById('hud-weapon-name').textContent = WEAPONS[player.currentWeapon].name;
 
-  // Stamina bar
-  document.getElementById('hud-stamina-fill').style.width = player.stamina + '%';
+  // Weapon name
+  document.getElementById('hud-weapon-name').textContent = WEAPONS[player.currentWeapon].name;
 
   // Hit marker
   const hmEl = document.getElementById('hit-marker');
@@ -1512,27 +1486,97 @@ const mmCtx = minimapCanvas.getContext('2d');
 function updateMinimap() {
   if (!currentMap) return;
   const W = currentMap.width, H = currentMap.height;
-  const S = Math.min(6, Math.floor(150 / Math.max(W, H)));
-  minimapCanvas.width = W * S; minimapCanvas.height = H * S;
-  minimapCanvas.style.width = (W * S) + 'px'; minimapCanvas.style.height = (H * S) + 'px';
-  mmCtx.fillStyle = 'rgba(10,7,5,0.85)'; mmCtx.fillRect(0, 0, W * S, H * S);
+  const SIZE = 180; // fixed circular minimap size
+  const S = Math.min(SIZE / W, SIZE / H);
+  const oX = (SIZE - W * S) / 2; // center the map in the circle
+  const oY = (SIZE - H * S) / 2;
+
+  minimapCanvas.width = SIZE; minimapCanvas.height = SIZE;
+  minimapCanvas.style.width = SIZE + 'px'; minimapCanvas.style.height = SIZE + 'px';
+
+  // Clear with circular clip
+  mmCtx.clearRect(0, 0, SIZE, SIZE);
+  mmCtx.save();
+  mmCtx.beginPath();
+  mmCtx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 2, 0, Math.PI * 2);
+  mmCtx.clip();
+
+  // Background
+  mmCtx.fillStyle = 'rgba(8,5,3,0.9)';
+  mmCtx.fillRect(0, 0, SIZE, SIZE);
+
+  // Draw grid
   for (let y = 0; y < H; y++) {
     for (let x = 0; x < W; x++) {
       const cell = currentMap.grid[y * W + x];
-      if (cell === 1) { mmCtx.fillStyle = '#c8922a'; mmCtx.fillRect(x * S, y * S, S, S); }
-      else if (cell === 2) { mmCtx.fillStyle = '#9b5e2a'; mmCtx.fillRect(x * S, y * S, S, S); }
-      else if (cell === 3) { const door = doors.find(d => d.x === x && d.y === y); mmCtx.fillStyle = door && door.open ? '#1e1610' : '#ff6b1a'; mmCtx.fillRect(x * S, y * S, S, S); }
-      else if (cell === 4) { mmCtx.fillStyle = '#f5d07a'; mmCtx.fillRect(x * S, y * S, S, S); }
-      else if (cell === 5) { mmCtx.fillStyle = '#44cc88'; mmCtx.fillRect(x * S, y * S, S, S); }
-      else if (cell === 6) { mmCtx.fillStyle = '#cc8844'; mmCtx.fillRect(x * S, y * S, S, S); }
+      if (cell === 0) continue; // skip empty
+      const rx = oX + x * S, ry = oY + y * S;
+      if (cell === 1) { mmCtx.fillStyle = 'rgba(200,146,42,0.5)'; }
+      else if (cell === 2) { mmCtx.fillStyle = 'rgba(155,94,42,0.6)'; }
+      else if (cell === 3) {
+        const door = doors.find(d => d.x === x && d.y === y);
+        mmCtx.fillStyle = door && door.open ? 'rgba(30,22,16,0.3)' : 'rgba(255,80,20,0.7)';
+      }
+      else if (cell === 4) { mmCtx.fillStyle = '#f5d07a'; }
+      else if (cell === 5) { mmCtx.fillStyle = '#44cc88'; }
+      else if (cell === 6) { mmCtx.fillStyle = '#cc8844'; }
+      else continue;
+      mmCtx.fillRect(rx, ry, Math.ceil(S), Math.ceil(S));
     }
   }
-  enemies.forEach(e => { if (e.state === 'dead') return; mmCtx.fillStyle = '#ff6b1a'; mmCtx.fillRect((e.x / CFG.TILE) * S - 1, (e.z / CFG.TILE) * S - 1, 3, 3); });
-  const px = (player.x / CFG.TILE) * S, py = (player.y / CFG.TILE) * S;
-  mmCtx.fillStyle = '#e8b84b'; mmCtx.beginPath(); mmCtx.arc(px, py, 3, 0, Math.PI * 2); mmCtx.fill();
-  mmCtx.strokeStyle = '#f5d07a'; mmCtx.lineWidth = 1;
-  mmCtx.beginPath(); mmCtx.moveTo(px, py); mmCtx.lineTo(px + Math.sin(player.angle) * 10, py - Math.cos(player.angle) * 10); mmCtx.stroke();
-  mmCtx.strokeStyle = '#c8922a'; mmCtx.lineWidth = 2; mmCtx.strokeRect(0, 0, W * S, H * S);
+
+  // FOV cone
+  const px = oX + (player.x / CFG.TILE) * S;
+  const py = oY + (player.y / CFG.TILE) * S;
+  const fovAngle = 0.65; // ~75 degrees half-angle
+  const fovLen = 18;
+  mmCtx.fillStyle = 'rgba(245,208,122,0.08)';
+  mmCtx.beginPath();
+  mmCtx.moveTo(px, py);
+  mmCtx.lineTo(
+    px + Math.sin(player.angle - fovAngle) * fovLen,
+    py - Math.cos(player.angle - fovAngle) * fovLen
+  );
+  mmCtx.lineTo(
+    px + Math.sin(player.angle + fovAngle) * fovLen,
+    py - Math.cos(player.angle + fovAngle) * fovLen
+  );
+  mmCtx.closePath();
+  mmCtx.fill();
+
+  // Enemies — pulsing red dots
+  const pulse = 0.6 + Math.sin(Date.now() * 0.005) * 0.4;
+  enemies.forEach(e => {
+    if (e.state === 'dead') return;
+    const ex = oX + (e.x / CFG.TILE) * S;
+    const ez = oY + (e.z / CFG.TILE) * S;
+    mmCtx.fillStyle = `rgba(255,68,68,${pulse})`;
+    mmCtx.beginPath();
+    mmCtx.arc(ex, ez, 2.5, 0, Math.PI * 2);
+    mmCtx.fill();
+  });
+
+  // Player — bright gold dot with direction
+  mmCtx.fillStyle = '#e8b84b';
+  mmCtx.beginPath(); mmCtx.arc(px, py, 3.5, 0, Math.PI * 2); mmCtx.fill();
+  mmCtx.strokeStyle = '#f5d07a'; mmCtx.lineWidth = 1.5;
+  mmCtx.beginPath(); mmCtx.moveTo(px, py);
+  mmCtx.lineTo(px + Math.sin(player.angle) * 8, py - Math.cos(player.angle) * 8);
+  mmCtx.stroke();
+
+  mmCtx.restore();
+
+  // Circular border (outside clip)
+  mmCtx.strokeStyle = '#c8922a'; mmCtx.lineWidth = 2;
+  mmCtx.beginPath(); mmCtx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 1, 0, Math.PI * 2); mmCtx.stroke();
+
+  // Corner accents (brass rivets)
+  [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(a => {
+    const rx = SIZE / 2 + Math.cos(a) * (SIZE / 2 - 1);
+    const ry = SIZE / 2 + Math.sin(a) * (SIZE / 2 - 1);
+    mmCtx.fillStyle = '#c8922a';
+    mmCtx.beginPath(); mmCtx.arc(rx, ry, 3, 0, Math.PI * 2); mmCtx.fill();
+  });
 }
 
 // ═══════════════════════════════════════════

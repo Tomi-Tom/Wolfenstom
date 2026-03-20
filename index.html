@@ -29,15 +29,46 @@
 <canvas id="game-canvas"></canvas>
 
 <div id="hud">
-  <canvas id="minimap" width="150" height="150"></canvas>
-  <div id="hud-health"></div>
-  <div id="hud-ammo"></div>
-  <div id="hud-score">0</div>
-  <div id="hud-weapon-name">AETHER PISTOL</div>
-  <div id="hud-keys"></div>
-  <div id="hud-level">LEVEL 1</div>
-  <div id="hud-timer">00:00</div>
-  <div id="hud-stamina"><div id="hud-stamina-fill"></div></div>
+  <!-- TOP BAR -->
+  <div id="hud-top">
+    <div id="hud-level">LEVEL 1</div>
+    <div id="hud-score">0</div>
+    <div id="hud-timer">00:00</div>
+  </div>
+
+  <!-- MINIMAP (top-left, circular) -->
+  <div id="minimap-container">
+    <canvas id="minimap" width="180" height="180"></canvas>
+    <div id="minimap-legend">
+      <span class="ml-item"><span class="ml-dot" style="background:#e8b84b"></span>YOU</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#ff4444"></span>ENEMY</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#f5d07a"></span>EXIT</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#44cc88"></span>UP</span>
+    </div>
+  </div>
+
+  <!-- BOTTOM BAR -->
+  <div id="hud-bottom">
+    <!-- Health -->
+    <div id="hud-health-bar">
+      <div id="hud-health-icon">+</div>
+      <div id="hud-health-track"><div id="hud-health-fill"></div></div>
+      <div id="hud-health-text">100</div>
+    </div>
+    <!-- Stamina -->
+    <div id="hud-stamina"><div id="hud-stamina-fill"></div></div>
+    <!-- Keys -->
+    <div id="hud-keys"></div>
+    <!-- Spacer -->
+    <div style="flex:1"></div>
+    <!-- Weapon + Ammo -->
+    <div id="hud-weapon-block">
+      <div id="hud-weapon-name">AETHER PISTOL</div>
+      <div id="hud-ammo-counter"><span id="hud-ammo-current">12</span> / <span id="hud-ammo-max">12</span></div>
+    </div>
+  </div>
+
+  <!-- CROSSHAIR -->
   <div id="crosshair"></div>
   <div id="hit-marker">
     <div class="hm-line"></div><div class="hm-line"></div>

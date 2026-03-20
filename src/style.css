@@ -138,87 +138,134 @@ body {
   display: none;
 }
 
-#hud-health {
-  position: absolute; bottom: 20px; left: 20px;
-  width: 160px; height: 160px;
+/* ── TOP BAR ── */
+#hud-top {
+  position: absolute; top: 0; left: 0; right: 0;
+  display: flex; justify-content: center; align-items: center;
+  gap: 2rem; padding: 10px 20px;
+  background: linear-gradient(180deg, rgba(10,7,5,0.6) 0%, transparent 100%);
 }
-
-#hud-ammo {
-  position: absolute; bottom: 30px; left: 200px;
-  display: flex; gap: 4px; align-items: flex-end;
-}
-.ammo-bullet {
-  width: 8px; height: 24px;
-  background: var(--gold);
-  border-radius: 4px 4px 1px 1px;
-  transition: background 0.2s;
-}
-.ammo-bullet.spent { background: #333; }
-
-#hud-score {
-  position: absolute; top: 15px; left: 50%;
-  transform: translateX(-50%);
+#hud-top #hud-level {
   font-family: 'Cinzel Decorative', cursive;
-  font-size: 1.5rem;
-  color: var(--burnished);
-  padding: 6px 30px;
+  color: var(--copper); font-size: 0.85rem;
+  padding: 3px 10px;
+  border: 1px solid rgba(155,94,42,0.3);
+  background: rgba(10,7,5,0.5);
+}
+#hud-top #hud-score {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 1.3rem; color: var(--burnished);
+  padding: 3px 20px;
   border: 1px solid var(--brass);
-  background: rgba(10,7,5,0.7);
+  background: rgba(10,7,5,0.5);
+  min-width: 100px; text-align: center;
 }
-#hud-score::before { content: '\2699 '; font-size: 0.8em; color: var(--copper); }
-#hud-score::after { content: ' \2699'; font-size: 0.8em; color: var(--copper); }
-
-#hud-weapon-name {
-  position: absolute; bottom: 20px; right: 20px;
-  font-family: 'Cinzel Decorative', cursive;
-  font-size: 1rem;
-  color: var(--brass);
-  padding: 4px 16px;
-  border: 1px solid var(--copper);
-  background: rgba(10,7,5,0.7);
-}
-
-#hud-keys {
-  position: absolute; bottom: 200px; left: 25px;
-  display: flex; flex-direction: column; gap: 6px;
-}
-
-#hud-level {
-  position: absolute; top: 15px; right: 20px;
-  font-family: 'Cinzel Decorative', cursive;
-  color: var(--copper);
-  font-size: 0.9rem;
-  padding: 4px 12px;
-  border: 1px solid rgba(155,94,42,0.4);
-  background: rgba(10,7,5,0.7);
-}
-
-#hud-timer {
-  position: absolute; top: 50px; right: 20px;
+#hud-top #hud-timer {
   font-family: 'Share Tech Mono', monospace;
-  color: var(--brass);
-  font-size: 0.9rem;
+  color: var(--brass); font-size: 0.85rem;
 }
 
-#hud-stamina {
-  position: absolute; bottom: 10px; left: 200px;
-  width: 120px; height: 8px;
-  background: rgba(30,22,16,0.7);
-  border: 1px solid var(--copper);
+/* ── MINIMAP (circular) ── */
+#minimap-container {
+  position: absolute; top: 60px; left: 15px;
+}
+#minimap {
+  border-radius: 50%;
+  border: 2px solid var(--brass);
+  background: rgba(10,7,5,0.85);
+  box-shadow: 0 0 15px rgba(200,146,42,0.15), inset 0 0 20px rgba(0,0,0,0.5);
+}
+#minimap-legend {
+  display: flex; gap: 8px; margin-top: 4px;
+  justify-content: center;
+}
+.ml-item {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.55rem; color: var(--copper);
+  display: flex; align-items: center; gap: 3px;
+}
+.ml-dot {
+  width: 6px; height: 6px; border-radius: 50%;
+  display: inline-block;
+}
+
+/* ── BOTTOM BAR ── */
+#hud-bottom {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  display: flex; align-items: center;
+  gap: 12px; padding: 12px 20px;
+  background: linear-gradient(0deg, rgba(10,7,5,0.7) 0%, transparent 100%);
+}
+
+/* Health bar */
+#hud-health-bar {
+  display: flex; align-items: center; gap: 6px;
+}
+#hud-health-icon {
+  width: 22px; height: 22px;
+  background: rgba(200,40,0,0.8);
   border-radius: 4px;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 14px; font-weight: bold; color: white;
+}
+#hud-health-track {
+  width: 140px; height: 14px;
+  background: rgba(30,22,16,0.8);
+  border: 1px solid var(--copper);
+  border-radius: 3px;
+  overflow: hidden;
+}
+#hud-health-fill {
+  height: 100%; width: 100%;
+  background: linear-gradient(90deg, #cc2200, #c8922a);
+  border-radius: 2px;
+  transition: width 0.15s;
+}
+#hud-health-text {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--burnished); font-size: 0.9rem;
+  min-width: 30px;
+}
+
+/* Stamina */
+#hud-stamina {
+  width: 80px; height: 6px;
+  background: rgba(30,22,16,0.7);
+  border: 1px solid rgba(155,94,42,0.4);
+  border-radius: 3px;
   overflow: hidden;
 }
 #hud-stamina-fill {
   width: 100%; height: 100%;
   background: linear-gradient(90deg, var(--brass), var(--burnished));
-  border-radius: 3px;
+  border-radius: 2px;
   transition: width 0.1s;
 }
 
-#minimap {
-  position: absolute; top: 15px; left: 15px;
-  border: 2px solid var(--brass);
-  background: rgba(10,7,5,0.85);
+/* Keys */
+#hud-keys {
+  display: flex; gap: 4px;
+}
+
+/* Weapon block (right side) */
+#hud-weapon-block {
+  text-align: right;
+}
+#hud-weapon-name {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 0.85rem; color: var(--brass);
+}
+#hud-ammo-counter {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.4rem; color: var(--burnished);
+  line-height: 1;
+}
+#hud-ammo-counter #hud-ammo-current {
+  color: var(--gold);
+}
+#hud-ammo-counter #hud-ammo-max {
+  color: var(--copper); font-size: 0.9rem;
 }
 
 #crosshair {
