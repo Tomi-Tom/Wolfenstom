@@ -170,11 +170,12 @@ const clock = new THREE.Clock();
 // ═══════════════════════════════════════════
 function createTexture(drawFunc, w, h) {
   const c = document.createElement('canvas');
-  c.width = w || 256; c.height = h || 256;
+  c.width = w || 512; c.height = h || 512;
   const ctx = c.getContext('2d');
   drawFunc(ctx, c.width, c.height);
   const tex = new THREE.CanvasTexture(c);
   tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
   return tex;
 }
 
@@ -207,7 +208,7 @@ const wallTexture = createTexture((ctx, w, h) => {
     ctx.beginPath(); ctx.arc(rx - 1, ry - 1, 1.5, 0, Math.PI * 2);
     ctx.fillStyle = '#f5d07a'; ctx.fill();
   });
-}, 256, 256);
+}, 512, 512);
 
 const floorTexture = createTexture((ctx, w, h) => {
   ctx.fillStyle = '#15100a';
@@ -234,7 +235,7 @@ const floorTexture = createTexture((ctx, w, h) => {
       ctx.stroke();
     }
   }
-}, 256, 256);
+}, 512, 512);
 
 const ceilingTexture = createTexture((ctx, w, h) => {
   ctx.fillStyle = '#120e08';
@@ -263,7 +264,7 @@ const ceilingTexture = createTexture((ctx, w, h) => {
       drawGear(x, y, 25, 18, 12);
     }
   }
-}, 256, 256);
+}, 512, 512);
 
 const doorTexture = createTexture((ctx, w, h) => {
   ctx.fillStyle = '#1a1208';
@@ -281,7 +282,7 @@ const doorTexture = createTexture((ctx, w, h) => {
     ctx.beginPath(); ctx.arc(rx, ry, 4, 0, Math.PI * 2);
     ctx.fillStyle = '#c8922a'; ctx.fill();
   });
-}, 128, 256);
+}, 512, 512);
 
 // ═══════════════════════════════════════════
 // SECTION: MATERIALS
