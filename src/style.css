@@ -19,8 +19,8 @@ body {
   overflow: hidden;
   font-family: 'Share Tech Mono', monospace;
   color: var(--gold);
-  cursor: none;
 }
+body.in-game { cursor: none; }
 
 #game-canvas { display: block; width: 100vw; height: 100vh; }
 

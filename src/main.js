@@ -920,15 +920,15 @@ let barrels = [];
 
 function spawnBarrel(x, z) {
   const group = new THREE.Group();
-  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.4, 0.9, 8), new THREE.MeshLambertMaterial({ color: 0x8a2a0a }));
-  body.position.y = 0.45; group.add(body);
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 1.3, 10), new THREE.MeshLambertMaterial({ color: 0x8a2a0a }));
+  body.position.y = 0.65; group.add(body);
   // Metal bands
-  [-0.15, 0.15].forEach(yo => {
-    const band = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.03, 6, 12), new THREE.MeshLambertMaterial({ color: 0x444444 }));
-    band.rotation.x = Math.PI / 2; band.position.y = 0.45 + yo; group.add(band);
+  [-0.25, 0, 0.25].forEach(yo => {
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.04, 6, 14), new THREE.MeshLambertMaterial({ color: 0x444444 }));
+    band.rotation.x = Math.PI / 2; band.position.y = 0.65 + yo; group.add(band);
   });
   // Danger symbol glow
-  const glow = new THREE.PointLight(0xff4400, 8, 3);
+  const glow = new THREE.PointLight(0xff4400, 15, 5);
   glow.position.y = 0.5; group.add(glow);
   group.position.set(x, 0, z);
   scene.add(group);
@@ -940,13 +940,14 @@ function explodeBarrel(barrel) {
   barrel.exploded = true;
   scene.remove(barrel.mesh);
   playSound('cannon');
-  triggerShake(0.03, 0.4);
-  // Visual explosion
-  spawnParticles(barrel.x, 1.0, barrel.z, 20, CFG.COLORS.ember, 5, 1.0);
-  spawnParticles(barrel.x, 0.5, barrel.z, 10, 0xffaa00, 4, 0.8);
-  // Fire sphere
-  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff6622, transparent: true, opacity: 0.6 });
-  const fire = new THREE.Mesh(new THREE.SphereGeometry(0.5, 8, 8), fireMat);
+  triggerShake(0.06, 0.5);
+  // Visual explosion — bigger
+  spawnParticles(barrel.x, 1.5, barrel.z, 30, CFG.COLORS.ember, 7, 1.2);
+  spawnParticles(barrel.x, 0.8, barrel.z, 15, 0xffaa00, 5, 1.0);
+  spawnParticles(barrel.x, 1.0, barrel.z, 10, 0xff2200, 6, 0.8);
+  // Fire sphere — larger
+  const fireMat = new THREE.MeshBasicMaterial({ color: 0xff6622, transparent: true, opacity: 0.7 });
+  const fire = new THREE.Mesh(new THREE.SphereGeometry(1.5, 10, 10), fireMat);
   fire.position.set(barrel.x, 1, barrel.z);
   scene.add(fire);
   particles.push({ mesh: fire, type: 'steam', vx: 0, vy: 0.3, vz: 0, life: 0.5, maxLife: 0.5, expanding: true });
@@ -955,20 +956,20 @@ function explodeBarrel(barrel) {
     if (e.state === 'dead') return;
     const dx = e.x - barrel.x, dz = e.z - barrel.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
-    if (dist < 5) {
-      const dmg = Math.floor(50 * (1 - dist / 5));
+    if (dist < 8) {
+      const dmg = Math.floor(70 * (1 - dist / 8));
       hitEnemy(e, dmg, false);
     }
   });
   // Damage player if close
   const pdx = player.x - barrel.x, pdz = player.y - barrel.z;
   const pdist = Math.sqrt(pdx * pdx + pdz * pdz);
-  if (pdist < 4) damagePlayer(Math.floor(30 * (1 - pdist / 4)));
+  if (pdist < 6) damagePlayer(Math.floor(40 * (1 - pdist / 6)));
   // Chain — explode nearby barrels
   barrels.forEach(b => {
     if (b.exploded) return;
     const bx = b.x - barrel.x, bz = b.z - barrel.z;
-    if (Math.sqrt(bx * bx + bz * bz) < 4) setTimeout(() => explodeBarrel(b), 100 + Math.random() * 200);
+    if (Math.sqrt(bx * bx + bz * bz) < 7) setTimeout(() => explodeBarrel(b), 100 + Math.random() * 200);
   });
 }
 
@@ -1635,96 +1636,136 @@ const mmCtx = minimapCanvas.getContext('2d');
 function updateMinimap() {
   if (!currentMap) return;
   const W = currentMap.width, H = currentMap.height;
-  const SIZE = 180; // fixed circular minimap size
-  const S = Math.min(SIZE / W, SIZE / H);
-  const oX = (SIZE - W * S) / 2; // center the map in the circle
-  const oY = (SIZE - H * S) / 2;
+  const SIZE = 180;
+  const S = 7; // pixels per tile — fixed scale for consistent zoom
+  const HALF = SIZE / 2;
+
+  // Player position in tile coords
+  const ptx = player.x / CFG.TILE;
+  const pty = player.y / CFG.TILE;
 
   minimapCanvas.width = SIZE; minimapCanvas.height = SIZE;
   minimapCanvas.style.width = SIZE + 'px'; minimapCanvas.style.height = SIZE + 'px';
 
-  // Clear with circular clip
   mmCtx.clearRect(0, 0, SIZE, SIZE);
   mmCtx.save();
   mmCtx.beginPath();
-  mmCtx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 2, 0, Math.PI * 2);
+  mmCtx.arc(HALF, HALF, HALF - 2, 0, Math.PI * 2);
   mmCtx.clip();
 
-  // Background
   mmCtx.fillStyle = 'rgba(8,5,3,0.9)';
   mmCtx.fillRect(0, 0, SIZE, SIZE);
 
-  // Draw grid
-  for (let y = 0; y < H; y++) {
-    for (let x = 0; x < W; x++) {
-      const cell = currentMap.grid[y * W + x];
-      if (cell === 0) continue; // skip empty
-      const rx = oX + x * S, ry = oY + y * S;
-      if (cell === 1) { mmCtx.fillStyle = 'rgba(200,146,42,0.5)'; }
-      else if (cell === 2) { mmCtx.fillStyle = 'rgba(155,94,42,0.6)'; }
-      else if (cell === 3) {
-        const door = doors.find(d => d.x === x && d.y === y);
-        mmCtx.fillStyle = door && door.open ? 'rgba(30,22,16,0.3)' : 'rgba(255,80,20,0.7)';
-      }
-      else if (cell === 4) { mmCtx.fillStyle = '#f5d07a'; }
-      else if (cell === 5) { mmCtx.fillStyle = '#44cc88'; }
-      else if (cell === 6) { mmCtx.fillStyle = '#cc8844'; }
-      else continue;
-      mmCtx.fillRect(rx, ry, Math.ceil(S), Math.ceil(S));
+  // Draw grid centered on player
+  const viewRadius = Math.ceil(HALF / S) + 1;
+  const pgx = Math.floor(ptx), pgy = Math.floor(pty);
+
+  for (let dy = -viewRadius; dy <= viewRadius; dy++) {
+    for (let dx = -viewRadius; dx <= viewRadius; dx++) {
+      const gx = pgx + dx, gy = pgy + dy;
+      if (gx < 0 || gx >= W || gy < 0 || gy >= H) continue;
+      const cell = currentMap.grid[gy * W + gx];
+      if (cell === 0) continue;
+
+      // Screen position: player is always at center
+      const sx = HALF + (gx - ptx) * S;
+      const sy = HALF + (gy - pty) * S;
+
+      if (cell === 1) {
+        mmCtx.fillStyle = 'rgba(200,146,42,0.5)';
+      } else if (cell === 2) {
+        // Unlocked door — check if open or closed
+        const door = doors.find(d => d.x === gx && d.y === gy);
+        if (door && door.open) {
+          // Open door: green outline, no fill
+          mmCtx.strokeStyle = 'rgba(68,204,100,0.6)';
+          mmCtx.lineWidth = 1;
+          mmCtx.strokeRect(sx, sy, S, S);
+          continue;
+        } else {
+          // Closed door: solid copper
+          mmCtx.fillStyle = 'rgba(155,94,42,0.8)';
+        }
+      } else if (cell === 3) {
+        // Locked door
+        const door = doors.find(d => d.x === gx && d.y === gy);
+        if (door && door.open) {
+          mmCtx.strokeStyle = 'rgba(68,204,100,0.6)';
+          mmCtx.lineWidth = 1;
+          mmCtx.strokeRect(sx, sy, S, S);
+          continue;
+        } else {
+          // Locked: pulsing red-orange
+          const lp = 0.5 + Math.sin(Date.now() * 0.004) * 0.3;
+          mmCtx.fillStyle = `rgba(255,80,20,${lp})`;
+        }
+      } else if (cell === 4) {
+        // Exit — pulsing gold
+        const ep = 0.6 + Math.sin(Date.now() * 0.003) * 0.4;
+        mmCtx.fillStyle = `rgba(245,208,122,${ep})`;
+      } else if (cell === 5) {
+        mmCtx.fillStyle = '#44cc88';
+      } else if (cell === 6) {
+        mmCtx.fillStyle = '#cc8844';
+      } else continue;
+
+      mmCtx.fillRect(sx, sy, S, S);
     }
   }
 
-  // FOV cone
-  const px = oX + (player.x / CFG.TILE) * S;
-  const py = oY + (player.y / CFG.TILE) * S;
-  const fovAngle = 0.65; // ~75 degrees half-angle
-  const fovLen = 18;
+  // FOV cone (centered on player = center of minimap)
+  const fovAngle = 0.65;
+  const fovLen = 22;
   mmCtx.fillStyle = 'rgba(245,208,122,0.08)';
   mmCtx.beginPath();
-  mmCtx.moveTo(px, py);
-  mmCtx.lineTo(
-    px + Math.sin(player.angle - fovAngle) * fovLen,
-    py - Math.cos(player.angle - fovAngle) * fovLen
-  );
-  mmCtx.lineTo(
-    px + Math.sin(player.angle + fovAngle) * fovLen,
-    py - Math.cos(player.angle + fovAngle) * fovLen
-  );
+  mmCtx.moveTo(HALF, HALF);
+  mmCtx.lineTo(HALF + Math.sin(player.angle - fovAngle) * fovLen, HALF - Math.cos(player.angle - fovAngle) * fovLen);
+  mmCtx.lineTo(HALF + Math.sin(player.angle + fovAngle) * fovLen, HALF - Math.cos(player.angle + fovAngle) * fovLen);
   mmCtx.closePath();
   mmCtx.fill();
 
-  // Enemies — pulsing red dots
+  // Enemies — pulsing red
   const pulse = 0.6 + Math.sin(Date.now() * 0.005) * 0.4;
   enemies.forEach(e => {
     if (e.state === 'dead') return;
-    const ex = oX + (e.x / CFG.TILE) * S;
-    const ez = oY + (e.z / CFG.TILE) * S;
+    const ex = HALF + (e.x / CFG.TILE - ptx) * S;
+    const ez = HALF + (e.z / CFG.TILE - pty) * S;
+    // Only draw if within minimap circle
+    if ((ex - HALF) ** 2 + (ez - HALF) ** 2 > (HALF - 5) ** 2) return;
     mmCtx.fillStyle = `rgba(255,68,68,${pulse})`;
-    mmCtx.beginPath();
-    mmCtx.arc(ex, ez, 2.5, 0, Math.PI * 2);
-    mmCtx.fill();
+    mmCtx.beginPath(); mmCtx.arc(ex, ez, 3, 0, Math.PI * 2); mmCtx.fill();
   });
 
-  // Player — bright gold dot with direction
+  // Barrels — orange dots
+  barrels.forEach(b => {
+    if (b.exploded) return;
+    const bx = HALF + (b.x / CFG.TILE - ptx) * S;
+    const bz = HALF + (b.z / CFG.TILE - pty) * S;
+    if ((bx - HALF) ** 2 + (bz - HALF) ** 2 > (HALF - 5) ** 2) return;
+    mmCtx.fillStyle = 'rgba(200,80,20,0.6)';
+    mmCtx.beginPath(); mmCtx.arc(bx, bz, 2, 0, Math.PI * 2); mmCtx.fill();
+  });
+
+  // Player — always at center, gold dot + direction line
   mmCtx.fillStyle = '#e8b84b';
-  mmCtx.beginPath(); mmCtx.arc(px, py, 3.5, 0, Math.PI * 2); mmCtx.fill();
-  mmCtx.strokeStyle = '#f5d07a'; mmCtx.lineWidth = 1.5;
-  mmCtx.beginPath(); mmCtx.moveTo(px, py);
-  mmCtx.lineTo(px + Math.sin(player.angle) * 8, py - Math.cos(player.angle) * 8);
+  mmCtx.beginPath(); mmCtx.arc(HALF, HALF, 4, 0, Math.PI * 2); mmCtx.fill();
+  mmCtx.strokeStyle = '#f5d07a'; mmCtx.lineWidth = 2;
+  mmCtx.beginPath(); mmCtx.moveTo(HALF, HALF);
+  mmCtx.lineTo(HALF + Math.sin(player.angle) * 10, HALF - Math.cos(player.angle) * 10);
   mmCtx.stroke();
 
   mmCtx.restore();
 
-  // Circular border (outside clip)
+  // Border
   mmCtx.strokeStyle = '#c8922a'; mmCtx.lineWidth = 2;
-  mmCtx.beginPath(); mmCtx.arc(SIZE / 2, SIZE / 2, SIZE / 2 - 1, 0, Math.PI * 2); mmCtx.stroke();
+  mmCtx.beginPath(); mmCtx.arc(HALF, HALF, HALF - 1, 0, Math.PI * 2); mmCtx.stroke();
 
-  // Corner accents (brass rivets)
+  // Cardinal rivets
   [0, Math.PI / 2, Math.PI, Math.PI * 1.5].forEach(a => {
-    const rx = SIZE / 2 + Math.cos(a) * (SIZE / 2 - 1);
-    const ry = SIZE / 2 + Math.sin(a) * (SIZE / 2 - 1);
     mmCtx.fillStyle = '#c8922a';
-    mmCtx.beginPath(); mmCtx.arc(rx, ry, 3, 0, Math.PI * 2); mmCtx.fill();
+    mmCtx.beginPath();
+    mmCtx.arc(HALF + Math.cos(a) * (HALF - 1), HALF + Math.sin(a) * (HALF - 1), 3, 0, Math.PI * 2);
+    mmCtx.fill();
   });
 }
 
@@ -1810,6 +1851,7 @@ function damagePlayer(amount) {
 
 function playerDeath() {
   game.state = 'dead';
+  document.body.classList.remove('in-game');
   document.exitPointerLock();
   document.getElementById('hud').style.display = 'none';
   document.getElementById('death-screen').style.display = 'flex';
@@ -1972,6 +2014,7 @@ function formatTime(t) {
 
 function levelComplete() {
   game.state = 'levelComplete';
+  document.body.classList.remove('in-game');
   game.totalKills += game.kills;
   game.totalTimer += game.timer;
   document.exitPointerLock();
@@ -2003,6 +2046,7 @@ const ALL_UPGRADES = [
 
 function showUpgradeScreen() {
   game.state = 'upgrading';
+  document.body.classList.remove('in-game');
   document.getElementById('upgrade-screen').style.display = 'flex';
 
   // Pick 3 random upgrades
@@ -2206,19 +2250,24 @@ function startGame() {
   document.getElementById('level-complete-screen').style.display = 'none';
   document.getElementById('win-screen').style.display = 'none';
   document.getElementById('pause-screen').style.display = 'none';
+  document.body.classList.add('in-game');
   requestPointerLock(); startAmbient();
 }
 
 function nextLevel() {
   game.level++; game.timer = 0; game.kills = 0;
-  currentMapData = null; // Force new map generation for next level
+  currentMapData = null;
   player.ammo[player.currentWeapon] = WEAPONS[player.currentWeapon].ammoMax;
   buildLevel(game.level, 0); buildWeaponModels();
   switchWeapon(player.currentWeapon);
   weaponMeshes.forEach((wm, i) => wm.visible = i === player.currentWeapon);
+  // Hide ALL overlay screens
   document.getElementById('level-complete-screen').style.display = 'none';
+  document.getElementById('upgrade-screen').style.display = 'none';
+  document.getElementById('death-screen').style.display = 'none';
+  document.getElementById('pause-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
-  game.state = 'playing'; requestPointerLock();
+  game.state = 'playing'; document.body.classList.add('in-game'); requestPointerLock();
 }
 
 function restartGame() {
@@ -2230,6 +2279,7 @@ function restartGame() {
 
 function pauseGame() {
   if (game.state !== 'playing') return;
+  document.body.classList.remove('in-game');
   game.state = 'paused';
   document.exitPointerLock();
   document.getElementById('pause-screen').style.display = 'flex';
@@ -2240,6 +2290,7 @@ function pauseGame() {
 function resumeGame() {
   if (game.state !== 'paused') return;
   game.state = 'playing';
+  document.body.classList.add('in-game');
   document.getElementById('pause-screen').style.display = 'none';
   document.getElementById('hud').style.display = 'block';
   requestPointerLock();
