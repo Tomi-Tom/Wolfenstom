@@ -309,6 +309,77 @@ body {
 /* ═══════════════════════════════
    SECTION: DEATH / WIN SCREENS
    ═══════════════════════════════ */
+#weapon-swap-screen {
+  position: fixed; inset: 0;
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 2500;
+  background: rgba(5,2,0,0.92);
+  pointer-events: all;
+}
+#weapon-swap-screen h1 {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 2.5rem;
+  color: var(--burnished);
+  text-shadow: 0 0 20px rgba(245,208,122,0.4);
+  margin-bottom: 1.5rem;
+}
+.swap-container {
+  display: flex; align-items: center; gap: 2rem;
+}
+.swap-card {
+  background: rgba(30,22,16,0.8);
+  border: 2px solid var(--brass);
+  padding: 1rem 1.5rem;
+  text-align: center;
+  min-width: 220px;
+  transition: border-color 0.2s, box-shadow 0.2s;
+  cursor: pointer;
+}
+.swap-card:hover {
+  border-color: var(--burnished);
+  box-shadow: 0 0 20px rgba(245,208,122,0.3);
+}
+.swap-card canvas {
+  display: block;
+  margin: 0.5rem auto;
+  background: rgba(10,7,5,0.9);
+  border: 1px solid var(--copper);
+}
+.swap-label {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--copper);
+  font-size: 0.85rem;
+  letter-spacing: 0.15em;
+}
+.swap-name {
+  font-family: 'Cinzel Decorative', cursive;
+  color: var(--gold);
+  font-size: 1.1rem;
+  margin: 0.5rem 0 0.3rem;
+}
+.swap-stats {
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--copper);
+  font-size: 0.75rem;
+  line-height: 1.6;
+}
+.swap-stats .better { color: #44cc88; }
+.swap-stats .worse { color: #cc4444; }
+.swap-vs {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 2rem;
+  color: var(--ember);
+  text-shadow: 0 0 15px rgba(255,107,26,0.5);
+}
+.swap-hint {
+  margin-top: 1.5rem;
+  font-family: 'Share Tech Mono', monospace;
+  color: var(--brass);
+  font-size: 0.9rem;
+  animation: pulse 2s ease-in-out infinite;
+}
+
 #death-screen, #win-screen, #level-complete-screen, #pause-screen {
   position: fixed; inset: 0;
   display: none; flex-direction: column;

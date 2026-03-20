@@ -68,6 +68,26 @@
   <button class="screen-btn" id="btn-win-restart">PLAY AGAIN</button>
 </div>
 
+<div id="weapon-swap-screen">
+  <h1>WEAPON FOUND</h1>
+  <div class="swap-container">
+    <div class="swap-card" id="swap-current">
+      <div class="swap-label">CURRENT [1]</div>
+      <canvas id="swap-preview-current" width="200" height="200"></canvas>
+      <div class="swap-name" id="swap-current-name"></div>
+      <div class="swap-stats" id="swap-current-stats"></div>
+    </div>
+    <div class="swap-vs">VS</div>
+    <div class="swap-card" id="swap-new">
+      <div class="swap-label">NEW [2]</div>
+      <canvas id="swap-preview-new" width="200" height="200"></canvas>
+      <div class="swap-name" id="swap-new-name"></div>
+      <div class="swap-stats" id="swap-new-stats"></div>
+    </div>
+  </div>
+  <div class="swap-hint">Press [1] to KEEP — Press [2] to SWAP</div>
+</div>
+
 <div id="pause-screen">
   <h1>PAUSED</h1>
   <div class="pause-info">LEVEL <span id="pause-level"></span></div>

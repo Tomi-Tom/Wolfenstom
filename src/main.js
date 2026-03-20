@@ -923,6 +923,183 @@ function switchWeapon(idx) {
 }
 
 // ═══════════════════════════════════════════
+// SECTION: WEAPON SWAP UI
+// ═══════════════════════════════════════════
+let swapState = null; // { pickup, newWeaponId }
+let swapRenderers = { current: null, new: null };
+let swapScenes = { current: null, new: null };
+let swapCameras = { current: null, new: null };
+let swapModels = { current: null, new: null };
+let swapAnimFrame = null;
+
+function buildSwapPreviewModel(weaponId) {
+  const group = new THREE.Group();
+  if (weaponId === 0) {
+    // Aether Pistol
+    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 0.7), new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass }));
+    barrel.position.z = -0.2; group.add(barrel);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.3, 0.5), new THREE.MeshLambertMaterial({ color: 0x2a1a08 }));
+    body.position.set(0, -0.08, 0.08); group.add(body);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.35, 0.16), new THREE.MeshLambertMaterial({ color: 0x1a1008 }));
+    grip.position.set(0, -0.32, 0.18); grip.rotation.x = 0.3; group.add(grip);
+    const hammer = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.14, 0.06), new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper }));
+    hammer.position.set(0, 0.12, 0.28); group.add(hammer);
+  } else if (weaponId === 1) {
+    // Steam Repeater
+    for (let i = 0; i < 4; i++) {
+      const a = (i / 4) * Math.PI * 2;
+      const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.8, 8), new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass }));
+      brl.rotation.x = Math.PI / 2;
+      brl.position.set(Math.cos(a) * 0.09, Math.sin(a) * 0.09, -0.25);
+      group.add(brl);
+    }
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.22, 0.55), new THREE.MeshLambertMaterial({ color: 0x2a1a08 }));
+    body.position.set(0, -0.08, 0.15); group.add(body);
+    const grip = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 0.14), new THREE.MeshLambertMaterial({ color: 0x1a1008 }));
+    grip.position.set(0, -0.28, 0.2); group.add(grip);
+  } else {
+    // Void Cannon
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.17, 1.0, 8), new THREE.MeshLambertMaterial({ color: 0x1a1a20 }));
+    barrel.rotation.x = Math.PI / 2; barrel.position.z = -0.2; group.add(barrel);
+    const body = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.28, 0.55), new THREE.MeshLambertMaterial({ color: 0x15100a }));
+    body.position.set(0, -0.08, 0.28); group.add(body);
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.02, 8, 16), new THREE.MeshBasicMaterial({ color: CFG.COLORS.ember }));
+    ring.position.z = -0.6; group.add(ring);
+  }
+  return group;
+}
+
+function formatWeaponStats(w) {
+  return `DMG: ${w.damage}  ×3 headshot\nROF: ${(1 / w.fireRate).toFixed(1)}/s\nAMMO: ${w.ammoMax}\nRANGE: ${w.range}\n${w.auto ? 'FULL AUTO' : 'SEMI AUTO'}`;
+}
+
+function compareStats(current, newW, stat, higherBetter) {
+  const cv = current[stat], nv = newW[stat];
+  if (nv > cv) return higherBetter ? 'better' : 'worse';
+  if (nv < cv) return higherBetter ? 'worse' : 'better';
+  return '';
+}
+
+function formatStatsHTML(w, compareWith) {
+  const rof = 1 / w.fireRate;
+  const lines = [];
+  if (compareWith) {
+    const cRof = 1 / compareWith.fireRate;
+    const cls = (val, ref, higher) => val > ref ? (higher ? 'better' : 'worse') : val < ref ? (higher ? 'worse' : 'better') : '';
+    lines.push(`DMG: <span class="${cls(w.damage, compareWith.damage, true)}">${w.damage}</span>`);
+    lines.push(`ROF: <span class="${cls(rof, cRof, true)}">${rof.toFixed(1)}/s</span>`);
+    lines.push(`AMMO: <span class="${cls(w.ammoMax, compareWith.ammoMax, true)}">${w.ammoMax}</span>`);
+    lines.push(`RANGE: <span class="${cls(w.range, compareWith.range, true)}">${w.range}</span>`);
+    lines.push(`SPREAD: <span class="${cls(w.spread, compareWith.spread, false)}">${w.spread.toFixed(2)}</span>`);
+  } else {
+    lines.push(`DMG: ${w.damage}`);
+    lines.push(`ROF: ${rof.toFixed(1)}/s`);
+    lines.push(`AMMO: ${w.ammoMax}`);
+    lines.push(`RANGE: ${w.range}`);
+    lines.push(`SPREAD: ${w.spread.toFixed(2)}`);
+  }
+  lines.push(w.auto ? 'FULL AUTO' : 'SEMI AUTO');
+  return lines.join('<br>');
+}
+
+function initSwapRenderer(canvasId) {
+  const c = document.getElementById(canvasId);
+  const r = new THREE.WebGLRenderer({ canvas: c, alpha: true, antialias: true });
+  r.setSize(200, 200);
+  r.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+  r.toneMapping = THREE.ACESFilmicToneMapping;
+  r.toneMappingExposure = 3;
+  const s = new THREE.Scene();
+  s.add(new THREE.AmbientLight(0xffe0b0, 2));
+  const pl = new THREE.PointLight(0xe8a030, 80, 10);
+  pl.position.set(2, 3, 2);
+  s.add(pl);
+  const cam = new THREE.PerspectiveCamera(40, 1, 0.1, 10);
+  cam.position.set(0, 0.2, 2);
+  cam.lookAt(0, 0, 0);
+  return { renderer: r, scene: s, camera: cam };
+}
+
+function showWeaponSwap(pickup, newWeaponId) {
+  swapState = { pickup, newWeaponId };
+  game.state = 'swapping';
+  document.exitPointerLock();
+  document.getElementById('hud').style.display = 'none';
+  document.getElementById('weapon-swap-screen').style.display = 'flex';
+
+  const currentW = WEAPONS[player.currentWeapon];
+  const newW = WEAPONS[newWeaponId];
+
+  // Names
+  document.getElementById('swap-current-name').textContent = currentW.name;
+  document.getElementById('swap-new-name').textContent = newW.name;
+
+  // Stats with comparison colors
+  document.getElementById('swap-current-stats').innerHTML = formatStatsHTML(currentW, newW);
+  document.getElementById('swap-new-stats').innerHTML = formatStatsHTML(newW, currentW);
+
+  // Init preview renderers
+  const c = initSwapRenderer('swap-preview-current');
+  const n = initSwapRenderer('swap-preview-new');
+  swapRenderers = { current: c.renderer, new: n.renderer };
+  swapScenes = { current: c.scene, new: n.scene };
+  swapCameras = { current: c.camera, new: n.camera };
+
+  // Build 3D models
+  swapModels.current = buildSwapPreviewModel(player.currentWeapon);
+  swapModels.new = buildSwapPreviewModel(newWeaponId);
+  swapScenes.current.add(swapModels.current);
+  swapScenes.new.add(swapModels.new);
+
+  // Start spin animation
+  function animateSwap() {
+    swapAnimFrame = requestAnimationFrame(animateSwap);
+    const t = Date.now() * 0.001;
+    if (swapModels.current) swapModels.current.rotation.y = t * 1.5;
+    if (swapModels.new) swapModels.new.rotation.y = t * 1.5;
+    swapRenderers.current.render(swapScenes.current, swapCameras.current);
+    swapRenderers.new.render(swapScenes.new, swapCameras.new);
+  }
+  animateSwap();
+}
+
+function closeWeaponSwap(takeNew) {
+  if (!swapState) return;
+
+  if (takeNew) {
+    const wid = swapState.newWeaponId;
+    player.weapons[wid] = true;
+    if (!game.weaponsDropped.includes(wid)) game.weaponsDropped.push(wid);
+    player.ammo[wid] = WEAPONS[wid].ammoMax;
+    switchWeapon(wid);
+    showMessage('EQUIPPED: ' + WEAPONS[wid].name);
+  } else {
+    showMessage('KEPT: ' + WEAPONS[player.currentWeapon].name);
+  }
+
+  // Collect the pickup regardless
+  const p = swapState.pickup;
+  p.collected = true;
+  scene.remove(p.mesh);
+  playSound('pickup');
+  game.score += 50;
+
+  // Cleanup
+  if (swapAnimFrame) cancelAnimationFrame(swapAnimFrame);
+  if (swapModels.current) swapScenes.current.remove(swapModels.current);
+  if (swapModels.new) swapScenes.new.remove(swapModels.new);
+  swapModels = { current: null, new: null };
+  if (swapRenderers.current) swapRenderers.current.dispose();
+  if (swapRenderers.new) swapRenderers.new.dispose();
+  swapState = null;
+
+  document.getElementById('weapon-swap-screen').style.display = 'none';
+  document.getElementById('hud').style.display = 'block';
+  game.state = 'playing';
+  requestPointerLock();
+}
+
+// ═══════════════════════════════════════════
 // SECTION: COLLISION DETECTION
 // ═══════════════════════════════════════════
 function getMapCell(wx, wz) {
@@ -1185,6 +1362,12 @@ document.addEventListener('keydown', e => {
   if (e.code === 'Escape') {
     if (game.state === 'playing') { pauseGame(); return; }
     if (game.state === 'paused') { resumeGame(); return; }
+    if (game.state === 'swapping') { closeWeaponSwap(false); return; }
+  }
+  if (game.state === 'swapping') {
+    if (e.code === 'Digit1') { closeWeaponSwap(false); return; }
+    if (e.code === 'Digit2') { closeWeaponSwap(true); return; }
+    return;
   }
   if (game.state === 'playing') {
     if (e.code === 'Digit1') switchWeapon(0);
@@ -1464,11 +1647,9 @@ function collectPickup(p) {
     showMessage('+AMMO');
   } else if (p.type === 'weapon') {
     const wid = p.extra;
-    player.weapons[wid] = true;
-    if (!game.weaponsDropped.includes(wid)) game.weaponsDropped.push(wid);
-    player.ammo[wid] = WEAPONS[wid].ammoMax;
-    switchWeapon(wid);
-    showMessage('ACQUIRED: ' + WEAPONS[wid].name);
+    // Show weapon swap UI — don't collect yet
+    showWeaponSwap(p, wid);
+    return; // Don't collect here — closeWeaponSwap handles it
   } else if (p.type === 'key') {
     player.keys++;
     showMessage('BRASS KEY ACQUIRED');
@@ -1797,6 +1978,8 @@ document.getElementById('btn-next-level').addEventListener('click', nextLevel);
 document.getElementById('btn-win-restart').addEventListener('click', restartGame);
 document.getElementById('btn-resume').addEventListener('click', resumeGame);
 document.getElementById('btn-pause-restart').addEventListener('click', restartGame);
+document.getElementById('swap-current').addEventListener('click', () => closeWeaponSwap(false));
+document.getElementById('swap-new').addEventListener('click', () => closeWeaponSwap(true));
 window.addEventListener('resize', () => {
   camera.aspect = window.innerWidth / window.innerHeight;
   camera.updateProjectionMatrix();
