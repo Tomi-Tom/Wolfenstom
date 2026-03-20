@@ -169,7 +169,7 @@ function placeDoors(grid, W, H, rooms) {
 }
 
 /* ---------- Pass 4: Room Typing ---------- */
-function typeRooms(grid, W, rooms, level) {
+function typeRooms(grid, W, H, rooms, level) {
   if (rooms.length === 0) return { spawnIdx: -1, exitIdx: -1 };
 
   // BFS graph distance
@@ -503,7 +503,7 @@ function generateFloor(level, weaponsDropped, placeExit) {
     if (rooms.length < 3) continue;
 
     connectRooms(grid, W, H, rooms);
-    const { spawnIdx, exitIdx } = typeRooms(grid, W, rooms, level);
+    const { spawnIdx, exitIdx } = typeRooms(grid, W, H, rooms, level);
     if (spawnIdx < 0) continue;
 
     if (!placeExit && exitIdx >= 0) {
