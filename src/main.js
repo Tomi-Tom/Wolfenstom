@@ -716,6 +716,8 @@ function buildLevel(levelIdx, floorIdx) {
   currentFloor = floorIdx || 0;
   const map = currentMapData.floors[currentFloor];
   currentMap = map;
+  currentMap._rooms = map.rooms || [];
+  arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0 };
   const T = CFG.TILE;
   const W = map.width;
   const H = map.height;
@@ -802,6 +804,13 @@ function buildLevel(levelIdx, floorIdx) {
         const stairLight = new THREE.PointLight(stairColor, 60, T * 4);
         stairLight.position.set(wx, T * 0.5, wz);
         scene.add(stairLight);
+      } else if (cell === 7) {
+        // Secret wall — looks like normal wall but slightly different (one rivet missing)
+        const secretWall = new THREE.Mesh(wallGeo, wallMat.clone());
+        secretWall.position.set(wx, T / 2, wz);
+        scene.add(secretWall);
+        wallMeshes.push(secretWall);
+        doors.push({ mesh: secretWall, x, y, locked: false, open: false, openTimer: 0, origY: T / 2, secret: true });
       }
     }
   }
@@ -1455,6 +1464,11 @@ function getMapCell(wx, wz) {
 function isWalkable(wx, wz) {
   const cell = getMapCell(wx, wz);
   if (cell === 0 || cell === 4 || cell === 5 || cell === 6) return true;
+  if (cell === 7) {
+    const gx = Math.floor(wx / CFG.TILE), gz = Math.floor(wz / CFG.TILE);
+    const door = doors.find(d => d.x === gx && d.y === gz && d.secret);
+    return door && door.open;
+  }
   if (cell === 2 || cell === 3) {
     const gx = Math.floor(wx / CFG.TILE);
     const gz = Math.floor(wz / CFG.TILE);
@@ -1765,7 +1779,10 @@ function interactDoor() {
       if (door.locked) {
         if (player.keys > 0) { player.keys--; door.locked = false; door.open = true; door.openTimer = 0; playSound('door'); showMessage('BRASS GATE UNLOCKED'); }
         else showMessage('REQUIRES BRASS KEY');
-      } else { door.open = true; door.openTimer = 0; playSound('door'); }
+      } else {
+        door.open = true; door.openTimer = 0; playSound('door');
+        if (door.secret) showMessage('SECRET FOUND');
+      }
       return;
     }
   }
@@ -1932,6 +1949,11 @@ function updateMinimap() {
         mmCtx.fillStyle = '#44cc88';
       } else if (cell === 6) {
         mmCtx.fillStyle = '#cc8844';
+      } else if (cell === 7) {
+        // Secret wall — show as slightly different shade (subtle hint)
+        const d = doors.find(dd => dd.x === gx && dd.y === gy && dd.secret);
+        if (d && d.open) continue; // don't draw if opened
+        mmCtx.fillStyle = 'rgba(180,130,40,0.4)'; // slightly different from wall
       } else continue;
 
       mmCtx.fillRect(sx, sy, S, S);
@@ -2441,6 +2463,84 @@ function updateImpactDecals(dt) {
 }
 
 // ═══════════════════════════════════════════
+// SECTION: ARENA WAVE SYSTEM
+// ═══════════════════════════════════════════
+let arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0 };
+
+function checkArenaEntry() {
+  if (arenaState.active || !currentMap) return;
+  // Check if player entered a locked arena room
+  const rooms = currentMap._rooms;
+  if (!rooms) return;
+  const pgx = player.x / CFG.TILE, pgy = player.y / CFG.TILE;
+  for (let i = 0; i < rooms.length; i++) {
+    const r = rooms[i];
+    if (!r.lockedArena || r._arenaCleared) continue;
+    if (pgx >= r.x && pgx < r.x + r.w && pgy >= r.y && pgy < r.y + r.h) {
+      startArena(r, i);
+      break;
+    }
+  }
+}
+
+function startArena(room, idx) {
+  arenaState.active = true;
+  arenaState.roomIdx = idx;
+  arenaState.wave = 0;
+  arenaState.totalWaves = 2 + Math.floor(game.level / 3);
+  arenaState.totalWaves = Math.min(arenaState.totalWaves, 4);
+  arenaState.msgTimer = 2;
+  playSound('door');
+  showMessage('ARENA LOCKED — SURVIVE');
+  triggerShake(0.02, 0.3);
+  spawnArenaWave(room);
+}
+
+function spawnArenaWave(room) {
+  arenaState.wave++;
+  showMessage('WAVE ' + arenaState.wave + '/' + arenaState.totalWaves);
+  const count = 2 + arenaState.wave + Math.floor(game.level / 4);
+  const T = CFG.TILE;
+  for (let i = 0; i < count; i++) {
+    const ex = (room.x + 1 + Math.random() * (room.w - 2)) * T;
+    const ez = (room.y + 1 + Math.random() * (room.h - 2)) * T;
+    const subtype = Math.random() < 0.5 ? 0 : (Math.random() < 0.7 ? 1 : 2);
+    spawnEnemy(subtype, ex, ez);
+  }
+}
+
+function updateArena(dt) {
+  if (!arenaState.active) return;
+  const room = currentMap._rooms[arenaState.roomIdx];
+  // Count alive enemies in the room
+  const T = CFG.TILE;
+  let aliveInRoom = 0;
+  enemies.forEach(e => {
+    if (e.state === 'dead') return;
+    const ex = e.x / T, ez = e.z / T;
+    if (ex >= room.x && ex < room.x + room.w && ez >= room.y && ez < room.y + room.h) aliveInRoom++;
+  });
+
+  if (aliveInRoom === 0) {
+    if (arenaState.wave < arenaState.totalWaves) {
+      // Next wave after short delay
+      setTimeout(() => spawnArenaWave(room), 1500);
+    } else {
+      // Arena cleared!
+      arenaState.active = false;
+      room._arenaCleared = true;
+      showMessage('ARENA CLEARED');
+      playSound('pickup');
+      triggerShake(0.01, 0.2);
+      // Drop bonus loot
+      const cx = room.cx * T, cy = room.cy * T;
+      spawnPickup('health', cx - T, cy);
+      spawnPickup('ammo', cx + T, cy);
+    }
+  }
+}
+
+// ═══════════════════════════════════════════
 // SECTION: LEVEL TRANSITIONS
 // ═══════════════════════════════════════════
 const transitionEl = document.getElementById('level-transition');
@@ -2599,6 +2699,8 @@ function update(dt) {
   updateMuzzleLight(dt);
   updateImpactDecals(dt);
   wallDecorGears.forEach(g => { g.mesh.rotation.z += g.speed * dt; });
+  checkArenaEntry();
+  updateArena(dt);
 
   // Passive regen upgrade
   if (game.hasRegen && player.health < CFG.MAX_HEALTH) {

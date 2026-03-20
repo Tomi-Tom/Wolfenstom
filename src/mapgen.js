@@ -235,7 +235,7 @@ function typeRooms(grid, W, H, rooms, level) {
     const r = rooms[i];
 
     // Big rooms = arena
-    if (r.w >= 7 && r.h >= 7) { r.type = 'arena'; continue; }
+    if (r.w >= 7 && r.h >= 7) { r.type = 'arena'; r.lockedArena = true; continue; }
 
     const weights = [];
     if (r.w >= 5 && r.h >= 5) weights.push({ type: 'arena', w: 4 });
@@ -411,6 +411,44 @@ function placeEntities(grid, W, H, rooms, level, spawnIdx, weaponsDropped) {
       }
     }
   }
+  // Secret rooms — carve small hidden rooms off existing rooms (15% chance per room)
+  let secretCount = 0;
+  for (const room of rooms) {
+    if (room.type === 'spawn' || room.type === 'exit' || secretCount >= 3) continue;
+    if (Math.random() > 0.15) continue;
+    // Try to carve a 3x3 secret room off one wall
+    const dirs = [
+      { dx: -4, dy: 0, ox: -3, oy: Math.floor(room.h / 2) - 1 },
+      { dx: room.w + 1, dy: 0, ox: room.w, oy: Math.floor(room.h / 2) - 1 },
+      { dx: 0, dy: -4, ox: Math.floor(room.w / 2) - 1, oy: -3 },
+      { dx: 0, dy: room.h + 1, ox: Math.floor(room.w / 2) - 1, oy: room.h },
+    ];
+    for (const d of dirs) {
+      const sx = room.x + d.ox + d.dx;
+      const sy = room.y + d.oy + d.dy;
+      if (sx < 1 || sx + 3 >= W - 1 || sy < 1 || sy + 3 >= H - 1) continue;
+      // Check area is all walls
+      let canCarve = true;
+      for (let cy = sy; cy < sy + 3 && canCarve; cy++)
+        for (let cx = sx; cx < sx + 3 && canCarve; cx++)
+          if (grid[idx(cx, cy, W)] !== 1) canCarve = false;
+      if (!canCarve) continue;
+      // Carve secret room
+      for (let cy = sy; cy < sy + 3; cy++)
+        for (let cx = sx; cx < sx + 3; cx++)
+          grid[idx(cx, cy, W)] = 0;
+      // Place secret wall (cell 7) at the entrance
+      const doorX = room.x + d.ox, doorY = room.y + d.oy;
+      if (doorX >= 0 && doorX < W && doorY >= 0 && doorY < H)
+        grid[idx(doorX, doorY, W)] = 7; // secret wall
+      // Loot inside
+      entities.push({ type: 'health', x: sx + 1, y: sy + 1 });
+      entities.push({ type: 'ammo', x: sx + 1, y: sy + 2 });
+      secretCount++;
+      break;
+    }
+  }
+
   return entities;
 }
 
@@ -551,7 +589,7 @@ export function generateMap(level, weaponsDropped) {
       return {
         numFloors: 1, currentFloor: 0,
         floors: [{ width: floor.width, height: floor.height, grid: floor.grid,
-                    playerStart: floor.playerStart, entities: floor.entities,
+                    playerStart: floor.playerStart, entities: floor.entities, rooms: floor.rooms,
                     stairUp: null, stairDown: null }],
       };
     }
@@ -572,7 +610,7 @@ export function generateMap(level, weaponsDropped) {
     if (f > 0) stairDown = placeStairs(floor, 6);
     floors.push({
       width: floor.width, height: floor.height, grid: floor.grid,
-      playerStart: floor.playerStart, entities: floor.entities,
+      playerStart: floor.playerStart, entities: floor.entities, rooms: floor.rooms,
       stairUp, stairDown,
     });
   }
