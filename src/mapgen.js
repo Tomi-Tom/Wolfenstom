@@ -1,25 +1,19 @@
 // ── Procedural Map Generator for Wolfenstom 3D ──
 // Pure ES module — no DOM, no Three.js
 
-/* ---------- helpers ---------- */
+/* ---------- Helpers ---------- */
 function randomInt(lo, hi) {
   return lo + Math.floor(Math.random() * (hi - lo + 1));
 }
 
-function shuffle(arr) {
-  for (let i = arr.length - 1; i > 0; i--) {
-    const j = randomInt(0, i);
-    [arr[i], arr[j]] = [arr[j], arr[i]];
-  }
-  return arr;
-}
+function idx(x, y, w) { return y * w + x; }
 
 function dist(a, b) {
   return Math.sqrt((a.cx - b.cx) ** 2 + (a.cy - b.cy) ** 2);
 }
 
-function idx(x, y, w) {
-  return y * w + x;
+function inBounds(x, y, w, h) {
+  return x >= 0 && x < w && y >= 0 && y < h;
 }
 
 /* ---------- Pass 1: Grid Init ---------- */
@@ -33,90 +27,64 @@ function initGrid(level) {
 }
 
 /* ---------- Pass 2: Room Placement ---------- */
-function placeRooms(grid, width, height, level) {
+function placeRooms(grid, W, H, level) {
   const targetCount = Math.min(8 + level * 3, 35);
-  const minGap = width < 25 ? 1 : 2;
+  const minGap = W < 25 ? 1 : 2;
   const rooms = [];
 
   for (let r = 0; r < targetCount; r++) {
-    let placed = false;
     for (let attempt = 0; attempt < 80; attempt++) {
-      // More variety: small (30%), medium (40%), large (20%), huge (10%)
       const roll = Math.random();
       let rw, rh;
-      if (roll < 0.1) {
-        // Huge arena rooms
-        rw = randomInt(9, 12); rh = randomInt(9, 12);
-      } else if (roll < 0.3) {
-        // Large rooms
-        rw = randomInt(6, 9); rh = randomInt(6, 9);
-      } else if (roll < 0.7) {
-        // Medium rooms
-        rw = randomInt(4, 7); rh = randomInt(4, 7);
-      } else {
-        // Small rooms
-        rw = randomInt(3, 5); rh = randomInt(3, 5);
-      }
-      const rx = randomInt(1, width - rw - 1);
-      const ry = randomInt(1, height - rh - 1);
+      if (roll < 0.08) { rw = randomInt(8, 10); rh = randomInt(8, 10); }       // big arena
+      else if (roll < 0.25) { rw = randomInt(6, 8); rh = randomInt(6, 8); }     // large
+      else if (roll < 0.65) { rw = randomInt(4, 6); rh = randomInt(4, 6); }     // medium
+      else { rw = randomInt(3, 4); rh = randomInt(3, 4); }                       // small
 
-      // check overlap with gap
+      const rx = randomInt(2, W - rw - 2);
+      const ry = randomInt(2, H - rh - 2);
+
+      // Check overlap with gap
       let ok = true;
-      for (const other of rooms) {
-        if (
-          rx - minGap < other.x + other.w &&
-          rx + rw + minGap > other.x &&
-          ry - minGap < other.y + other.h &&
-          ry + rh + minGap > other.y
-        ) {
-          ok = false;
-          break;
+      for (const o of rooms) {
+        if (rx - minGap < o.x + o.w && rx + rw + minGap > o.x &&
+            ry - minGap < o.y + o.h && ry + rh + minGap > o.y) {
+          ok = false; break;
         }
       }
       if (!ok) continue;
 
-      // carve
-      for (let dy = 0; dy < rh; dy++) {
-        for (let dx = 0; dx < rw; dx++) {
-          grid[idx(rx + dx, ry + dy, width)] = 0;
-        }
-      }
+      // Carve room
+      for (let dy = 0; dy < rh; dy++)
+        for (let dx = 0; dx < rw; dx++)
+          grid[idx(rx + dx, ry + dy, W)] = 0;
+
       rooms.push({
         x: rx, y: ry, w: rw, h: rh,
         cx: Math.floor(rx + rw / 2),
         cy: Math.floor(ry + rh / 2),
-        type: null,
-        connections: [],
+        type: null, connections: [],
       });
-      placed = true;
       break;
     }
-    // if we couldn't place, just continue
   }
   return rooms;
 }
 
-/* ---------- Pass 3: Corridor Connection ---------- */
-function connectRooms(grid, width, height, rooms) {
+/* ---------- Pass 3: Corridors + Doors ---------- */
+function connectRooms(grid, W, H, rooms) {
   if (rooms.length < 2) return;
 
-  // Prim's MST
+  // Prim's MST on room centers
   const inMST = new Set([0]);
   const edges = [];
-
   while (inMST.size < rooms.length) {
-    let bestDist = Infinity;
-    let bestA = -1;
-    let bestB = -1;
+    let bestD = Infinity, bestA = -1, bestB = -1;
     for (const a of inMST) {
       for (let b = 0; b < rooms.length; b++) {
         if (inMST.has(b)) continue;
         const d = dist(rooms[a], rooms[b]);
-        if (d < bestDist) {
-          bestDist = d;
-          bestA = a;
-          bestB = b;
-        }
+        if (d < bestD) { bestD = d; bestA = a; bestB = b; }
       }
     }
     if (bestB === -1) break;
@@ -126,233 +94,165 @@ function connectRooms(grid, width, height, rooms) {
     rooms[bestB].connections.push(bestA);
   }
 
-  // extra random edges for loops — 40% for more interconnected layout
-  const extraCount = Math.floor(rooms.length * 0.4);
+  // Extra edges for loops (~30%)
+  const extraCount = Math.floor(rooms.length * 0.3);
   for (let i = 0; i < extraCount; i++) {
     const a = randomInt(0, rooms.length - 1);
-    let b = randomInt(0, rooms.length - 1);
-    if (a === b) continue;
-    if (rooms[a].connections.includes(b)) continue;
+    const b = randomInt(0, rooms.length - 1);
+    if (a === b || rooms[a].connections.includes(b)) continue;
     edges.push([a, b]);
     rooms[a].connections.push(b);
     rooms[b].connections.push(a);
   }
 
-  // carve corridors
+  // Carve clean 1-tile corridors (L-shaped, no wobble)
   for (const [ai, bi] of edges) {
-    const ra = rooms[ai];
-    const rb = rooms[bi];
-    carveLCorridor(grid, width, height, ra.cx, ra.cy, rb.cx, rb.cy);
+    carveCorridor(grid, W, H, rooms[ai].cx, rooms[ai].cy, rooms[bi].cx, rooms[bi].cy);
   }
 
-  // place doors at room-corridor junctions (30%)
-  for (const room of rooms) {
-    // scan just outside each room edge
-    const { x, y, w, h } = room;
-    const candidates = [];
-
-    // top edge: place door one tile above room
-    for (let dx = 0; dx < w; dx++) {
-      const cx = x + dx, cy = y - 1;
-      if (cy >= 0 && grid[idx(cx, cy, width)] === 0 && grid[idx(cx, y, width)] === 0) {
-        candidates.push({ x: cx, y: cy });
-      }
-    }
-    // bottom edge: place door one tile below room
-    for (let dx = 0; dx < w; dx++) {
-      const cx = x + dx, cy = y + h;
-      if (cy < height && grid[idx(cx, cy, width)] === 0 && grid[idx(cx, y + h - 1, width)] === 0) {
-        candidates.push({ x: cx, y: cy });
-      }
-    }
-    // left edge: place door one tile left of room
-    for (let dy = 0; dy < h; dy++) {
-      const cx = x - 1, cy = y + dy;
-      if (cx >= 0 && grid[idx(cx, cy, width)] === 0 && grid[idx(x, cy, width)] === 0) {
-        candidates.push({ x: cx, y: cy });
-      }
-    }
-    // right edge: place door one tile right of room
-    for (let dy = 0; dy < h; dy++) {
-      const cx = x + w, cy = y + dy;
-      if (cx < width && grid[idx(cx, cy, width)] === 0 && grid[idx(x + w - 1, cy, width)] === 0) {
-        candidates.push({ x: cx, y: cy });
-      }
-    }
-
-    for (const c of candidates) {
-      if (Math.random() < 0.3 && grid[idx(c.x, c.y, width)] === 0) {
-        grid[idx(c.x, c.y, width)] = 2;
-      }
-    }
-  }
+  // Place doors only at real chokepoints
+  placeDoors(grid, W, H, rooms);
 }
 
-function carveLCorridor(grid, width, height, x1, y1, x2, y2) {
-  // Corridor width: 2 tiles (occasionally 3 for main paths)
-  const cw = Math.random() < 0.25 ? 2 : 1;
-  const horizFirst = Math.random() < 0.5;
-  if (horizFirst) {
-    carveHLine(grid, width, height, y1, x1, x2, cw);
-    carveVLine(grid, width, height, x2, y1, y2, cw);
+function carveCorridor(grid, W, H, x1, y1, x2, y2) {
+  // L-shaped: randomly horizontal-first or vertical-first
+  let cx = x1, cy = y1;
+  if (Math.random() < 0.5) {
+    // Horizontal then vertical
+    const dx = x2 > x1 ? 1 : -1;
+    while (cx !== x2) { if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0; cx += dx; }
+    const dy = y2 > y1 ? 1 : -1;
+    while (cy !== y2) { if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0; cy += dy; }
+    if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0;
   } else {
-    carveVLine(grid, width, height, x1, y1, y2, cw);
-    carveHLine(grid, width, height, y2, x1, x2, cw);
+    // Vertical then horizontal
+    const dy = y2 > y1 ? 1 : -1;
+    while (cy !== y2) { if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0; cy += dy; }
+    const dx = x2 > x1 ? 1 : -1;
+    while (cx !== x2) { if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0; cx += dx; }
+    if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0;
   }
 }
 
-function carveHLine(grid, w, h, y, x1, x2, extra) {
-  const lo = Math.min(x1, x2);
-  const hi = Math.max(x1, x2);
-  for (let x = lo; x <= hi; x++) {
-    // Wobble: slight random vertical offset every few tiles
-    const wobble = (x % 4 === 0 && Math.random() < 0.3) ? (Math.random() < 0.5 ? 1 : -1) : 0;
-    for (let dy = -extra; dy <= extra; dy++) {
-      const ny = y + dy + wobble;
-      if (ny > 0 && ny < h - 1 && grid[idx(x, ny, w)] === 1) grid[idx(x, ny, w)] = 0;
-    }
-  }
+function isChokepoint(grid, W, H, x, y) {
+  // A chokepoint is a walkable cell with walls on exactly 2 opposite sides
+  // This means it's a narrow passage that a door can actually block
+  if (!inBounds(x, y, W, H) || grid[idx(x, y, W)] !== 0) return false;
+  const n = inBounds(x, y - 1, W, H) ? grid[idx(x, y - 1, W)] : 1;
+  const s = inBounds(x, y + 1, W, H) ? grid[idx(x, y + 1, W)] : 1;
+  const e = inBounds(x + 1, y, W, H) ? grid[idx(x + 1, y, W)] : 1;
+  const w = inBounds(x - 1, y, W, H) ? grid[idx(x - 1, y, W)] : 1;
+  // Wall on north+south (horizontal passage) or wall on east+west (vertical passage)
+  return (n === 1 && s === 1 && e !== 1 && w !== 1) ||
+         (e === 1 && w === 1 && n !== 1 && s !== 1);
 }
 
-function carveVLine(grid, w, h, x, y1, y2, extra) {
-  const lo = Math.min(y1, y2);
-  const hi = Math.max(y1, y2);
-  for (let y = lo; y <= hi; y++) {
-    const wobble = (y % 4 === 0 && Math.random() < 0.3) ? (Math.random() < 0.5 ? 1 : -1) : 0;
-    for (let dx = -extra; dx <= extra; dx++) {
-      const nx = x + dx + wobble;
-      if (nx > 0 && nx < w - 1 && grid[idx(nx, y, w)] === 1) grid[idx(nx, y, w)] = 0;
+function insideAnyRoom(x, y, rooms) {
+  for (const r of rooms) {
+    if (x >= r.x && x < r.x + r.w && y >= r.y && y < r.y + r.h) return true;
+  }
+  return false;
+}
+
+function placeDoors(grid, W, H, rooms) {
+  // Scan the entire grid for chokepoints that are NOT inside any room
+  // Place a door at ~25% of them
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (!isChokepoint(grid, W, H, x, y)) continue;
+      if (insideAnyRoom(x, y, rooms)) continue;
+      if (Math.random() < 0.25) {
+        grid[idx(x, y, W)] = 2;
+      }
     }
   }
 }
 
 /* ---------- Pass 4: Room Typing ---------- */
-function typeRooms(grid, width, rooms, level) {
+function typeRooms(grid, W, rooms, level) {
   if (rooms.length === 0) return { spawnIdx: -1, exitIdx: -1 };
 
-  // BFS graph distance from room index
+  // BFS graph distance
   function bfsGraphDist(startIdx) {
-    const dist = new Array(rooms.length).fill(-1);
-    dist[startIdx] = 0;
+    const d = new Array(rooms.length).fill(-1);
+    d[startIdx] = 0;
     const q = [startIdx];
     let head = 0;
     while (head < q.length) {
       const cur = q[head++];
       for (const nb of rooms[cur].connections) {
-        if (dist[nb] === -1) {
-          dist[nb] = dist[cur] + 1;
-          q.push(nb);
-        }
+        if (d[nb] === -1) { d[nb] = d[cur] + 1; q.push(nb); }
       }
     }
-    return dist;
+    return d;
   }
 
-  // spawn = closest to (1,1)
-  let spawnIdx = 0;
-  let spawnDist = Infinity;
+  // Spawn = closest room to (1,1)
+  let spawnIdx = 0, spawnBest = Infinity;
   for (let i = 0; i < rooms.length; i++) {
     const d = Math.abs(rooms[i].cx - 1) + Math.abs(rooms[i].cy - 1);
-    if (d < spawnDist) { spawnDist = d; spawnIdx = i; }
+    if (d < spawnBest) { spawnBest = d; spawnIdx = i; }
   }
   rooms[spawnIdx].type = 'spawn';
 
-  // exit = farthest from spawn by BFS graph distance
+  // Exit = farthest from spawn by graph BFS
   const distFromSpawn = bfsGraphDist(spawnIdx);
-  let exitIdx = 0;
-  let exitDist = -1;
+  let exitIdx = 0, exitBest = -1;
   for (let i = 0; i < rooms.length; i++) {
-    if (i === spawnIdx) continue;
-    if (distFromSpawn[i] > exitDist) {
-      exitDist = distFromSpawn[i];
-      exitIdx = i;
-    }
+    if (i !== spawnIdx && distFromSpawn[i] > exitBest) { exitBest = distFromSpawn[i]; exitIdx = i; }
   }
   rooms[exitIdx].type = 'exit';
-  grid[idx(rooms[exitIdx].cx, rooms[exitIdx].cy, width)] = 4;
+  grid[idx(rooms[exitIdx].cx, rooms[exitIdx].cy, W)] = 4;
 
-  // BFS path reconstruction spawn → exit
-  function bfsPath(startIdx, endIdx) {
-    const prev = new Array(rooms.length).fill(-1);
-    const visited = new Set([startIdx]);
-    const q = [startIdx];
-    let head = 0;
-    while (head < q.length) {
-      const cur = q[head++];
-      if (cur === endIdx) break;
-      for (const nb of rooms[cur].connections) {
-        if (!visited.has(nb)) {
-          visited.add(nb);
-          prev[nb] = cur;
-          q.push(nb);
-        }
-      }
-    }
-    const path = [];
-    let cur = endIdx;
-    while (cur !== -1) {
-      path.unshift(cur);
-      cur = prev[cur];
-    }
-    return path;
-  }
-
-  // Locked doors
+  // Locked doors along spawn→exit path
+  const path = bfsPath(rooms, spawnIdx, exitIdx);
   const lockedCount = Math.min(Math.floor(level / 2), 3);
-  const path = bfsPath(spawnIdx, exitIdx);
-  const keyRoomIndices = new Set();
 
-  for (let li = 0; li < lockedCount && path.length > 2; li++) {
-    // pick a point along the path (not first or last)
-    const pi = randomInt(1, path.length - 2);
-    const roomA = rooms[path[pi]];
-    const roomB = rooms[path[pi + 1]];
+  for (let li = 0; li < lockedCount && path.length > 3; li++) {
+    // Pick a point along the path (not first 2 or last)
+    const pi = randomInt(2, path.length - 2);
+    const roomA = rooms[path[pi - 1]];
+    const roomB = rooms[path[pi]];
 
-    // find or force a door in corridor between them
-    const placed = placeLocked(grid, width, roomA, roomB);
+    // Find a chokepoint between these rooms to place locked door
+    const locked = findChokepointBetween(grid, W, H, roomA, roomB, rooms);
+    if (!locked) continue;
 
-    // key room: pick from rooms accessible before that point
-    const accessible = path.slice(0, pi + 1);
-    // filter out spawn, exit, already used key rooms
-    const candidates = accessible.filter(
-      ri => ri !== spawnIdx && ri !== exitIdx && !keyRoomIndices.has(ri) && rooms[ri].type !== 'key_room'
-    );
+    grid[idx(locked.x, locked.y, W)] = 3;
+
+    // Key room: pick from rooms before this point on path
+    const candidates = path.slice(1, pi)
+      .filter(ri => ri !== spawnIdx && ri !== exitIdx && rooms[ri].type === null);
     if (candidates.length > 0) {
-      const kr = candidates[randomInt(0, candidates.length - 1)];
-      rooms[kr].type = 'key_room';
-      keyRoomIndices.add(kr);
+      rooms[candidates[randomInt(0, candidates.length - 1)]].type = 'key_room';
     }
   }
 
-  // Assign remaining rooms
+  // Type remaining rooms
   const maxGraphDist = Math.max(...distFromSpawn.filter(d => d >= 0));
   for (let i = 0; i < rooms.length; i++) {
     if (rooms[i].type) continue;
+    const r = rooms[i];
+
+    // Big rooms = arena
+    if (r.w >= 7 && r.h >= 7) { r.type = 'arena'; continue; }
 
     const weights = [];
-    const r = rooms[i];
-    // Huge rooms (9+) are always arenas
-    if (r.w >= 9 && r.h >= 9) { rooms[i].type = 'arena'; continue; }
-    // arena: weight 4, min 5x5
     if (r.w >= 5 && r.h >= 5) weights.push({ type: 'arena', w: 4 });
-    // treasure: weight 2, min 3x3
     if (r.w >= 3 && r.h >= 3) weights.push({ type: 'treasure', w: 2 });
-    // trap: weight 2, only 1 connection
     if (r.connections.length === 1) weights.push({ type: 'trap', w: 2 });
-    // empty: weight 1 (reduced — less empty rooms)
     weights.push({ type: 'empty', w: 1 });
 
     const totalW = weights.reduce((s, e) => s + e.w, 0);
     let roll = Math.random() * totalW;
-    let chosen = 'empty';
+    r.type = 'empty';
     for (const entry of weights) {
       roll -= entry.w;
-      if (roll <= 0) { chosen = entry.type; break; }
+      if (roll <= 0) { r.type = entry.type; break; }
     }
-    rooms[i].type = chosen;
   }
 
-  // Store max graph dist on rooms for entity placement
+  // Store distances for entity placement
   for (let i = 0; i < rooms.length; i++) {
     rooms[i]._graphDist = distFromSpawn[i];
     rooms[i]._maxGraphDist = maxGraphDist;
@@ -361,67 +261,77 @@ function typeRooms(grid, width, rooms, level) {
   return { spawnIdx, exitIdx };
 }
 
-function placeLocked(grid, width, roomA, roomB) {
-  // Try to find an existing door (cell 2) on the corridor between the two rooms
-  // Simple approach: carve path, find a door or empty cell to convert
-  const cx1 = roomA.cx, cy1 = roomA.cy;
-  const cx2 = roomB.cx, cy2 = roomB.cy;
-
-  // walk along L path and find first door or narrow point
-  const cells = [];
-  const horizFirst = Math.abs(cx2 - cx1) > Math.abs(cy2 - cy1);
-  if (horizFirst) {
-    const lo = Math.min(cx1, cx2), hi = Math.max(cx1, cx2);
-    for (let x = lo; x <= hi; x++) cells.push({ x, y: cy1 });
-    const lo2 = Math.min(cy1, cy2), hi2 = Math.max(cy1, cy2);
-    for (let y = lo2; y <= hi2; y++) cells.push({ x: cx2, y });
-  } else {
-    const lo = Math.min(cy1, cy2), hi = Math.max(cy1, cy2);
-    for (let y = lo; y <= hi; y++) cells.push({ x: cx1, y });
-    const lo2 = Math.min(cx1, cx2), hi2 = Math.max(cx1, cx2);
-    for (let x = lo2; x <= hi2; x++) cells.push({ x, y: cy2 });
-  }
-
-  // first try existing door
-  for (const c of cells) {
-    if (grid[idx(c.x, c.y, width)] === 2) {
-      grid[idx(c.x, c.y, width)] = 3;
-      return true;
+function bfsPath(rooms, startIdx, endIdx) {
+  const prev = new Array(rooms.length).fill(-1);
+  const visited = new Set([startIdx]);
+  const q = [startIdx];
+  let head = 0;
+  while (head < q.length) {
+    const cur = q[head++];
+    if (cur === endIdx) break;
+    for (const nb of rooms[cur].connections) {
+      if (!visited.has(nb)) { visited.add(nb); prev[nb] = cur; q.push(nb); }
     }
   }
-
-  // else place locked door at a corridor cell not inside either room
-  for (const c of cells) {
-    if (grid[idx(c.x, c.y, width)] === 0 && !insideRoom(c, roomA) && !insideRoom(c, roomB)) {
-      grid[idx(c.x, c.y, width)] = 3;
-      return true;
-    }
-  }
-
-  // fallback: just pick midpoint
-  const mid = cells[Math.floor(cells.length / 2)];
-  if (mid && (grid[idx(mid.x, mid.y, width)] === 0 || grid[idx(mid.x, mid.y, width)] === 2)) {
-    grid[idx(mid.x, mid.y, width)] = 3;
-    return true;
-  }
-  return false;
+  const path = [];
+  let cur = endIdx;
+  while (cur !== -1) { path.unshift(cur); cur = prev[cur]; }
+  return path;
 }
 
-function insideRoom(pt, room) {
-  return pt.x >= room.x && pt.x < room.x + room.w && pt.y >= room.y && pt.y < room.y + room.h;
+function findChokepointBetween(grid, W, H, roomA, roomB, rooms) {
+  // BFS on grid from roomA center, stop when we reach roomB area
+  // Track the path and find a chokepoint on it
+  const visited = new Uint8Array(W * H);
+  const from = new Int32Array(W * H).fill(-1);
+  const start = idx(roomA.cx, roomA.cy, W);
+  const q = [start];
+  visited[start] = 1;
+  let head = 0, target = -1;
+
+  while (head < q.length) {
+    const ci = q[head++];
+    const cx = ci % W, cy = (ci - cx) / W;
+    // Reached roomB?
+    if (cx >= roomB.x && cx < roomB.x + roomB.w && cy >= roomB.y && cy < roomB.y + roomB.h) {
+      target = ci; break;
+    }
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+      const nx = cx + dx, ny = cy + dy;
+      if (!inBounds(nx, ny, W, H)) continue;
+      const ni = idx(nx, ny, W);
+      if (visited[ni]) continue;
+      const v = grid[ni];
+      if (v === 0 || v === 2 || v === 4) {
+        visited[ni] = 1; from[ni] = ci; q.push(ni);
+      }
+    }
+  }
+
+  if (target === -1) return null;
+
+  // Trace back path and find a chokepoint NOT inside any room
+  let cur = target;
+  while (cur !== -1 && cur !== start) {
+    const cx = cur % W, cy = (cur - cx) / W;
+    if (isChokepoint(grid, W, H, cx, cy) && !insideAnyRoom(cx, cy, rooms)) {
+      return { x: cx, y: cy };
+    }
+    cur = from[cur];
+  }
+  return null;
 }
 
 /* ---------- Pass 5: Entity Placement ---------- */
-function placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropped) {
+function placeEntities(grid, W, H, rooms, level, spawnIdx, weaponsDropped) {
   const entities = [];
-  const placed = []; // track positions for spacing
+  const placed = [];
 
-  function findSpot(room, minFromWall, attempts) {
-    for (let a = 0; a < (attempts || 30); a++) {
-      const ex = randomInt(room.x + minFromWall, room.x + room.w - 1 - minFromWall);
-      const ey = randomInt(room.y + minFromWall, room.y + room.h - 1 - minFromWall);
-      if (grid[idx(ex, ey, width)] !== 0) continue;
-      // min 2 tiles from others
+  function findSpot(room, minWall) {
+    for (let a = 0; a < 30; a++) {
+      const ex = randomInt(room.x + minWall, room.x + room.w - 1 - minWall);
+      const ey = randomInt(room.y + minWall, room.y + room.h - 1 - minWall);
+      if (grid[idx(ex, ey, W)] !== 0) continue;
       let tooClose = false;
       for (const p of placed) {
         if (Math.abs(p.x - ex) + Math.abs(p.y - ey) < 2) { tooClose = true; break; }
@@ -430,192 +340,139 @@ function placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropp
       placed.push({ x: ex, y: ey });
       return { x: ex, y: ey };
     }
-    // fallback: room center
     return { x: room.cx, y: room.cy };
   }
 
   function enemySubtype(room) {
-    const maxD = room._maxGraphDist || 1;
-    const frac = (room._graphDist || 0) / maxD;
-    const roll = Math.random();
-    if (frac < 0.33) {
-      return roll < 0.7 ? 0 : 1;
-    } else if (frac < 0.66) {
-      if (roll < 0.6) return 1;
-      return roll < 0.8 ? 0 : 2;
-    } else {
-      return roll < 0.6 ? 2 : 1;
-    }
+    const frac = (room._graphDist || 0) / (room._maxGraphDist || 1);
+    const r = Math.random();
+    if (frac < 0.33) return r < 0.7 ? 0 : 1;
+    if (frac < 0.66) return r < 0.6 ? 1 : r < 0.8 ? 0 : 2;
+    return r < 0.6 ? 2 : 1;
   }
 
-  // Local tracking prevents duplicate weapon drops within this map.
-  // Cross-level tracking is handled by the caller via the weaponsDropped parameter.
-  let weaponDroppedSet = new Set(weaponsDropped || []);
+  const weaponSet = new Set(weaponsDropped || []);
 
-  for (let i = 0; i < rooms.length; i++) {
-    const room = rooms[i];
+  for (const room of rooms) {
     const t = room.type;
 
-    // enemies
-    let enemyCount = 0;
-    if (t === 'spawn') enemyCount = 0;
-    else if (t === 'empty') enemyCount = randomInt(0, 1);
-    else if (t === 'arena') enemyCount = Math.min(2 + Math.floor(level / 2), 6);
-    else if (t === 'treasure') enemyCount = randomInt(0, 1);
-    else if (t === 'trap') enemyCount = randomInt(2, 3);
-    else if (t === 'key_room') enemyCount = randomInt(1, 2);
-    else if (t === 'exit') enemyCount = Math.min(1 + Math.floor(level / 3), 3);
+    // Enemies
+    let count = 0;
+    if (t === 'empty') count = randomInt(0, 1);
+    else if (t === 'arena') count = Math.min(2 + Math.floor(level / 2), 6);
+    else if (t === 'treasure') count = randomInt(0, 1);
+    else if (t === 'trap') count = randomInt(2, 3);
+    else if (t === 'key_room') count = randomInt(1, 2);
+    else if (t === 'exit') count = Math.min(1 + Math.floor(level / 3), 3);
 
-    for (let e = 0; e < enemyCount; e++) {
-      const pos = findSpot(room, 1, 30);
+    for (let e = 0; e < count; e++) {
+      const pos = findSpot(room, 1);
       let subtype;
-      if (t === 'empty') {
-        subtype = 0; // grunt
-      } else if (t === 'trap') {
-        subtype = Math.random() < 0.5 ? 1 : 2; // hussar or sniper
-      } else if (t === 'exit') {
-        subtype = Math.random() < 0.5 ? 1 : 2; // sniper or hussar
-      } else {
-        subtype = enemySubtype(room);
-      }
+      if (t === 'empty') subtype = 0;
+      else if (t === 'trap' || t === 'exit') subtype = Math.random() < 0.5 ? 1 : 2;
+      else subtype = enemySubtype(room);
       entities.push({ type: 'enemy', subtype, x: pos.x, y: pos.y });
     }
 
-    // pickups
+    // Pickups
     if (t === 'spawn') {
-      entities.push({ type: 'health', ...findSpot(room, 1, 20) });
-      entities.push({ type: 'ammo', ...findSpot(room, 1, 20) });
+      entities.push({ type: 'health', ...findSpot(room, 1) });
+      entities.push({ type: 'ammo', ...findSpot(room, 1) });
     } else if (t === 'empty') {
-      if (Math.random() < 0.2) entities.push({ type: 'health', ...findSpot(room, 1, 20) });
-      if (Math.random() < 0.3) entities.push({ type: 'ammo', ...findSpot(room, 1, 20) });
+      if (Math.random() < 0.2) entities.push({ type: 'health', ...findSpot(room, 1) });
+      if (Math.random() < 0.3) entities.push({ type: 'ammo', ...findSpot(room, 1) });
     } else if (t === 'arena') {
-      entities.push({ type: 'health', ...findSpot(room, 1, 20) });
-      entities.push({ type: 'ammo', ...findSpot(room, 1, 20) });
+      entities.push({ type: 'health', ...findSpot(room, 1) });
+      entities.push({ type: 'ammo', ...findSpot(room, 1) });
     } else if (t === 'treasure') {
-      entities.push({ type: 'health', ...findSpot(room, 1, 20) });
-      entities.push({ type: 'ammo', ...findSpot(room, 1, 20) });
+      entities.push({ type: 'health', ...findSpot(room, 1) });
+      entities.push({ type: 'ammo', ...findSpot(room, 1) });
       if (Math.random() < 0.5) {
-        // prioritize id 1 before id 2
-        if (!weaponDroppedSet.has(1)) {
-          entities.push({ type: 'weapon', weaponId: 1, ...findSpot(room, 1, 20) });
-          weaponDroppedSet.add(1);
-        } else if (!weaponDroppedSet.has(2)) {
-          entities.push({ type: 'weapon', weaponId: 2, ...findSpot(room, 1, 20) });
-          weaponDroppedSet.add(2);
+        if (!weaponSet.has(1)) {
+          entities.push({ type: 'weapon', weaponId: 1, ...findSpot(room, 1) });
+          weaponSet.add(1);
+        } else if (!weaponSet.has(2)) {
+          entities.push({ type: 'weapon', weaponId: 2, ...findSpot(room, 1) });
+          weaponSet.add(2);
         }
       }
     } else if (t === 'key_room') {
-      entities.push({ type: 'key', ...findSpot(room, 1, 20) });
+      entities.push({ type: 'key', ...findSpot(room, 1) });
     }
-    // trap and exit: nothing
   }
-
   return entities;
 }
 
 /* ---------- Pass 6: Validation ---------- */
-function validate(grid, width, height, rooms, spawnIdx, entities) {
+function validate(grid, W, H, rooms, spawnIdx, entities) {
   if (spawnIdx < 0 || spawnIdx >= rooms.length) return false;
   const spawn = rooms[spawnIdx];
+  if (grid[idx(spawn.cx, spawn.cy, W)] !== 0) return false;
 
-  // spawn cell must be 0
-  if (grid[idx(spawn.cx, spawn.cy, width)] !== 0) return false;
-
-  // BFS from spawn on grid (treat 0,2,3,4 as passable).
-  // Simplification: locked doors (cell 3) are treated as passable here because
-  // full key-ordering validation is complex and the generation already places
-  // keys before their corresponding doors along the critical path.
-  const visited = new Uint8Array(width * height);
-  const q = [spawn.cx + spawn.cy * width];
+  // BFS reachability from spawn
+  const visited = new Uint8Array(W * H);
+  const q = [idx(spawn.cx, spawn.cy, W)];
   visited[q[0]] = 1;
   let head = 0;
   while (head < q.length) {
     const ci = q[head++];
-    const cx = ci % width;
-    const cy = (ci - cx) / width;
-    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const cx = ci % W, cy = (ci - cx) / W;
+    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
       const nx = cx + dx, ny = cy + dy;
-      if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-      const ni = idx(nx, ny, width);
+      if (!inBounds(nx, ny, W, H)) continue;
+      const ni = idx(nx, ny, W);
       if (visited[ni]) continue;
       const v = grid[ni];
-      if (v === 0 || v === 2 || v === 3 || v === 4) {
-        visited[ni] = 1;
-        q.push(ni);
-      }
+      if (v !== 1) { visited[ni] = 1; q.push(ni); } // 0,2,3,4,5,6 are passable
     }
   }
 
-  // exit reachable?
-  let exitFound = false;
+  // Exit reachable?
+  let exitOk = false;
   for (let i = 0; i < grid.length; i++) {
-    if (grid[i] === 4 && visited[i]) { exitFound = true; break; }
+    if (grid[i] === 4 && visited[i]) { exitOk = true; break; }
   }
-  if (!exitFound) return false;
+  if (!exitOk) return false;
 
-  // no enemy within 3 tiles of spawn center
+  // No enemy within 3 tiles of spawn
   for (const e of entities) {
-    if (e.type === 'enemy') {
-      if (Math.abs(e.x - spawn.cx) + Math.abs(e.y - spawn.cy) < 3) return false;
-    }
+    if (e.type === 'enemy' && Math.abs(e.x - spawn.cx) + Math.abs(e.y - spawn.cy) < 3) return false;
   }
-
   return true;
 }
 
 /* ---------- Player Angle ---------- */
-function computePlayerAngle(grid, width, height, room) {
+function computePlayerAngle(grid, W, H, room) {
   const { x, y, w, h, cx, cy } = room;
-
-  // scan perimeter just outside room for corridor openings
+  // Scan just outside room edges for a corridor opening
   const checks = [];
-  // top
   for (let dx = 0; dx < w; dx++) {
-    const px = x + dx, py = y - 1;
-    if (py >= 0) checks.push({ px, py, ix: x + dx, iy: y });
+    if (y - 1 >= 0) checks.push({ px: x + dx, py: y - 1 });
+    if (y + h < H) checks.push({ px: x + dx, py: y + h });
   }
-  // bottom
-  for (let dx = 0; dx < w; dx++) {
-    const px = x + dx, py = y + h;
-    if (py < height) checks.push({ px, py, ix: x + dx, iy: y + h - 1 });
-  }
-  // left
   for (let dy = 0; dy < h; dy++) {
-    const px = x - 1, py = y + dy;
-    if (px >= 0) checks.push({ px, py, ix: x, iy: y + dy });
+    if (x - 1 >= 0) checks.push({ px: x - 1, py: y + dy });
+    if (x + w < W) checks.push({ px: x + w, py: y + dy });
   }
-  // right
-  for (let dy = 0; dy < h; dy++) {
-    const px = x + w, py = y + dy;
-    if (px < width) checks.push({ px, py, ix: x + w - 1, iy: y + dy });
-  }
-
   for (const c of checks) {
-    const v = grid[idx(c.px, c.py, width)];
+    const v = grid[idx(c.px, c.py, W)];
     if (v === 0 || v === 2) {
-      const ddx = c.px - cx;
-      const ddy = c.py - cy;
-      return Math.atan2(ddx, -ddy);
+      return Math.atan2(c.px - cx, -(c.py - cy));
     }
   }
   return 0;
 }
 
-/* ---------- Fallback Map ---------- */
+/* ---------- Fallback ---------- */
 function fallbackMap() {
-  const width = 20, height = 20;
-  const grid = new Array(width * height).fill(1);
-  // 16x16 open room at tiles 2-17
-  for (let y = 2; y <= 17; y++) {
-    for (let x = 2; x <= 17; x++) {
-      grid[idx(x, y, width)] = 0;
-    }
-  }
-  grid[idx(17, 17, width)] = 4;
+  const W = 20, H = 20;
+  const grid = new Array(W * H).fill(1);
+  for (let y = 2; y <= 17; y++)
+    for (let x = 2; x <= 17; x++)
+      grid[idx(x, y, W)] = 0;
+  grid[idx(17, 17, W)] = 4;
   return {
-    width,
-    height,
-    grid,
+    width: W, height: H, grid,
     playerStart: { x: 2, y: 2, angle: Math.PI * 0.75 },
     entities: [
       { type: 'enemy', subtype: 0, x: 8, y: 8 },
@@ -627,44 +484,38 @@ function fallbackMap() {
   };
 }
 
-/* ---------- Single floor generation ---------- */
+/* ---------- Single Floor ---------- */
 function generateFloor(level, weaponsDropped, placeExit) {
   for (let attempt = 0; attempt < 10; attempt++) {
-    const { width, height, grid } = initGrid(level);
-    const rooms = placeRooms(grid, width, height, level);
+    const { width: W, height: H, grid } = initGrid(level);
+    const rooms = placeRooms(grid, W, H, level);
     if (rooms.length < 3) continue;
 
-    connectRooms(grid, width, height, rooms);
-    const { spawnIdx, exitIdx } = typeRooms(grid, width, rooms, level);
+    connectRooms(grid, W, H, rooms);
+    const { spawnIdx, exitIdx } = typeRooms(grid, W, rooms, level);
     if (spawnIdx < 0) continue;
 
-    // If this floor should NOT have the exit, remove cell 4 and re-mark exit room as arena
     if (!placeExit && exitIdx >= 0) {
-      const er = rooms[exitIdx];
-      grid[idx(er.cx, er.cy, width)] = 0;
+      grid[idx(rooms[exitIdx].cx, rooms[exitIdx].cy, W)] = 0;
       rooms[exitIdx].type = 'arena';
     }
 
-    const entities = placeEntities(grid, width, height, rooms, level, spawnIdx, weaponsDropped);
-    if (!validate(grid, width, height, rooms, spawnIdx, entities)) continue;
+    const entities = placeEntities(grid, W, H, rooms, level, spawnIdx, weaponsDropped);
+    if (!validate(grid, W, H, rooms, spawnIdx, entities)) continue;
 
     const spawnRoom = rooms[spawnIdx];
-    const angle = computePlayerAngle(grid, width, height, spawnRoom);
-
     return {
-      width, height, grid,
-      playerStart: { x: spawnRoom.cx, y: spawnRoom.cy, angle },
+      width: W, height: H, grid,
+      playerStart: { x: spawnRoom.cx, y: spawnRoom.cy, angle: computePlayerAngle(grid, W, H, spawnRoom) },
       entities, rooms, spawnIdx,
     };
   }
   return null;
 }
 
-/* ---------- Place stairs in a floor ---------- */
+/* ---------- Stairs ---------- */
 function placeStairs(floorData, cellValue) {
-  // Find a room that is not spawn/exit/key_room to place stairs
-  const { grid, width, rooms, spawnIdx } = floorData;
-  // Pick a room far from spawn but not the exit
+  const { grid, width: W, rooms, spawnIdx } = floorData;
   const candidates = rooms
     .map((r, i) => ({ r, i }))
     .filter(({ r, i }) => i !== spawnIdx && r.type !== 'exit' && r.type !== 'key_room' && r.type !== 'spawn')
@@ -673,66 +524,46 @@ function placeStairs(floorData, cellValue) {
       const db = Math.abs(b.r.cx - rooms[spawnIdx].cx) + Math.abs(b.r.cy - rooms[spawnIdx].cy);
       return db - da;
     });
-
   if (candidates.length === 0) return null;
-  // Pick from top 3 farthest
-  const pick = candidates[randInt(0, Math.min(2, candidates.length - 1))];
-  const sx = pick.r.cx, sy = pick.r.cy;
-  grid[idx(sx, sy, width)] = cellValue;
-  return { x: sx, y: sy };
+  const pick = candidates[randomInt(0, Math.min(2, candidates.length - 1))];
+  grid[idx(pick.r.cx, pick.r.cy, W)] = cellValue;
+  return { x: pick.r.cx, y: pick.r.cy };
 }
 
-/* ---------- Main ---------- */
+/* ---------- Main Export ---------- */
 export function generateMap(level, weaponsDropped) {
   const numFloors = 1 + Math.floor(level / 10);
 
   if (numFloors === 1) {
-    // Single floor — original behavior
     const floor = generateFloor(level, weaponsDropped, true);
     if (floor) {
       return {
-        numFloors: 1,
-        currentFloor: 0,
-        floors: [{
-          width: floor.width, height: floor.height, grid: floor.grid,
-          playerStart: floor.playerStart, entities: floor.entities,
-          stairUp: null, stairDown: null,
-        }],
+        numFloors: 1, currentFloor: 0,
+        floors: [{ width: floor.width, height: floor.height, grid: floor.grid,
+                    playerStart: floor.playerStart, entities: floor.entities,
+                    stairUp: null, stairDown: null }],
       };
     }
     const fb = fallbackMap();
     return { numFloors: 1, currentFloor: 0, floors: [{ ...fb, stairUp: null, stairDown: null }] };
   }
 
-  // Multi-floor generation
   const floors = [];
   for (let f = 0; f < numFloors; f++) {
-    const isLastFloor = f === numFloors - 1;
-    const floor = generateFloor(level, weaponsDropped, isLastFloor);
+    const isLast = f === numFloors - 1;
+    const floor = generateFloor(level, weaponsDropped, isLast);
     if (!floor) {
-      const fb = fallbackMap();
-      floors.push({ ...fb, stairUp: null, stairDown: null });
+      floors.push({ ...fallbackMap(), stairUp: null, stairDown: null });
       continue;
     }
-
-    // Cell 5 = stairs up, cell 6 = stairs down
     let stairUp = null, stairDown = null;
-
-    if (f < numFloors - 1) {
-      // Place stairs going UP (cell 5)
-      stairUp = placeStairs(floor, 5);
-    }
-    if (f > 0) {
-      // Place stairs going DOWN (cell 6)
-      stairDown = placeStairs(floor, 6);
-    }
-
+    if (f < numFloors - 1) stairUp = placeStairs(floor, 5);
+    if (f > 0) stairDown = placeStairs(floor, 6);
     floors.push({
       width: floor.width, height: floor.height, grid: floor.grid,
       playerStart: floor.playerStart, entities: floor.entities,
       stairUp, stairDown,
     });
   }
-
   return { numFloors, currentFloor: 0, floors };
 }
