@@ -133,6 +133,8 @@ function getMap(level) {
 // ═══════════════════════════════════════════
 // SECTION: GAME STATE
 // ═══════════════════════════════════════════
+let frameNow = 0;
+
 const game: Record<string, any> = {
   state: 'menu',
   level: 0,
@@ -800,6 +802,7 @@ function clearLevel() {
   doors = [];
   barrels = [];
   furnitureObstacles = [];
+  furnitureGrid.clear();
   wallDecorGears = [];
   wallDecorGauges = [];
   wallDecorScreens = [];
@@ -940,7 +943,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     }
   }
   // Cap lamps at 40 for performance on large maps
-  while (lampPositions.length > 40) {
+  while (lampPositions.length > 20) {
     lampPositions.splice(Math.floor(Math.random() * lampPositions.length), 1);
   }
   lampPositions.forEach(pos => {
@@ -1680,7 +1683,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
         }
 
         scene.add(group);
-        furnitureObstacles.push({ x: wx, z: wz, radius: obstacleRadius });
+        addFurnitureObstacle(wx, wz, obstacleRadius);
       }
     });
   }
@@ -1912,6 +1915,25 @@ function spawnPickup(type: string, x: number, z: number, extra?: any) {
 // ═══════════════════════════════════════════
 let barrels = [];
 let furnitureObstacles: { x: number, z: number, radius: number }[] = [];
+let furnitureGrid: Map<string, { x: number, z: number, radius: number }[]> = new Map();
+
+function furnitureGridKey(wx: number, wz: number): string {
+  return Math.floor(wx / CFG.TILE) + ',' + Math.floor(wz / CFG.TILE);
+}
+
+function addFurnitureObstacle(x: number, z: number, radius: number) {
+  const obs = { x, z, radius };
+  furnitureObstacles.push(obs);
+  // Add to grid cells that the obstacle's radius overlaps
+  const r = radius;
+  for (let gx = Math.floor((x - r) / CFG.TILE); gx <= Math.floor((x + r) / CFG.TILE); gx++) {
+    for (let gz = Math.floor((z - r) / CFG.TILE); gz <= Math.floor((z + r) / CFG.TILE); gz++) {
+      const key = gx + ',' + gz;
+      if (!furnitureGrid.has(key)) furnitureGrid.set(key, []);
+      furnitureGrid.get(key)!.push(obs);
+    }
+  }
+}
 let wallDecorGears = [];
 let wallDecorGauges: { needle: THREE.Mesh, speed: number, range: number }[] = [];
 let wallDecorScreens: { line: THREE.Mesh, face: THREE.Mesh, height: number }[] = [];
@@ -2235,11 +2257,14 @@ function getMapCell(wx, wz) {
 function isWalkable(wx, wz) {
   const cell = getMapCell(wx, wz);
   if (cell === 0 || cell === 4 || cell === 5 || cell === 6) {
-    // Check furniture collision (circle-based)
-    for (let i = 0; i < furnitureObstacles.length; i++) {
-      const f = furnitureObstacles[i];
-      const dx = wx - f.x, dz = wz - f.z;
-      if (dx * dx + dz * dz < f.radius * f.radius) return false;
+    // Check furniture collision (grid-based spatial hash)
+    const nearby = furnitureGrid.get(furnitureGridKey(wx, wz));
+    if (nearby) {
+      for (let i = 0; i < nearby.length; i++) {
+        const f = nearby[i];
+        const dx = wx - f.x, dz = wz - f.z;
+        if (dx * dx + dz * dz < f.radius * f.radius) return false;
+      }
     }
     return true;
   }
@@ -2620,7 +2645,7 @@ function updateHUD() {
 
   // Low health
   const lowHealthEl = DOM.lowHealth;
-  lowHealthEl.style.opacity = player.health < 30 ? String(0.3 + Math.sin(Date.now() * 0.005) * 0.15) : '0';
+  lowHealthEl.style.opacity = player.health < 30 ? String(0.3 + Math.sin(frameNow * 0.005) * 0.15) : '0';
 
   // Dash cooldown
   const dashPct = player.dashCooldown > 0 ? 1 - (player.dashCooldown / 1.5) : 1;
@@ -2720,12 +2745,12 @@ function updateMinimap() {
           continue;
         } else {
           // Locked: pulsing red-orange
-          const lp = 0.5 + Math.sin(Date.now() * 0.004) * 0.3;
+          const lp = 0.5 + Math.sin(frameNow * 0.004) * 0.3;
           mmCtx.fillStyle = `rgba(255,80,20,${lp})`;
         }
       } else if (cell === 4) {
         // Exit — pulsing gold
-        const ep = 0.6 + Math.sin(Date.now() * 0.003) * 0.4;
+        const ep = 0.6 + Math.sin(frameNow * 0.003) * 0.4;
         mmCtx.fillStyle = `rgba(245,208,122,${ep})`;
       } else if (cell === 5) {
         mmCtx.fillStyle = '#44cc88';
@@ -2754,7 +2779,7 @@ function updateMinimap() {
   mmCtx.fill();
 
   // Enemies — pulsing red
-  const pulse = 0.6 + Math.sin(Date.now() * 0.005) * 0.4;
+  const pulse = 0.6 + Math.sin(frameNow * 0.005) * 0.4;
   enemies.forEach(e => {
     if (e.state === 'dead') return;
     const ex = HALF + (e.x / CFG.TILE - ptx) * S;
@@ -2843,7 +2868,7 @@ function updateEnemies(dt) {
       }
       if (dist < CFG.ENEMY_ATTACK_RANGE) e.state = 'attack';
     } else if (e.state === 'attack') {
-      const strafeAngle = angleToPlayer + Math.PI / 2 * Math.sin(Date.now() * 0.002);
+      const strafeAngle = angleToPlayer + Math.PI / 2 * Math.sin(frameNow * 0.002);
       const sx = Math.sin(strafeAngle) * e.speed * 0.5 * dt, sz = -Math.cos(strafeAngle) * e.speed * 0.5 * dt;
       if (isWalkable(e.x + sx, e.z + sz)) { e.x += sx; e.z += sz; }
       e.attackTimer -= dt;
@@ -2975,7 +3000,7 @@ function updateProjectiles(dt) {
 // ═══════════════════════════════════════════
 function updateParticles(dt) {
   // Performance guard — cap total active particles
-  while (particles.length > 300) {
+  while (particles.length > 150) {
     const idx = particles.findIndex(p => p.type !== 'ambient');
     if (idx === -1) break;
     scene.remove(particles[idx].mesh);
@@ -2986,24 +3011,24 @@ function updateParticles(dt) {
     if (p.type === 'ambient') {
       if (p.subtype === 'embers' || p.subtype === 'embers_heavy') {
         p.mesh.position.y += p.vy * dt;
-        p.mesh.position.x += Math.sin(Date.now() * 0.003 + i) * 0.003;
-        p.mesh.position.z += Math.cos(Date.now() * 0.002 + i * 0.7) * 0.002;
-        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.1 + Math.abs(Math.sin(Date.now() * 0.005 + i)) * 0.2;
+        p.mesh.position.x += Math.sin(frameNow * 0.003 + i) * 0.003;
+        p.mesh.position.z += Math.cos(frameNow * 0.002 + i * 0.7) * 0.002;
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.1 + Math.abs(Math.sin(frameNow * 0.005 + i)) * 0.2;
         if (p.mesh.position.y > CFG.TILE * 0.8) {
           p.mesh.position.y = 0;
           p.mesh.position.x += (Math.random() - 0.5) * 2;
           p.mesh.position.z += (Math.random() - 0.5) * 2;
         }
       } else if (p.subtype === 'spores') {
-        p.mesh.position.y += Math.sin(Date.now() * 0.0005 + i) * 0.003;
-        p.mesh.position.x += Math.sin(Date.now() * 0.0008 + i * 1.3) * 0.002;
-        p.mesh.position.z += Math.cos(Date.now() * 0.0006 + i * 0.9) * 0.002;
+        p.mesh.position.y += Math.sin(frameNow * 0.0005 + i) * 0.003;
+        p.mesh.position.x += Math.sin(frameNow * 0.0008 + i * 1.3) * 0.002;
+        p.mesh.position.z += Math.cos(frameNow * 0.0006 + i * 0.9) * 0.002;
         if (p.mesh.position.y > CFG.TILE * 0.3) p.mesh.position.y = 0.05;
         if (p.mesh.position.y < 0) p.mesh.position.y = 0.05;
       } else if (p.subtype === 'crystal_float') {
-        p.mesh.position.y += Math.sin(Date.now() * 0.001 + i * 2) * 0.002;
-        p.mesh.position.x += Math.sin(Date.now() * 0.0007 + i) * 0.001;
-        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.15 + Math.abs(Math.sin(Date.now() * 0.002 + i * 3)) * 0.25;
+        p.mesh.position.y += Math.sin(frameNow * 0.001 + i * 2) * 0.002;
+        p.mesh.position.x += Math.sin(frameNow * 0.0007 + i) * 0.001;
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.15 + Math.abs(Math.sin(frameNow * 0.002 + i * 3)) * 0.25;
       } else if (p.subtype === 'pipe_steam') {
         p.mesh.position.y += p.vy * dt;
         p.mesh.position.z += (p.vz || 0) * dt;
@@ -3016,7 +3041,7 @@ function updateParticles(dt) {
       } else {
         // Default dust: gentle upward drift
         p.mesh.position.y += p.vy * dt;
-        p.mesh.position.x += Math.sin(Date.now() * 0.001 + i) * 0.002;
+        p.mesh.position.x += Math.sin(frameNow * 0.001 + i) * 0.002;
         if (p.mesh.position.y > CFG.TILE) p.mesh.position.y = 0;
       }
       continue;
@@ -3413,6 +3438,7 @@ let footstepTimer = 0;
 function update(dt) {
   if (game.state !== 'playing') return;
   dt = Math.min(dt, 0.05);
+  frameNow = Date.now();
   game.timer += dt;
   if (floorTransitionCooldown > 0) floorTransitionCooldown -= dt;
   if (pointerLockGrace > 0) pointerLockGrace -= dt;
@@ -3513,7 +3539,7 @@ function update(dt) {
   camera.rotation.set(player.pitch + tremY, -player.angle + tremX, 0, 'YXZ');
 
   // Per-lamp behavior
-  const t = Date.now() * 0.001;
+  const t = frameNow * 0.001;
   lampLights.forEach(({ light: l, behavior }, i) => {
     if (behavior === 'dead') { l.intensity = 0; return; }
     if (behavior === 'flicker') {
@@ -3595,13 +3621,13 @@ function update(dt) {
   // Chain sway
   wallDecorChains.forEach((chain, ci) => {
     chain.links.forEach((link, li) => {
-      const sway = Math.sin(Date.now() * 0.001 + ci * 2 + li * 0.5) * 0.01 * (li + 1);
+      const sway = Math.sin(frameNow * 0.001 + ci * 2 + li * 0.5) * 0.01 * (li + 1);
       link.position.x = chain.basePositions[li] + sway;
     });
   });
   // Gauge needles oscillate
   wallDecorGauges.forEach(g => {
-    g.needle.rotation.z = Math.sin(Date.now() * 0.001 * g.speed) * g.range;
+    g.needle.rotation.z = Math.sin(frameNow * 0.001 * g.speed) * g.range;
   });
   // Flickering screens
   wallDecorScreens.forEach(s => {
@@ -3689,10 +3715,10 @@ function buildMenuScene() {
 
   // Gas lamps — simplified: just light + bulb
   let lampCount = 0;
-  for (let y = 1; y < H - 1 && lampCount < 30; y++) {
-    for (let x = 1; x < W - 1 && lampCount < 30; x++) {
+  for (let y = 1; y < H - 1 && lampCount < 12; y++) {
+    for (let x = 1; x < W - 1 && lampCount < 12; x++) {
       if (map.grid[y * W + x] !== 0) continue;
-      if ((x + y * 3) % 7 !== 0) continue;
+      if ((x + y * 3) % 10 !== 0) continue;
       const light = new THREE.PointLight(biome.lamp, 40, T * 5);
       light.position.set(x * T + T / 2, T * 0.75, y * T + T / 2);
       scene.add(light);
