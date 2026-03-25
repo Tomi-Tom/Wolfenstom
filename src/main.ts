@@ -789,6 +789,7 @@ function clearLevel() {
   wallDecorGears = [];
   wallDecorGauges = [];
   wallDecorScreens = [];
+  wallDecorChains = [];
   impactDecals.forEach(d => { scene.remove(d.mesh); d.mesh.geometry.dispose(); d.mesh.material.dispose(); });
   impactDecals.length = 0;
   dmgIndicators.forEach(d => d.el.remove());
@@ -942,6 +943,22 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), new THREE.MeshBasicMaterial({ color: bulbColor }));
     lamp.position.copy(light.position);
     scene.add(lamp);
+    // 30% of normal lamps get a wall bracket lantern visual
+    if (behavior === 'normal' && Math.random() < 0.3) {
+      const biome = getBiome(game.level);
+      const bracket = new THREE.Mesh(
+        new THREE.BoxGeometry(0.06, 0.06, 0.2),
+        new THREE.MeshLambertMaterial({ color: 0x444444 })
+      );
+      bracket.position.set(pos.x, T * 0.7, pos.z);
+      scene.add(bracket);
+      const housing = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.08, 0.1, 0.2, 6),
+        new THREE.MeshLambertMaterial({ color: biome.lamp, transparent: true, opacity: 0.2 })
+      );
+      housing.position.set(pos.x, T * 0.75, pos.z);
+      scene.add(housing);
+    }
   });
 
   // Wall decorations — random props on wall surfaces facing corridors/rooms
@@ -986,6 +1003,19 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
             joint.position.set(off * 0.5, pipe.position.y, 0);
             group.add(joint);
           });
+          // Steam wisp at random joint
+          if (Math.random() < 0.3) {
+            const wisp = new THREE.Mesh(
+              new THREE.SphereGeometry(0.06, 4, 4),
+              new THREE.MeshBasicMaterial({ color: 0xddccaa, transparent: true, opacity: 0.15 })
+            );
+            wisp.position.set(0, pipe.position.y + 0.08, 0.05);
+            group.add(wisp);
+            particles.push({
+              mesh: wisp, type: 'ambient', subtype: 'pipe_steam',
+              vx: 0, vy: 0.08, vz: 0.02, life: Infinity, baseY: wisp.position.y
+            });
+          }
           break;
         }
         case 'gear': {
@@ -1044,11 +1074,20 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
             slat.position.set(0, frame.position.y + s * 0.06, 0.01);
             group.add(slat);
           }
+          // Light glow behind grate
+          if (Math.random() < 0.4) {
+            const biome = getBiome(game.level);
+            const ventLight = new THREE.PointLight(biome.lamp, 3, 2.5);
+            ventLight.position.set(0, frame.position.y, -0.1);
+            group.add(ventLight);
+          }
           break;
         }
         case 'chain': {
           // Hanging chains
           const chainLen = 3 + Math.floor(Math.random() * 4);
+          const chainLinks: THREE.Mesh[] = [];
+          const chainBaseX: number[] = [];
           for (let c = 0; c < chainLen; c++) {
             const link = new THREE.Mesh(
               new THREE.TorusGeometry(0.04, 0.012, 4, 6),
@@ -1057,7 +1096,10 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
             link.position.y = T - 0.1 - c * 0.1;
             link.rotation.x = c % 2 === 0 ? 0 : Math.PI / 2;
             group.add(link);
+            chainLinks.push(link);
+            chainBaseX.push(0); // base x position is 0 in local space
           }
+          wallDecorChains.push({ links: chainLinks, basePositions: chainBaseX });
           break;
         }
         case 'poster': {
@@ -1629,6 +1671,7 @@ let barrels = [];
 let wallDecorGears = [];
 let wallDecorGauges: { needle: THREE.Mesh, speed: number, range: number }[] = [];
 let wallDecorScreens: { line: THREE.Mesh, face: THREE.Mesh, height: number }[] = [];
+let wallDecorChains: { links: THREE.Mesh[], basePositions: number[] }[] = [];
 
 function spawnBarrel(x, z) {
   const group = new THREE.Group();
@@ -2679,6 +2722,13 @@ function updateProjectiles(dt) {
 // SECTION: PARTICLE UPDATE
 // ═══════════════════════════════════════════
 function updateParticles(dt) {
+  // Performance guard — cap total active particles
+  while (particles.length > 300) {
+    const idx = particles.findIndex(p => p.type !== 'ambient');
+    if (idx === -1) break;
+    scene.remove(particles[idx].mesh);
+    particles.splice(idx, 1);
+  }
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     if (p.type === 'ambient') {
@@ -3232,13 +3282,31 @@ function update(dt) {
     if (d.open) { d.openTimer += dt; d.mesh.position.y = d.origY + Math.min(d.openTimer * 3, 1) * CFG.TILE; if (d.mesh.position.y > d.origY + CFG.TILE) d.mesh.position.y = d.origY + CFG.TILE; }
   });
 
-  // Random blackout event — all lights go dark for a moment
-  if (Math.random() < 0.0008) { // ~once every 20 seconds at 60fps
+  // Random blackout event — biome-flavored
+  if (Math.random() < 0.0008) {
+    const blackoutBiome = getBiome(game.level).name;
     lampLights.forEach(({ light: l }) => { l.intensity = 0; });
     playSound('hit');
-    setTimeout(() => {
-      lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
-    }, 300 + Math.random() * 700);
+
+    if (blackoutBiome === 'Laboratory') {
+      // Electrical surge — flicker back quickly
+      setTimeout(() => {
+        lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 80; });
+        setTimeout(() => {
+          lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
+        }, 100);
+      }, 150);
+    } else if (blackoutBiome === 'Abyss') {
+      // Long darkness
+      setTimeout(() => {
+        lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 20; });
+      }, 800 + Math.random() * 1200);
+    } else {
+      // Default
+      setTimeout(() => {
+        lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
+      }, 300 + Math.random() * 700);
+    }
   }
 
   // Lamps react to nearby shots — brief intensity spike
@@ -3263,6 +3331,13 @@ function update(dt) {
   updateMuzzleLight(dt);
   updateImpactDecals(dt);
   wallDecorGears.forEach(g => { g.mesh.rotation.z += g.speed * dt; });
+  // Chain sway
+  wallDecorChains.forEach((chain, ci) => {
+    chain.links.forEach((link, li) => {
+      const sway = Math.sin(Date.now() * 0.001 + ci * 2 + li * 0.5) * 0.01 * (li + 1);
+      link.position.x = chain.basePositions[li] + sway;
+    });
+  });
   // Gauge needles oscillate
   wallDecorGauges.forEach(g => {
     g.needle.rotation.z = Math.sin(Date.now() * 0.001 * g.speed) * g.range;
