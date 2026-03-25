@@ -866,7 +866,9 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   });
 
   // Wall decorations — random props on wall surfaces facing corridors/rooms
-  const decorCount = Math.min(Math.floor(W * H * 0.012), 60); // ~1.2% of tiles, max 60
+  const biomeName = getBiome(game.level).name;
+  const decorConfig = BIOME_DECOR_CONFIG[biomeName];
+  const decorCount = Math.min(Math.floor(W * H * decorConfig.density), decorConfig.maxDecor);
   let decorPlaced = 0;
   for (let attempt = 0; attempt < decorCount * 4 && decorPlaced < decorCount; attempt++) {
     const gx = randomInt(1, W - 2), gy = randomInt(1, H - 2);
@@ -882,8 +884,8 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
       group.position.set(wx, 0, wz);
       group.rotation.y = rotY;
 
-      const decorTypes = ['pipe', 'gear', 'plate', 'vent', 'chain', 'poster', 'gauge', 'valve', 'screen', 'cable', 'skull', 'crystal', 'hook'];
-      const chosenType = decorTypes[Math.floor(Math.random() * decorTypes.length)];
+      const allowedTypes = decorConfig.decorTypes;
+      const chosenType = allowedTypes[Math.floor(Math.random() * allowedTypes.length)];
 
       switch (chosenType) {
         case 'pipe': {
