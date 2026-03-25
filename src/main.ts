@@ -898,15 +898,15 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
           new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
         );
         gear.position.y = 1.0 + Math.random() * 1.5;
-        gear.rotation.x = Math.PI / 2;
         const spinSpeed = (Math.random() - 0.5) * 0.5;
         group.add(gear);
         wallDecorGears.push({ mesh: gear, speed: spinSpeed });
-        // Axle
+        // Axle — perpendicular to wall
         const axle = new THREE.Mesh(
           new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6),
           new THREE.MeshLambertMaterial({ color: 0x444444 })
         );
+        axle.rotation.x = Math.PI / 2;
         axle.position.y = gear.position.y;
         group.add(axle);
       } else if (decorType < 0.5) {
