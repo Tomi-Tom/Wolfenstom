@@ -1187,20 +1187,67 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     else if (ent.type === 'barrel') spawnBarrel(ex, ez);
   });
 
-  // Steam particles
-  for (let i = 0; i < 60; i++) {
+  // Biome-specific ambient particles
+  const pBiomeName = getBiome(game.level).name;
+  const pConfig = BIOME_DECOR_CONFIG[pBiomeName];
+  const particleCount = pBiomeName === 'Abyss' ? 15 : 60;
+
+  for (let i = 0; i < particleCount; i++) {
     const sx = (Math.random() * (W - 2) + 1) * T;
     const sz = (Math.random() * (H - 2) + 1) * T;
     const gridX = Math.floor(sx / T);
     const gridZ = Math.floor(sz / T);
     if (map.grid[gridZ * W + gridX] !== 0) continue;
+
+    let pY: number, pSize: number, pOpacity: number, pColor: number;
+    switch (pConfig.particleType) {
+      case 'embers':
+      case 'embers_heavy':
+        pY = Math.random() * 0.5;
+        pSize = 0.03 + Math.random() * 0.04;
+        pOpacity = 0.15 + Math.random() * 0.15;
+        pColor = pConfig.particleColor;
+        break;
+      case 'spores':
+        pY = Math.random() * T * 0.3;
+        pSize = 0.06 + Math.random() * 0.08;
+        pOpacity = 0.06 + Math.random() * 0.04;
+        pColor = pConfig.particleColor;
+        break;
+      case 'crystal_float':
+        pY = 0.5 + Math.random() * (T - 1);
+        pSize = 0.02 + Math.random() * 0.03;
+        pOpacity = 0.2 + Math.random() * 0.2;
+        pColor = pConfig.particleColor;
+        break;
+      case 'dust':
+        pY = Math.random() * T;
+        pSize = 0.04 + Math.random() * 0.05;
+        pOpacity = 0.04 + Math.random() * 0.03;
+        pColor = pConfig.particleColor;
+        break;
+      default: // sparse_dust
+        pY = Math.random() * T;
+        pSize = 0.05 + Math.random() * 0.06;
+        pOpacity = 0.03 + Math.random() * 0.02;
+        pColor = pConfig.particleColor;
+    }
+
     const p = new THREE.Mesh(
-      new THREE.SphereGeometry(0.08 + Math.random() * 0.1, 4, 4),
-      new THREE.MeshBasicMaterial({ color: 0xdcc8aa, transparent: true, opacity: 0.04 + Math.random() * 0.04 })
+      new THREE.SphereGeometry(pSize, 4, 4),
+      new THREE.MeshBasicMaterial({ color: pColor, transparent: true, opacity: pOpacity })
     );
-    p.position.set(sx, Math.random() * T, sz);
+    p.position.set(sx, pY, sz);
     scene.add(p);
-    particles.push({ mesh: p, type: 'ambient', vx: (Math.random() - 0.5) * 0.2, vy: 0.05 + Math.random() * 0.1, vz: (Math.random() - 0.5) * 0.2, life: Infinity, baseY: p.position.y });
+
+    const vyBase = pConfig.particleType.startsWith('ember') ? (0.3 + Math.random() * 0.5) :
+                   pConfig.particleType === 'spores' ? (0.02 + Math.random() * 0.03) :
+                   (0.05 + Math.random() * 0.1);
+    particles.push({
+      mesh: p, type: 'ambient', subtype: pConfig.particleType,
+      vx: (Math.random() - 0.5) * 0.2, vy: vyBase,
+      vz: (Math.random() - 0.5) * 0.2, life: Infinity, baseY: pY
+    });
   }
 
   // Place player
@@ -2400,9 +2447,41 @@ function updateParticles(dt) {
   for (let i = particles.length - 1; i >= 0; i--) {
     const p = particles[i];
     if (p.type === 'ambient') {
-      p.mesh.position.y += p.vy * dt;
-      p.mesh.position.x += Math.sin(Date.now() * 0.001 + i) * 0.002;
-      if (p.mesh.position.y > CFG.TILE) p.mesh.position.y = 0;
+      if (p.subtype === 'embers' || p.subtype === 'embers_heavy') {
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.x += Math.sin(Date.now() * 0.003 + i) * 0.003;
+        p.mesh.position.z += Math.cos(Date.now() * 0.002 + i * 0.7) * 0.002;
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.1 + Math.abs(Math.sin(Date.now() * 0.005 + i)) * 0.2;
+        if (p.mesh.position.y > CFG.TILE * 0.8) {
+          p.mesh.position.y = 0;
+          p.mesh.position.x += (Math.random() - 0.5) * 2;
+          p.mesh.position.z += (Math.random() - 0.5) * 2;
+        }
+      } else if (p.subtype === 'spores') {
+        p.mesh.position.y += Math.sin(Date.now() * 0.0005 + i) * 0.003;
+        p.mesh.position.x += Math.sin(Date.now() * 0.0008 + i * 1.3) * 0.002;
+        p.mesh.position.z += Math.cos(Date.now() * 0.0006 + i * 0.9) * 0.002;
+        if (p.mesh.position.y > CFG.TILE * 0.3) p.mesh.position.y = 0.05;
+        if (p.mesh.position.y < 0) p.mesh.position.y = 0.05;
+      } else if (p.subtype === 'crystal_float') {
+        p.mesh.position.y += Math.sin(Date.now() * 0.001 + i * 2) * 0.002;
+        p.mesh.position.x += Math.sin(Date.now() * 0.0007 + i) * 0.001;
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.15 + Math.abs(Math.sin(Date.now() * 0.002 + i * 3)) * 0.25;
+      } else if (p.subtype === 'pipe_steam') {
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += (p.vz || 0) * dt;
+        const drift = p.mesh.position.y - (p.baseY || 0);
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.15 - drift * 0.3);
+        if (drift > 0.5) {
+          p.mesh.position.y = p.baseY || 0;
+          (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.15;
+        }
+      } else {
+        // Default dust: gentle upward drift
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.x += Math.sin(Date.now() * 0.001 + i) * 0.002;
+        if (p.mesh.position.y > CFG.TILE) p.mesh.position.y = 0;
+      }
       continue;
     }
     p.life -= dt;
