@@ -850,9 +850,9 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     lampPositions.splice(Math.floor(Math.random() * lampPositions.length), 1);
   }
   lampPositions.forEach(pos => {
-    // Assign lamp behavior: 70% normal, 15% flickering, 15% dead
+    // Assign lamp behavior: 65% normal, 10% pulse, 10% flicker, 10% dead, 5% dying
     const roll = Math.random();
-    const behavior = roll < 0.15 ? 'dead' : roll < 0.30 ? 'flicker' : 'normal';
+    const behavior = roll < 0.10 ? 'dead' : roll < 0.20 ? 'flicker' : roll < 0.30 ? 'pulse' : roll < 0.35 ? 'dying' : 'normal';
     const startIntensity = behavior === 'dead' ? 0 : 60;
     const light = new THREE.PointLight(biome.lamp, startIntensity, T * 6);
     light.position.set(pos.x, T * 0.75, pos.z);
@@ -2976,6 +2976,18 @@ function update(dt) {
       l.intensity = on ? 50 + Math.random() * 30 : 0;
       return;
     }
+    if (behavior === 'pulse') {
+      // Slow breathe
+      l.intensity = 30 + Math.sin(t * 1.5 + i * 2.3) * 25;
+      return;
+    }
+    if (behavior === 'dying') {
+      // Progressively dimmer with rare desperate flare
+      const base = 15 + Math.sin(t * 0.5 + i) * 10;
+      const flare = Math.random() < 0.005 ? 60 : 0;
+      l.intensity = base + flare;
+      return;
+    }
     // Normal — gentle sway with rare blackout
     const base = Math.sin(t * 3 + i * 1.7) * 0.3 + 0.6;
     const blackout = Math.random() < 0.003 ? 0 : 1;
@@ -2992,6 +3004,17 @@ function update(dt) {
     setTimeout(() => {
       lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
     }, 300 + Math.random() * 700);
+  }
+
+  // Lamps react to nearby shots — brief intensity spike
+  if (muzzleLight && muzzleLight.intensity > 50) {
+    lampLights.forEach(({ light: l, behavior }) => {
+      if (behavior === 'dead') return;
+      const dx = l.position.x - player.x, dz = l.position.z - player.y;
+      if (dx * dx + dz * dz < (CFG.TILE * 4) ** 2) {
+        l.intensity += 15;
+      }
+    });
   }
 
   updateEnemies(dt);
