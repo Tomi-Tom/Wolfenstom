@@ -1175,6 +1175,162 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     }
   }
 
+  // Floor decals — oil stains, scorch marks, rust traces
+  const decalCount = Math.min(Math.floor(W * H * 0.008), 40);
+  for (let d = 0; d < decalCount; d++) {
+    const dx = randomInt(2, W - 3), dy = randomInt(2, H - 3);
+    if (map.grid[dy * W + dx] !== 0) continue;
+    const decalType = Math.random();
+    let dColor: number, radius: number, dOpacity: number;
+    if (decalType < 0.4) {
+      dColor = 0x0a0806; radius = 0.3 + Math.random() * 0.4; dOpacity = 0.4;
+    } else if (decalType < 0.7) {
+      dColor = 0x111111; radius = 0.2 + Math.random() * 0.3; dOpacity = 0.35;
+    } else {
+      dColor = 0x3a1a08; radius = 0.2 + Math.random() * 0.5; dOpacity = 0.25;
+    }
+    const decal = new THREE.Mesh(
+      new THREE.CircleGeometry(radius, 8),
+      new THREE.MeshLambertMaterial({ color: dColor, transparent: true, opacity: dOpacity })
+    );
+    decal.rotation.x = -Math.PI / 2;
+    decal.position.set(
+      dx * T + T / 2 + (Math.random() - 0.5) * T * 0.6,
+      0.01,
+      dy * T + T / 2 + (Math.random() - 0.5) * T * 0.6
+    );
+    scene.add(decal);
+  }
+
+  // Small debris — metal scraps
+  const debrisCount = Math.min(Math.floor(W * H * 0.005), 25);
+  for (let d = 0; d < debrisCount; d++) {
+    const dx = randomInt(2, W - 3), dy = randomInt(2, H - 3);
+    if (map.grid[dy * W + dx] !== 0) continue;
+    const debris = new THREE.Mesh(
+      new THREE.BoxGeometry(
+        0.05 + Math.random() * 0.15,
+        0.02 + Math.random() * 0.04,
+        0.05 + Math.random() * 0.1
+      ),
+      new THREE.MeshLambertMaterial({ color: 0x222222 })
+    );
+    debris.position.set(
+      dx * T + T / 2 + (Math.random() - 0.5) * T * 0.8,
+      0.01 + Math.random() * 0.02,
+      dy * T + T / 2 + (Math.random() - 0.5) * T * 0.8
+    );
+    debris.rotation.set(Math.random() * 0.3, Math.random() * Math.PI * 2, Math.random() * 0.3);
+    scene.add(debris);
+  }
+
+  // Skeletons on floor — from level 5+
+  if (game.level >= 5) {
+    const skelCount = Math.min(Math.floor(W * H * 0.002), 8);
+    for (let s = 0; s < skelCount; s++) {
+      const sx = randomInt(2, W - 3), sy = randomInt(2, H - 3);
+      if (map.grid[sy * W + sx] !== 0) continue;
+      const skelGroup = new THREE.Group();
+      const ribs = new THREE.Mesh(
+        new THREE.BoxGeometry(0.3, 0.08, 0.4),
+        new THREE.MeshLambertMaterial({ color: 0xc8b888 })
+      );
+      ribs.position.y = 0.04;
+      skelGroup.add(ribs);
+      const skull = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 6, 6),
+        new THREE.MeshLambertMaterial({ color: 0xd4c8a0 })
+      );
+      skull.position.set(0.25, 0.08, 0);
+      skull.scale.set(1, 0.9, 0.8);
+      skelGroup.add(skull);
+      const arm = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.015, 0.012, 0.3, 4),
+        new THREE.MeshLambertMaterial({ color: 0xc8b888 })
+      );
+      arm.rotation.z = Math.PI / 2 + (Math.random() - 0.5) * 0.5;
+      arm.position.set(-0.15, 0.03, 0.15);
+      skelGroup.add(arm);
+      skelGroup.position.set(
+        sx * T + T / 2 + (Math.random() - 0.5) * T * 0.4,
+        0,
+        sy * T + T / 2 + (Math.random() - 0.5) * T * 0.4
+      );
+      skelGroup.rotation.y = Math.random() * Math.PI * 2;
+      scene.add(skelGroup);
+    }
+  }
+
+  // Biome-specific ground effects
+  const groundBiome = getBiome(game.level);
+  const groundBiomeName = groundBiome.name;
+
+  if (groundBiomeName === 'Inferno') {
+    // Lava cracks — glowing lines on floor
+    const crackCount = Math.min(Math.floor(W * H * 0.004), 15);
+    for (let c = 0; c < crackCount; c++) {
+      const cx = randomInt(2, W - 3), cy = randomInt(2, H - 3);
+      if (map.grid[cy * W + cx] !== 0) continue;
+      const crack = new THREE.Mesh(
+        new THREE.BoxGeometry(0.05 + Math.random() * 0.03, 0.005, 0.8 + Math.random() * 1.2),
+        new THREE.MeshBasicMaterial({ color: 0xff2200, transparent: true, opacity: 0.4 })
+      );
+      crack.position.set(cx * T + T / 2, 0.02, cy * T + T / 2);
+      crack.rotation.y = Math.random() * Math.PI;
+      scene.add(crack);
+      const crackLight = new THREE.PointLight(0xff2200, 5, 3);
+      crackLight.position.set(crack.position.x, 0.05, crack.position.z);
+      scene.add(crackLight);
+    }
+  }
+
+  if (groundBiomeName === 'Catacombs') {
+    // Puddles
+    const puddleCount = Math.min(Math.floor(W * H * 0.005), 12);
+    for (let p = 0; p < puddleCount; p++) {
+      const px = randomInt(2, W - 3), py = randomInt(2, H - 3);
+      if (map.grid[py * W + px] !== 0) continue;
+      const puddle = new THREE.Mesh(
+        new THREE.CircleGeometry(0.3 + Math.random() * 0.4, 12),
+        new THREE.MeshBasicMaterial({ color: 0x1a2a1a, transparent: true, opacity: 0.5 })
+      );
+      puddle.rotation.x = -Math.PI / 2;
+      puddle.position.set(
+        px * T + T / 2 + (Math.random() - 0.5) * T * 0.5,
+        0.015,
+        py * T + T / 2 + (Math.random() - 0.5) * T * 0.5
+      );
+      scene.add(puddle);
+    }
+  }
+
+  if (groundBiomeName === 'Void') {
+    // Floating rune circles on ground
+    const runeCount = Math.min(Math.floor(W * H * 0.003), 8);
+    for (let r = 0; r < runeCount; r++) {
+      const rx = randomInt(2, W - 3), ry = randomInt(2, H - 3);
+      if (map.grid[ry * W + rx] !== 0) continue;
+      const rune = new THREE.Mesh(
+        new THREE.TorusGeometry(0.4, 0.02, 6, 16),
+        new THREE.MeshBasicMaterial({ color: groundBiome.lamp, transparent: true, opacity: 0.2 })
+      );
+      rune.rotation.x = -Math.PI / 2;
+      rune.position.set(rx * T + T / 2, 0.02, ry * T + T / 2);
+      scene.add(rune);
+      const inner = new THREE.Mesh(
+        new THREE.TorusGeometry(0.2, 0.015, 6, 12),
+        new THREE.MeshBasicMaterial({ color: groundBiome.lamp, transparent: true, opacity: 0.15 })
+      );
+      inner.rotation.x = -Math.PI / 2;
+      inner.position.copy(rune.position);
+      inner.position.y = 0.025;
+      scene.add(inner);
+      const runeGlow = new THREE.PointLight(groundBiome.lamp, 4, 4);
+      runeGlow.position.set(rune.position.x, 0.1, rune.position.z);
+      scene.add(runeGlow);
+    }
+  }
+
   // Spawn entities
   map.entities.forEach(ent => {
     const ex = ent.x * T + T / 2;
