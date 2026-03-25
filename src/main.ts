@@ -1685,10 +1685,20 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     });
   }
 
-  // Spawn entities
+  // Spawn entities — nudge away from furniture if overlapping
   map.entities.forEach(ent => {
-    const ex = ent.x * T + T / 2;
-    const ez = ent.y * T + T / 2;
+    let ex = ent.x * T + T / 2;
+    let ez = ent.y * T + T / 2;
+    // Check furniture overlap and nudge
+    for (const f of furnitureObstacles) {
+      const dx = ex - f.x, dz = ez - f.z;
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist < f.radius + 0.6) {
+        // Push entity out of furniture radius
+        if (dist < 0.01) { ex += f.radius + 0.8; } // dead center — push arbitrarily
+        else { const push = (f.radius + 0.8 - dist); ex += (dx / dist) * push; ez += (dz / dist) * push; }
+      }
+    }
     if (ent.type === 'enemy') spawnEnemy(ent.subtype, ex, ez);
     else if (ent.type === 'health') spawnPickup('health', ex, ez);
     else if (ent.type === 'ammo') spawnPickup('ammo', ex, ez);
@@ -3335,8 +3345,17 @@ function spawnArenaWave(room) {
   const count = 2 + arenaState.wave + Math.floor(game.level / 4);
   const T = CFG.TILE;
   for (let i = 0; i < count; i++) {
-    const ex = (room.x + 1 + Math.random() * (room.w - 2)) * T;
-    const ez = (room.y + 1 + Math.random() * (room.h - 2)) * T;
+    let ex = (room.x + 1 + Math.random() * (room.w - 2)) * T;
+    let ez = (room.y + 1 + Math.random() * (room.h - 2)) * T;
+    // Nudge away from furniture
+    for (const f of furnitureObstacles) {
+      const dx = ex - f.x, dz = ez - f.z;
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist < f.radius + 0.6) {
+        if (dist < 0.01) { ex += f.radius + 0.8; }
+        else { const push = (f.radius + 0.8 - dist); ex += (dx / dist) * push; ez += (dz / dist) * push; }
+      }
+    }
     const subtype = Math.random() < 0.5 ? 0 : (Math.random() < 0.7 ? 1 : 2);
     spawnEnemy(subtype, ex, ez);
   }
