@@ -708,6 +708,8 @@ function clearLevel() {
   doors = [];
   barrels = [];
   wallDecorGears = [];
+  wallDecorGauges = [];
+  wallDecorScreens = [];
   impactDecals.forEach(d => { scene.remove(d.mesh); d.mesh.geometry.dispose(); d.mesh.material.dispose(); });
   impactDecals.length = 0;
   dmgIndicators.forEach(d => d.el.remove());
@@ -876,109 +878,293 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
       // Wall found — place decoration on this face
       const wx = gx * T + T / 2 + ddx * T * 0.48;
       const wz = gy * T + T / 2 + ddy * T * 0.48;
-      const decorType = Math.random();
       const group = new THREE.Group();
       group.position.set(wx, 0, wz);
       group.rotation.y = rotY;
 
-      if (decorType < 0.2) {
-        // Horizontal pipe
-        const pipe = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.04, 0.04, T * 0.6, 6),
-          new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper })
-        );
-        pipe.rotation.z = Math.PI / 2;
-        pipe.position.y = 0.8 + Math.random() * 1.5;
-        group.add(pipe);
-        // Pipe joints
-        [-0.3 * T, 0.3 * T].forEach(off => {
-          const joint = new THREE.Mesh(
-            new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6),
+      const decorTypes = ['pipe', 'gear', 'plate', 'vent', 'chain', 'poster', 'gauge', 'valve', 'screen', 'cable', 'skull', 'crystal', 'hook'];
+      const chosenType = decorTypes[Math.floor(Math.random() * decorTypes.length)];
+
+      switch (chosenType) {
+        case 'pipe': {
+          // Horizontal pipe
+          const pipe = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.04, 0.04, T * 0.6, 6),
+            new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper })
+          );
+          pipe.rotation.z = Math.PI / 2;
+          pipe.position.y = 0.8 + Math.random() * 1.5;
+          group.add(pipe);
+          // Pipe joints
+          [-0.3 * T, 0.3 * T].forEach(off => {
+            const joint = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6),
+              new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+            );
+            joint.rotation.z = Math.PI / 2;
+            joint.position.set(off * 0.5, pipe.position.y, 0);
+            group.add(joint);
+          });
+          break;
+        }
+        case 'gear': {
+          // Gear / cog on wall
+          const gear = new THREE.Mesh(
+            new THREE.TorusGeometry(0.2 + Math.random() * 0.15, 0.04, 6, 12),
             new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
           );
-          joint.rotation.z = Math.PI / 2;
-          joint.position.set(off * 0.5, pipe.position.y, 0);
-          group.add(joint);
-        });
-      } else if (decorType < 0.35) {
-        // Gear / cog on wall
-        const gear = new THREE.Mesh(
-          new THREE.TorusGeometry(0.2 + Math.random() * 0.15, 0.04, 6, 12),
-          new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
-        );
-        gear.position.y = 1.0 + Math.random() * 1.5;
-        const spinSpeed = (Math.random() - 0.5) * 0.5;
-        group.add(gear);
-        wallDecorGears.push({ mesh: gear, speed: spinSpeed });
-        // Axle — perpendicular to wall
-        const axle = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6),
-          new THREE.MeshLambertMaterial({ color: 0x444444 })
-        );
-        axle.rotation.x = Math.PI / 2;
-        axle.position.y = gear.position.y;
-        group.add(axle);
-      } else if (decorType < 0.5) {
-        // Metal plate / panel
-        const plate = new THREE.Mesh(
-          new THREE.BoxGeometry(0.6 + Math.random() * 0.4, 0.4 + Math.random() * 0.3, 0.03),
-          new THREE.MeshLambertMaterial({ color: 0x2a2018 })
-        );
-        plate.position.y = 0.8 + Math.random() * 1.5;
-        group.add(plate);
-        // Rivets on corners
-        [[-0.25,-0.15],[0.25,-0.15],[-0.25,0.15],[0.25,0.15]].forEach(([rx,ry]) => {
-          const rivet = new THREE.Mesh(
-            new THREE.SphereGeometry(0.02, 4, 4),
+          gear.position.y = 1.0 + Math.random() * 1.5;
+          const spinSpeed = (Math.random() - 0.5) * 0.5;
+          group.add(gear);
+          wallDecorGears.push({ mesh: gear, speed: spinSpeed });
+          // Axle — perpendicular to wall
+          const axle = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6),
+            new THREE.MeshLambertMaterial({ color: 0x444444 })
+          );
+          axle.rotation.x = Math.PI / 2;
+          axle.position.y = gear.position.y;
+          group.add(axle);
+          break;
+        }
+        case 'plate': {
+          // Metal plate / panel
+          const plate = new THREE.Mesh(
+            new THREE.BoxGeometry(0.6 + Math.random() * 0.4, 0.4 + Math.random() * 0.3, 0.03),
+            new THREE.MeshLambertMaterial({ color: 0x2a2018 })
+          );
+          plate.position.y = 0.8 + Math.random() * 1.5;
+          group.add(plate);
+          // Rivets on corners
+          [[-0.25,-0.15],[0.25,-0.15],[-0.25,0.15],[0.25,0.15]].forEach(([rx,ry]) => {
+            const rivet = new THREE.Mesh(
+              new THREE.SphereGeometry(0.02, 4, 4),
+              new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+            );
+            rivet.position.set(rx, plate.position.y + ry, 0.02);
+            group.add(rivet);
+          });
+          break;
+        }
+        case 'vent': {
+          // Ventilation grate
+          const frame = new THREE.Mesh(
+            new THREE.BoxGeometry(0.5, 0.35, 0.02),
+            new THREE.MeshLambertMaterial({ color: 0x333333 })
+          );
+          frame.position.y = 1.2 + Math.random() * 1.0;
+          group.add(frame);
+          // Horizontal slats
+          for (let s = -2; s <= 2; s++) {
+            const slat = new THREE.Mesh(
+              new THREE.BoxGeometry(0.45, 0.015, 0.03),
+              new THREE.MeshLambertMaterial({ color: 0x222222 })
+            );
+            slat.position.set(0, frame.position.y + s * 0.06, 0.01);
+            group.add(slat);
+          }
+          break;
+        }
+        case 'chain': {
+          // Hanging chains
+          const chainLen = 3 + Math.floor(Math.random() * 4);
+          for (let c = 0; c < chainLen; c++) {
+            const link = new THREE.Mesh(
+              new THREE.TorusGeometry(0.04, 0.012, 4, 6),
+              new THREE.MeshLambertMaterial({ color: 0x555555 })
+            );
+            link.position.y = T - 0.1 - c * 0.1;
+            link.rotation.x = c % 2 === 0 ? 0 : Math.PI / 2;
+            group.add(link);
+          }
+          break;
+        }
+        case 'poster': {
+          // Steampunk poster / sign (flat colored rectangle)
+          const poster = new THREE.Mesh(
+            new THREE.BoxGeometry(0.4, 0.5, 0.01),
+            new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.12 + 0.06, 0.5, 0.2) })
+          );
+          poster.position.y = 1.3 + Math.random() * 0.5;
+          group.add(poster);
+          // Frame
+          const border = new THREE.Mesh(
+            new THREE.EdgesGeometry(new THREE.BoxGeometry(0.42, 0.52, 0.01)),
+            new THREE.LineBasicMaterial({ color: CFG.COLORS.brass })
+          );
+          border.position.copy(poster.position);
+          group.add(border);
+          break;
+        }
+        case 'gauge': {
+          const gaugeRadius = 0.18 + Math.random() * 0.08;
+          const gaugeBack = new THREE.Mesh(
+            new THREE.CircleGeometry(gaugeRadius, 16),
+            new THREE.MeshLambertMaterial({ color: 0x1a1208 })
+          );
+          gaugeBack.position.y = 1.0 + Math.random() * 1.5;
+          gaugeBack.position.z = 0.02;
+          group.add(gaugeBack);
+          const rim = new THREE.Mesh(
+            new THREE.TorusGeometry(gaugeRadius, 0.02, 8, 16),
             new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
           );
-          rivet.position.set(rx, plate.position.y + ry, 0.02);
-          group.add(rivet);
-        });
-      } else if (decorType < 0.65) {
-        // Ventilation grate
-        const frame = new THREE.Mesh(
-          new THREE.BoxGeometry(0.5, 0.35, 0.02),
-          new THREE.MeshLambertMaterial({ color: 0x333333 })
-        );
-        frame.position.y = 1.2 + Math.random() * 1.0;
-        group.add(frame);
-        // Horizontal slats
-        for (let s = -2; s <= 2; s++) {
-          const slat = new THREE.Mesh(
-            new THREE.BoxGeometry(0.45, 0.015, 0.03),
+          rim.position.copy(gaugeBack.position);
+          rim.position.z = 0.03;
+          group.add(rim);
+          const needle = new THREE.Mesh(
+            new THREE.BoxGeometry(0.015, gaugeRadius * 0.8, 0.005),
+            new THREE.MeshBasicMaterial({ color: 0xcc3322 })
+          );
+          needle.position.copy(gaugeBack.position);
+          needle.position.z = 0.04;
+          group.add(needle);
+          wallDecorGauges.push({ needle, speed: 0.5 + Math.random() * 2, range: 0.8 + Math.random() * 0.5 });
+          break;
+        }
+        case 'valve': {
+          const valveRadius = 0.12 + Math.random() * 0.06;
+          const wheelRim = new THREE.Mesh(
+            new THREE.TorusGeometry(valveRadius, 0.015, 6, 12),
+            new THREE.MeshLambertMaterial({ color: 0x993322 })
+          );
+          wheelRim.position.y = 0.9 + Math.random() * 1.2;
+          wheelRim.position.z = 0.06;
+          group.add(wheelRim);
+          for (let s = 0; s < 4; s++) {
+            const spoke = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.008, 0.008, valveRadius * 2, 4),
+              new THREE.MeshLambertMaterial({ color: 0x993322 })
+            );
+            spoke.rotation.z = (s * Math.PI) / 4;
+            spoke.position.copy(wheelRim.position);
+            group.add(spoke);
+          }
+          const hub = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8),
+            new THREE.MeshLambertMaterial({ color: 0x444444 })
+          );
+          hub.rotation.x = Math.PI / 2;
+          hub.position.copy(wheelRim.position);
+          hub.position.z = 0.04;
+          group.add(hub);
+          break;
+        }
+        case 'screen': {
+          const biome = getBiome(game.level);
+          const screenW = 0.35 + Math.random() * 0.15, screenH = 0.25 + Math.random() * 0.1;
+          const screenFrame = new THREE.Mesh(
+            new THREE.BoxGeometry(screenW + 0.04, screenH + 0.04, 0.04),
             new THREE.MeshLambertMaterial({ color: 0x222222 })
           );
-          slat.position.set(0, frame.position.y + s * 0.06, 0.01);
-          group.add(slat);
-        }
-      } else if (decorType < 0.8) {
-        // Hanging chains
-        const chainLen = 3 + Math.floor(Math.random() * 4);
-        for (let c = 0; c < chainLen; c++) {
-          const link = new THREE.Mesh(
-            new THREE.TorusGeometry(0.04, 0.012, 4, 6),
-            new THREE.MeshLambertMaterial({ color: 0x555555 })
+          screenFrame.position.y = 1.2 + Math.random() * 1.0;
+          screenFrame.position.z = 0.02;
+          group.add(screenFrame);
+          const screenFace = new THREE.Mesh(
+            new THREE.BoxGeometry(screenW, screenH, 0.005),
+            new THREE.MeshBasicMaterial({ color: 0x050a08, transparent: true, opacity: 0.9 })
           );
-          link.position.y = T - 0.1 - c * 0.1;
-          link.rotation.x = c % 2 === 0 ? 0 : Math.PI / 2;
-          group.add(link);
+          screenFace.position.copy(screenFrame.position);
+          screenFace.position.z = 0.05;
+          group.add(screenFace);
+          const staticLine = new THREE.Mesh(
+            new THREE.BoxGeometry(screenW * 0.9, 0.005, 0.001),
+            new THREE.MeshBasicMaterial({ color: biome.lamp, transparent: true, opacity: 0.3 })
+          );
+          staticLine.position.copy(screenFace.position);
+          staticLine.position.z = 0.06;
+          group.add(staticLine);
+          wallDecorScreens.push({ line: staticLine, face: screenFace, height: screenH });
+          break;
         }
-      } else {
-        // Steampunk poster / sign (flat colored rectangle)
-        const poster = new THREE.Mesh(
-          new THREE.BoxGeometry(0.4, 0.5, 0.01),
-          new THREE.MeshBasicMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.12 + 0.06, 0.5, 0.2) })
-        );
-        poster.position.y = 1.3 + Math.random() * 0.5;
-        group.add(poster);
-        // Frame
-        const border = new THREE.Mesh(
-          new THREE.EdgesGeometry(new THREE.BoxGeometry(0.42, 0.52, 0.01)),
-          new THREE.LineBasicMaterial({ color: CFG.COLORS.brass })
-        );
-        border.position.copy(poster.position);
-        group.add(border);
+        case 'cable': {
+          const cableSegs = 8 + Math.floor(Math.random() * 4);
+          const cableOffX = (Math.random() - 0.5) * 0.6;
+          const sagDepth = 0.15 + Math.random() * 0.2;
+          for (let c = 0; c < cableSegs; c++) {
+            const t = c / (cableSegs - 1);
+            const cx = cableOffX + Math.sin(t * Math.PI) * sagDepth;
+            const cy = T - 0.1 - t * (T * 0.6);
+            const seg = new THREE.Mesh(
+              new THREE.SphereGeometry(0.015, 4, 4),
+              new THREE.MeshLambertMaterial({ color: 0x333333 })
+            );
+            seg.position.set(cx, cy, 0.05);
+            group.add(seg);
+          }
+          break;
+        }
+        case 'skull': {
+          const cranium = new THREE.Mesh(
+            new THREE.SphereGeometry(0.12, 6, 6),
+            new THREE.MeshLambertMaterial({ color: 0xd4c8a0 })
+          );
+          cranium.scale.set(1, 1.1, 0.9);
+          cranium.position.y = 1.2 + Math.random() * 1.0;
+          group.add(cranium);
+          [-0.04, 0.04].forEach(ex => {
+            const eye = new THREE.Mesh(
+              new THREE.SphereGeometry(0.03, 4, 4),
+              new THREE.MeshBasicMaterial({ color: 0x111111 })
+            );
+            eye.position.set(ex, cranium.position.y + 0.02, 0.08);
+            group.add(eye);
+          });
+          const jaw = new THREE.Mesh(
+            new THREE.BoxGeometry(0.1, 0.04, 0.06),
+            new THREE.MeshLambertMaterial({ color: 0xc4b890 })
+          );
+          jaw.position.set(0, cranium.position.y - 0.1, 0.06);
+          group.add(jaw);
+          break;
+        }
+        case 'crystal': {
+          const biome = getBiome(game.level);
+          const crystalCount = 2 + Math.floor(Math.random() * 3);
+          const crystalColor = new THREE.Color(biome.lamp);
+          const baseY = 0.8 + Math.random() * 1.5;
+          for (let c = 0; c < crystalCount; c++) {
+            const h = 0.15 + Math.random() * 0.25;
+            const crystal = new THREE.Mesh(
+              new THREE.ConeGeometry(0.04 + Math.random() * 0.03, h, 5),
+              new THREE.MeshBasicMaterial({ color: crystalColor, transparent: true, opacity: 0.7 })
+            );
+            crystal.position.set((Math.random() - 0.5) * 0.2, baseY + c * 0.08, 0.03);
+            crystal.rotation.z = (Math.random() - 0.5) * 0.6;
+            crystal.rotation.x = (Math.random() - 0.5) * 0.3;
+            group.add(crystal);
+          }
+          const crystalGlow = new THREE.PointLight(biome.lamp, 8, 3);
+          crystalGlow.position.set(0, baseY + 0.1, 0.1);
+          group.add(crystalGlow);
+          break;
+        }
+        case 'hook': {
+          const hookChainLen = 4 + Math.floor(Math.random() * 3);
+          for (let c = 0; c < hookChainLen; c++) {
+            const link = new THREE.Mesh(
+              new THREE.TorusGeometry(0.04, 0.012, 4, 6),
+              new THREE.MeshLambertMaterial({ color: 0x555555 })
+            );
+            link.position.y = T - 0.1 - c * 0.1;
+            link.rotation.x = c % 2 === 0 ? 0 : Math.PI / 2;
+            group.add(link);
+          }
+          const hookCurve = new THREE.Mesh(
+            new THREE.TorusGeometry(0.06, 0.015, 6, 8, Math.PI),
+            new THREE.MeshLambertMaterial({ color: 0x888888 })
+          );
+          hookCurve.position.y = T - 0.1 - hookChainLen * 0.1;
+          hookCurve.rotation.z = Math.PI;
+          group.add(hookCurve);
+          const hookStem = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.015, 0.015, 0.12, 4),
+            new THREE.MeshLambertMaterial({ color: 0x888888 })
+          );
+          hookStem.position.y = hookCurve.position.y + 0.1;
+          group.add(hookStem);
+          break;
+        }
       }
 
       scene.add(group);
@@ -1157,6 +1343,8 @@ function spawnPickup(type: string, x: number, z: number, extra?: any) {
 // ═══════════════════════════════════════════
 let barrels = [];
 let wallDecorGears = [];
+let wallDecorGauges: { needle: THREE.Mesh, speed: number, range: number }[] = [];
+let wallDecorScreens: { line: THREE.Mesh, face: THREE.Mesh, height: number }[] = [];
 
 function spawnBarrel(x, z) {
   const group = new THREE.Group();
@@ -2736,6 +2924,18 @@ function update(dt) {
   updateMuzzleLight(dt);
   updateImpactDecals(dt);
   wallDecorGears.forEach(g => { g.mesh.rotation.z += g.speed * dt; });
+  // Gauge needles oscillate
+  wallDecorGauges.forEach(g => {
+    g.needle.rotation.z = Math.sin(Date.now() * 0.001 * g.speed) * g.range;
+  });
+  // Flickering screens
+  wallDecorScreens.forEach(s => {
+    if (Math.random() < 0.02) {
+      (s.face.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.random() * 0.4;
+      s.line.position.y += (Math.random() - 0.5) * s.height * 0.8;
+      setTimeout(() => { (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9; }, 50 + Math.random() * 150);
+    }
+  });
   checkArenaEntry();
   updateArena(dt);
 
