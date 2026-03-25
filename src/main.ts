@@ -64,12 +64,12 @@ function getBiome(level) {
 }
 
 const BIOME_DECOR_CONFIG = {
-  Foundry:    { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'gauge', 'valve', 'poster'], density: 0.018, particleColor: 0xff6622, particleType: 'embers', maxDecor: 80 },
-  Laboratory: { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'screen', 'cable', 'gauge'], density: 0.015, particleColor: 0x5588cc, particleType: 'dust', maxDecor: 70 },
-  Catacombs:  { decorTypes: ['chain', 'plate', 'skull', 'poster', 'vent', 'hook'],         density: 0.012, particleColor: 0x44aa44, particleType: 'spores', maxDecor: 50 },
-  Void:       { decorTypes: ['crystal', 'chain', 'cable', 'plate', 'poster'],              density: 0.014, particleColor: 0x8844cc, particleType: 'crystal_float', maxDecor: 60 },
-  Inferno:    { decorTypes: ['pipe', 'chain', 'plate', 'vent', 'valve', 'hook'],           density: 0.016, particleColor: 0xff4400, particleType: 'embers_heavy', maxDecor: 70 },
-  Abyss:      { decorTypes: ['chain', 'plate', 'poster', 'cable'],                         density: 0.008, particleColor: 0x888888, particleType: 'sparse_dust', maxDecor: 30 },
+  Foundry:    { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'gauge', 'valve', 'poster'], density: 0.035, particleColor: 0xff6622, particleType: 'embers', maxDecor: 150 },
+  Laboratory: { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'screen', 'cable', 'gauge'], density: 0.030, particleColor: 0x5588cc, particleType: 'dust', maxDecor: 130 },
+  Catacombs:  { decorTypes: ['chain', 'plate', 'skull', 'poster', 'vent', 'hook'],         density: 0.025, particleColor: 0x44aa44, particleType: 'spores', maxDecor: 100 },
+  Void:       { decorTypes: ['crystal', 'chain', 'cable', 'plate', 'poster'],              density: 0.028, particleColor: 0x8844cc, particleType: 'crystal_float', maxDecor: 110 },
+  Inferno:    { decorTypes: ['pipe', 'chain', 'plate', 'vent', 'valve', 'hook'],           density: 0.032, particleColor: 0xff4400, particleType: 'embers_heavy', maxDecor: 130 },
+  Abyss:      { decorTypes: ['chain', 'plate', 'poster', 'cable'],                         density: 0.015, particleColor: 0x888888, particleType: 'sparse_dust', maxDecor: 60 },
 };
 
 // ═══════════════════════════════════════════
@@ -1463,6 +1463,229 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
       runeGlow.position.set(rune.position.x, 0.1, rune.position.z);
       scene.add(runeGlow);
     }
+  }
+
+  // Room furniture — tables, chairs, crates, shelves, workbenches
+  const furnitureObstacles: { x: number, z: number, radius: number }[] = [];
+
+  if (map.rooms) {
+    map.rooms.forEach(room => {
+      // Skip very small rooms (corridors)
+      if (room.w < 4 || room.h < 4) return;
+
+      const roomArea = room.w * room.h;
+      const furnitureCount = Math.min(Math.floor(roomArea * 0.08), 6); // ~8% of tiles, max 6 per room
+
+      for (let f = 0; f < furnitureCount; f++) {
+        // Random position inside room (avoid edges)
+        const fx = randomInt(room.x + 1, room.x + room.w - 2);
+        const fy = randomInt(room.y + 1, room.y + room.h - 2);
+        if (map.grid[fy * W + fx] !== 0) continue;
+
+        // Don't place on player start
+        if (fx === map.playerStart.x && fy === map.playerStart.y) continue;
+
+        // Don't place too close to other furniture
+        const wx = fx * T + T / 2;
+        const wz = fy * T + T / 2;
+        const tooClose = furnitureObstacles.some(o => {
+          const ddx = o.x - wx, ddz = o.z - wz;
+          return Math.sqrt(ddx * ddx + ddz * ddz) < T * 1.2;
+        });
+        if (tooClose) continue;
+
+        const furnitureType = Math.random();
+        const group = new THREE.Group();
+        group.position.set(wx, 0, wz);
+        group.rotation.y = Math.random() * Math.PI * 2;
+        let obstacleRadius = 0.8;
+
+        if (furnitureType < 0.25) {
+          // TABLE — rectangular surface on 4 legs
+          const tableW = 0.8 + Math.random() * 0.6;
+          const tableD = 0.6 + Math.random() * 0.4;
+          const tableH = 0.75 + Math.random() * 0.1;
+          const top = new THREE.Mesh(
+            new THREE.BoxGeometry(tableW, 0.05, tableD),
+            new THREE.MeshLambertMaterial({ color: 0x2a1a0a })
+          );
+          top.position.y = tableH;
+          group.add(top);
+          // Legs
+          const legGeo = new THREE.CylinderGeometry(0.03, 0.03, tableH, 4);
+          const legMat = new THREE.MeshLambertMaterial({ color: 0x1a1208 });
+          [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([lx,lz]) => {
+            const leg = new THREE.Mesh(legGeo, legMat);
+            leg.position.set(lx * (tableW/2 - 0.05), tableH/2, lz * (tableD/2 - 0.05));
+            group.add(leg);
+          });
+          // Random object on table
+          if (Math.random() < 0.5) {
+            const obj = new THREE.Mesh(
+              new THREE.BoxGeometry(0.15, 0.1, 0.1),
+              new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+            );
+            obj.position.set((Math.random() - 0.5) * tableW * 0.5, tableH + 0.07, (Math.random() - 0.5) * tableD * 0.3);
+            group.add(obj);
+          }
+          obstacleRadius = Math.max(tableW, tableD) * 0.6;
+
+        } else if (furnitureType < 0.40) {
+          // CHAIR — seat + back + 4 legs
+          const seatH = 0.45;
+          const seat = new THREE.Mesh(
+            new THREE.BoxGeometry(0.4, 0.04, 0.4),
+            new THREE.MeshLambertMaterial({ color: 0x2a1a0a })
+          );
+          seat.position.y = seatH;
+          group.add(seat);
+          const back = new THREE.Mesh(
+            new THREE.BoxGeometry(0.4, 0.45, 0.04),
+            new THREE.MeshLambertMaterial({ color: 0x2a1a0a })
+          );
+          back.position.set(0, seatH + 0.24, -0.18);
+          group.add(back);
+          const cLegGeo = new THREE.CylinderGeometry(0.02, 0.02, seatH, 4);
+          const cLegMat = new THREE.MeshLambertMaterial({ color: 0x1a1208 });
+          [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([lx,lz]) => {
+            const leg = new THREE.Mesh(cLegGeo, cLegMat);
+            leg.position.set(lx * 0.16, seatH/2, lz * 0.16);
+            group.add(leg);
+          });
+          obstacleRadius = 0.4;
+
+        } else if (furnitureType < 0.60) {
+          // CRATE STACK — 1-3 wooden crates
+          const crateCount = 1 + Math.floor(Math.random() * 2);
+          let yOff = 0;
+          for (let c = 0; c < crateCount; c++) {
+            const crateSize = 0.4 + Math.random() * 0.3;
+            const crate = new THREE.Mesh(
+              new THREE.BoxGeometry(crateSize, crateSize, crateSize),
+              new THREE.MeshLambertMaterial({ color: 0x3a2818 })
+            );
+            crate.position.y = yOff + crateSize / 2;
+            crate.rotation.y = Math.random() * 0.3;
+            group.add(crate);
+            // Cross planks on crate
+            const plank = new THREE.Mesh(
+              new THREE.BoxGeometry(crateSize * 0.9, 0.02, 0.04),
+              new THREE.MeshLambertMaterial({ color: 0x2a1a08 })
+            );
+            plank.position.y = crate.position.y;
+            plank.position.z = crateSize / 2 + 0.01;
+            plank.rotation.z = 0.7;
+            group.add(plank);
+            yOff += crateSize;
+          }
+          obstacleRadius = 0.5;
+
+        } else if (furnitureType < 0.75) {
+          // SHELF / BOOKCASE — tall shelved unit against nothing (freestanding)
+          const shelfH = 1.5 + Math.random() * 0.8;
+          const shelfW = 0.8 + Math.random() * 0.4;
+          // Back panel
+          const backPanel = new THREE.Mesh(
+            new THREE.BoxGeometry(shelfW, shelfH, 0.04),
+            new THREE.MeshLambertMaterial({ color: 0x1a1208 })
+          );
+          backPanel.position.y = shelfH / 2;
+          group.add(backPanel);
+          // Shelves (3-4)
+          const shelfCount = 3 + Math.floor(Math.random() * 2);
+          for (let s = 0; s < shelfCount; s++) {
+            const shelf = new THREE.Mesh(
+              new THREE.BoxGeometry(shelfW, 0.03, 0.25),
+              new THREE.MeshLambertMaterial({ color: 0x2a1a0a })
+            );
+            shelf.position.set(0, (s + 1) * shelfH / (shelfCount + 1), 0.12);
+            group.add(shelf);
+            // Random items on shelf
+            if (Math.random() < 0.6) {
+              const item = new THREE.Mesh(
+                new THREE.BoxGeometry(0.08 + Math.random() * 0.1, 0.12 + Math.random() * 0.08, 0.08),
+                new THREE.MeshLambertMaterial({ color: new THREE.Color().setHSL(Math.random() * 0.1 + 0.05, 0.3, 0.15) })
+              );
+              item.position.set((Math.random() - 0.5) * shelfW * 0.6, shelf.position.y + 0.08, 0.12);
+              group.add(item);
+            }
+          }
+          obstacleRadius = 0.5;
+
+        } else if (furnitureType < 0.88) {
+          // WORKBENCH — wider table with tools
+          const benchW = 1.2 + Math.random() * 0.4;
+          const benchD = 0.6;
+          const benchH = 0.85;
+          const top = new THREE.Mesh(
+            new THREE.BoxGeometry(benchW, 0.06, benchD),
+            new THREE.MeshLambertMaterial({ color: 0x3a2818 })
+          );
+          top.position.y = benchH;
+          group.add(top);
+          // Sturdy legs (thicker)
+          const bLegGeo = new THREE.BoxGeometry(0.08, benchH, 0.08);
+          const bLegMat = new THREE.MeshLambertMaterial({ color: 0x2a1a0a });
+          [[-1,-1],[1,-1],[-1,1],[1,1]].forEach(([lx,lz]) => {
+            const leg = new THREE.Mesh(bLegGeo, bLegMat);
+            leg.position.set(lx * (benchW/2 - 0.06), benchH/2, lz * (benchD/2 - 0.06));
+            group.add(leg);
+          });
+          // Tools on bench
+          // Wrench-like object
+          const wrench = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.015, 0.015, 0.3, 4),
+            new THREE.MeshLambertMaterial({ color: 0x555555 })
+          );
+          wrench.rotation.z = Math.PI / 2;
+          wrench.position.set(0.2, benchH + 0.04, 0);
+          group.add(wrench);
+          // Small gear on bench
+          const benchGear = new THREE.Mesh(
+            new THREE.TorusGeometry(0.06, 0.015, 6, 8),
+            new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass })
+          );
+          benchGear.position.set(-0.2, benchH + 0.04, 0.1);
+          group.add(benchGear);
+          obstacleRadius = Math.max(benchW, benchD) * 0.6;
+
+        } else {
+          // BARREL GROUP — 2-3 non-explosive decorative barrels
+          const barrelCount = 2 + Math.floor(Math.random() * 2);
+          for (let b = 0; b < barrelCount; b++) {
+            const bRadius = 0.25 + Math.random() * 0.1;
+            const bHeight = 0.8 + Math.random() * 0.3;
+            const barrel = new THREE.Mesh(
+              new THREE.CylinderGeometry(bRadius, bRadius * 1.05, bHeight, 8),
+              new THREE.MeshLambertMaterial({ color: 0x2a2018 })
+            );
+            barrel.position.set(
+              (Math.random() - 0.5) * 0.6,
+              bHeight / 2,
+              (Math.random() - 0.5) * 0.6
+            );
+            group.add(barrel);
+            // Metal band
+            const band = new THREE.Mesh(
+              new THREE.TorusGeometry(bRadius + 0.01, 0.02, 6, 12),
+              new THREE.MeshLambertMaterial({ color: 0x444444 })
+            );
+            band.rotation.x = Math.PI / 2;
+            band.position.y = barrel.position.y;
+            band.position.x = barrel.position.x;
+            band.position.z = barrel.position.z;
+            group.add(band);
+          }
+          obstacleRadius = 0.7;
+        }
+
+        scene.add(group);
+        furnitureObstacles.push({ x: wx, z: wz, radius: obstacleRadius });
+
+        // Block this tile for collision
+        map.grid[fy * W + fx] = 8;
+      }
+    });
   }
 
   // Spawn entities
