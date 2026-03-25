@@ -63,6 +63,15 @@ function getBiome(level) {
   return BIOMES[biomeIdx];
 }
 
+const BIOME_DECOR_CONFIG = {
+  Foundry:    { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'gauge', 'valve', 'poster'], density: 0.018, particleColor: 0xff6622, particleType: 'embers', maxDecor: 80 },
+  Laboratory: { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'screen', 'cable', 'gauge'], density: 0.015, particleColor: 0x5588cc, particleType: 'dust', maxDecor: 70 },
+  Catacombs:  { decorTypes: ['chain', 'plate', 'skull', 'poster', 'vent', 'hook'],         density: 0.012, particleColor: 0x44aa44, particleType: 'spores', maxDecor: 50 },
+  Void:       { decorTypes: ['crystal', 'chain', 'cable', 'plate', 'poster'],              density: 0.014, particleColor: 0x8844cc, particleType: 'crystal_float', maxDecor: 60 },
+  Inferno:    { decorTypes: ['pipe', 'chain', 'plate', 'vent', 'valve', 'hook'],           density: 0.016, particleColor: 0xff4400, particleType: 'embers_heavy', maxDecor: 70 },
+  Abyss:      { decorTypes: ['chain', 'plate', 'poster', 'cable'],                         density: 0.008, particleColor: 0x888888, particleType: 'sparse_dust', maxDecor: 30 },
+};
+
 // ═══════════════════════════════════════════
 // SECTION: MAP DATA
 // ═══════════════════════════════════════════
