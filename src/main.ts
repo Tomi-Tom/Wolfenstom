@@ -799,6 +799,7 @@ function clearLevel() {
   particles = [];
   doors = [];
   barrels = [];
+  furnitureObstacles = [];
   wallDecorGears = [];
   wallDecorGauges = [];
   wallDecorScreens = [];
@@ -1466,7 +1467,6 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   }
 
   // Room furniture — tables, chairs, crates, shelves, workbenches
-  const furnitureObstacles: { x: number, z: number, radius: number }[] = [];
 
   if (map.rooms) {
     map.rooms.forEach(room => {
@@ -1681,9 +1681,6 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
 
         scene.add(group);
         furnitureObstacles.push({ x: wx, z: wz, radius: obstacleRadius });
-
-        // Block this tile for collision
-        map.grid[fy * W + fx] = 8;
       }
     });
   }
@@ -1904,6 +1901,7 @@ function spawnPickup(type: string, x: number, z: number, extra?: any) {
 // SECTION: EXPLOSIVE BARRELS
 // ═══════════════════════════════════════════
 let barrels = [];
+let furnitureObstacles: { x: number, z: number, radius: number }[] = [];
 let wallDecorGears = [];
 let wallDecorGauges: { needle: THREE.Mesh, speed: number, range: number }[] = [];
 let wallDecorScreens: { line: THREE.Mesh, face: THREE.Mesh, height: number }[] = [];
@@ -2226,7 +2224,15 @@ function getMapCell(wx, wz) {
 
 function isWalkable(wx, wz) {
   const cell = getMapCell(wx, wz);
-  if (cell === 0 || cell === 4 || cell === 5 || cell === 6) return true;
+  if (cell === 0 || cell === 4 || cell === 5 || cell === 6) {
+    // Check furniture collision (circle-based)
+    for (let i = 0; i < furnitureObstacles.length; i++) {
+      const f = furnitureObstacles[i];
+      const dx = wx - f.x, dz = wz - f.z;
+      if (dx * dx + dz * dz < f.radius * f.radius) return false;
+    }
+    return true;
+  }
   if (cell === 7) {
     const gx = Math.floor(wx / CFG.TILE), gz = Math.floor(wz / CFG.TILE);
     const door = doors.find(d => d.x === gx && d.y === gz && d.secret);
