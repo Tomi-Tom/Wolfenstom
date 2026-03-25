@@ -2,7 +2,7 @@
 // Pure ES module — no DOM, no Three.js
 
 /* ---------- Interfaces ---------- */
-interface Room {
+export interface Room {
   x: number; y: number; w: number; h: number;
   cx: number; cy: number;
   type: string | null;
@@ -13,14 +13,14 @@ interface Room {
   _maxGraphDist?: number;
 }
 
-interface MapEntity {
+export interface MapEntity {
   type: string;
   x: number; y: number;
   subtype?: number;
   weaponId?: number;
 }
 
-interface FloorData {
+export interface FloorData {
   width: number; height: number;
   grid: number[];
   playerStart: { x: number; y: number; angle: number };
@@ -30,7 +30,7 @@ interface FloorData {
   stairDown: { x: number; y: number } | null;
 }
 
-interface GeneratedMap {
+export interface GeneratedMap {
   numFloors: number;
   currentFloor: number;
   floors: FloorData[];

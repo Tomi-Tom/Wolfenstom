@@ -601,6 +601,28 @@ body.in-game { cursor: none; }
   text-align: center;
 }
 
+/* Interact hint — bottom center */
+#interact-hint {
+  position: fixed;
+  bottom: 18%;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1rem;
+  color: var(--burnished);
+  text-shadow: 0 0 10px rgba(245,208,122,0.4);
+  background: rgba(10,7,5,0.6);
+  border: 1px solid rgba(200,146,42,0.3);
+  padding: 6px 16px;
+  border-radius: 4px;
+  z-index: 150;
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+  text-align: center;
+  letter-spacing: 2px;
+}
+
 /* Kill feed — top right */
 #kill-feed {
   position: fixed; top: 60px; right: 15px;
@@ -641,4 +663,126 @@ body.in-game { cursor: none; }
   background: var(--void);
   z-index: 3000; pointer-events: none;
   opacity: 0; transition: opacity 0.4s;
+}
+
+/* Briefing screen */
+#briefing-screen {
+  position: fixed; inset: 0;
+  display: none; flex-direction: column;
+  align-items: center; justify-content: center;
+  z-index: 2500;
+  background: rgba(10,7,5,0.97);
+  animation: briefingFadeIn 0.6s ease-out;
+}
+
+@keyframes briefingFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.briefing-border {
+  border: 2px solid var(--brass);
+  padding: 2.5rem 3.5rem;
+  text-align: center;
+  max-width: 520px;
+  position: relative;
+  background: rgba(20,14,10,0.8);
+}
+.briefing-border::before,
+.briefing-border::after {
+  content: '\2699';
+  position: absolute;
+  font-size: 1.2rem;
+  color: var(--copper);
+}
+.briefing-border::before { top: -10px; left: -10px; }
+.briefing-border::after { top: -10px; right: -10px; }
+
+#briefing-screen h2 {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 2rem;
+  color: var(--burnished);
+  text-shadow: 0 0 20px rgba(245,208,122,0.4);
+  letter-spacing: 0.15em;
+  margin: 0 0 1rem;
+}
+
+.briefing-divider {
+  height: 1px;
+  background: linear-gradient(90deg, transparent, var(--brass), transparent);
+  margin: 1rem 0;
+}
+
+.briefing-objectives {
+  list-style: none;
+  padding: 0;
+  margin: 1.5rem 0;
+  text-align: left;
+}
+
+.briefing-objectives li {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 1.1rem;
+  color: var(--gold);
+  padding: 0.6rem 0;
+  letter-spacing: 0.1em;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  animation: objectiveSlide 0.5s ease-out both;
+}
+.briefing-objectives li:nth-child(1) { animation-delay: 0.3s; }
+.briefing-objectives li:nth-child(2) { animation-delay: 0.6s; }
+.briefing-objectives li:nth-child(3) { animation-delay: 0.9s; }
+
+@keyframes objectiveSlide {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+.objective-icon {
+  font-size: 1.3rem;
+  color: var(--copper);
+  min-width: 1.5rem;
+  text-align: center;
+}
+
+.briefing-hint {
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.8rem;
+  color: var(--copper);
+  letter-spacing: 0.1em;
+  margin: 0.5rem 0 1.5rem;
+}
+
+.briefing-hint kbd {
+  background: rgba(200,146,42,0.2);
+  border: 1px solid var(--brass);
+  border-radius: 3px;
+  padding: 1px 6px;
+  color: var(--burnished);
+  font-family: 'Share Tech Mono', monospace;
+}
+
+#btn-briefing-start {
+  font-family: 'Cinzel Decorative', cursive;
+  font-size: 1.1rem;
+  color: var(--gold);
+  background: transparent;
+  border: 2px solid var(--brass);
+  padding: 0.8rem 2.5rem;
+  cursor: pointer;
+  transition: all 0.3s;
+  letter-spacing: 0.2em;
+  animation: briefingBtnAppear 0.5s 1.2s ease-out both, pulse 2s 1.7s ease-in-out infinite;
+  opacity: 0;
+}
+
+@keyframes briefingBtnAppear {
+  from { opacity: 0; transform: translateY(10px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+#btn-briefing-start:hover {
+  background: var(--brass);
+  color: var(--void);
 }

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { generateMap } from './mapgen.js';
+import { generateMap } from './mapgen';
 
 function randomInt(lo, hi) { return lo + Math.floor(Math.random() * (hi - lo + 1)); }
 
@@ -243,6 +243,8 @@ const DOM = {
   hitMarkerLines: document.querySelectorAll<HTMLElement>('#hit-marker .hm-line'),
   damageFlash: document.getElementById('damage-flash')!,
   messageDisplay: document.getElementById('message-display')!,
+  interactHint: document.getElementById('interact-hint')!,
+  briefing: document.getElementById('briefing-screen')!,
   hud: document.getElementById('hud')!,
   splash: document.getElementById('splash-screen')!,
   death: document.getElementById('death-screen')!,
@@ -859,12 +861,12 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
     const gx = randomInt(1, W - 2), gy = randomInt(1, H - 2);
     if (map.grid[gy * W + gx] !== 0) continue; // must be empty tile
     // Find adjacent wall and compute decoration position + facing
-    const wallDirs = [[0,-1,0,Math.PI],[0,1,0,0],[1,0,Math.PI/2,0],[-1,0,-Math.PI/2,0]];
+    const wallDirs: [number,number,number][] = [[0,-1,Math.PI],[0,1,0],[1,0,Math.PI/2],[-1,0,-Math.PI/2]];
     for (const [ddx, ddy, rotY] of wallDirs) {
       if (map.grid[(gy + ddy) * W + (gx + ddx)] !== 1) continue;
       // Wall found — place decoration on this face
-      const wx = gx * T + T / 2 - ddx * T * 0.48;
-      const wz = gy * T + T / 2 - ddy * T * 0.48;
+      const wx = gx * T + T / 2 + ddx * T * 0.48;
+      const wz = gy * T + T / 2 + ddy * T * 0.48;
       const decorType = Math.random();
       const group = new THREE.Group();
       group.position.set(wx, 0, wz);
@@ -2736,6 +2738,16 @@ function update(dt) {
   checkExit();
 
   if (messageTimer > 0) { messageTimer -= dt; if (messageTimer <= 0) DOM.messageDisplay.style.opacity = '0'; }
+
+  // Door interact hint — only on first level
+  if (game.level === 0) {
+    const nearDoor = doors.some(d => !d.open && !d.secret &&
+      Math.sqrt((d.x * CFG.TILE + CFG.TILE / 2 - player.x) ** 2 + (d.y * CFG.TILE + CFG.TILE / 2 - player.y) ** 2) < CFG.TILE * 2);
+    DOM.interactHint.style.opacity = nearDoor ? '1' : '0';
+  } else {
+    DOM.interactHint.style.opacity = '0';
+  }
+
   updateHUD();
   updateMinimap();
 }
@@ -2749,8 +2761,8 @@ function animate() {
 // ═══════════════════════════════════════════
 // SECTION: GAME FLOW
 // ═══════════════════════════════════════════
-function startGame() {
-  game.state = 'playing'; game.level = 0; game.score = 0; game.timer = 0; game.totalTimer = 0; game.kills = 0; game.totalKills = 0;
+function initGameState() {
+  game.level = 0; game.score = 0; game.timer = 0; game.totalTimer = 0; game.kills = 0; game.totalKills = 0;
   game.totalShots = 0; game.totalHits = 0; game.totalHeadshots = 0; game.bestCombo = 0; game.secretsFound = 0;
   game.weaponsDropped = [];
   game.hasRegen = false;
@@ -2762,12 +2774,23 @@ function startGame() {
   combo.count = 0; combo.timer = 0; combo.multiplier = 1;
   player.health = CFG.MAX_HEALTH; player.weapons = [true, false, false]; player.currentWeapon = 0; player.ammo = [12, 0, 0]; player.keys = 0; player.shootTimer = 0; player.stamina = 100; player.sprinting = false;
   buildLevel(0); buildWeaponModels();
+}
+
+function startGame() {
+  initGameState();
+  game.state = 'briefing';
   DOM.splash.style.display = 'none';
-  DOM.hud.style.display = 'block';
   DOM.death.style.display = 'none';
-  DOM.levelComplete.style.display = 'none';
   DOM.win.style.display = 'none';
   DOM.pause.style.display = 'none';
+  DOM.hud.style.display = 'none';
+  DOM.briefing.style.display = 'flex';
+}
+
+function deployFromBriefing() {
+  DOM.briefing.style.display = 'none';
+  DOM.hud.style.display = 'block';
+  game.state = 'playing';
   document.body.classList.add('in-game');
   pointerLockGrace = 1.0; requestPointerLock(); startAmbient();
 }
@@ -2820,6 +2843,7 @@ function resumeGame() {
 // SECTION: EVENT LISTENERS
 // ═══════════════════════════════════════════
 document.getElementById('btn-play').addEventListener('click', () => { if (audioCtx.state === 'suspended') audioCtx.resume(); startGame(); });
+document.getElementById('btn-briefing-start').addEventListener('click', deployFromBriefing);
 document.getElementById('btn-controls').addEventListener('click', () => { const info = document.getElementById('controls-info'); info.style.display = info.style.display === 'none' ? 'block' : 'none'; });
 document.getElementById('btn-restart').addEventListener('click', restartGame);
 document.getElementById('btn-next-level').addEventListener('click', () => {
