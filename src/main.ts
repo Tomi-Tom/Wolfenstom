@@ -208,6 +208,19 @@ let currentMap = null;
 let currentMapData = null; // multi-floor map data
 let currentFloor = 0;
 
+// ═══════════════════════════════════════════
+// SECTION: MENU BACKGROUND STATE
+// ═══════════════════════════════════════════
+let menuWalkable: { x: number, z: number }[] = [];
+let menuCameraState = {
+  current: new THREE.Vector3(),
+  target: new THREE.Vector3(),
+  currentLook: new THREE.Vector3(),
+  targetLook: new THREE.Vector3(),
+  progress: 1,
+  speed: 0.15,
+};
+
 const inputKeys = {};
 let mouseDown = false;
 let pointerLocked = false;
@@ -3375,9 +3388,139 @@ function update(dt) {
   updateMinimap();
 }
 
+// ═══════════════════════════════════════════
+// SECTION: MENU BACKGROUND SCENE
+// ═══════════════════════════════════════════
+function buildMenuScene() {
+  clearLevel();
+  const menuLevel = Math.floor(Math.random() * 20);
+  const menuMap = generateMap(menuLevel, []);
+  const map = menuMap.floors[0];
+  const biome = getBiome(menuLevel);
+  const T = CFG.TILE;
+  const W = map.width;
+  const H = map.height;
+
+  scene.fog = new THREE.FogExp2(biome.fog, CFG.FOG_DENSITY * 1.3);
+  scene.background = new THREE.Color(biome.fog);
+  scene.add(new THREE.AmbientLight(biome.ambient, biome.ambientI * 0.7));
+
+  // Floor
+  const floorGeo = new THREE.PlaneGeometry(W * T, H * T);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floorTex = floorTexture.clone();
+  floorTex.repeat.set(W * 2, H * 2); floorTex.needsUpdate = true;
+  const floor = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: floorTex }));
+  floor.position.set(W * T / 2, 0, H * T / 2);
+  scene.add(floor);
+
+  // Ceiling
+  const ceilGeo = new THREE.PlaneGeometry(W * T, H * T);
+  ceilGeo.rotateX(Math.PI / 2);
+  const ceilTex = ceilingTexture.clone();
+  ceilTex.repeat.set(W * 2, H * 2); ceilTex.needsUpdate = true;
+  const ceil = new THREE.Mesh(ceilGeo, new THREE.MeshLambertMaterial({ map: ceilTex }));
+  ceil.position.set(W * T / 2, T, H * T / 2);
+  scene.add(ceil);
+
+  // Walls
+  const wallGeo = new THREE.BoxGeometry(T, T, T);
+  menuWalkable = [];
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      const cell = map.grid[y * W + x];
+      if (cell === 1) {
+        const wall = new THREE.Mesh(wallGeo, wallMat);
+        wall.position.set(x * T + T / 2, T / 2, y * T + T / 2);
+        scene.add(wall);
+      } else if (cell === 0) {
+        menuWalkable.push({ x: x * T + T / 2, z: y * T + T / 2 });
+      }
+    }
+  }
+
+  // Gas lamps — simplified: just light + bulb
+  let lampCount = 0;
+  for (let y = 1; y < H - 1 && lampCount < 30; y++) {
+    for (let x = 1; x < W - 1 && lampCount < 30; x++) {
+      if (map.grid[y * W + x] !== 0) continue;
+      if ((x + y * 3) % 7 !== 0) continue;
+      const light = new THREE.PointLight(biome.lamp, 40, T * 5);
+      light.position.set(x * T + T / 2, T * 0.75, y * T + T / 2);
+      scene.add(light);
+      const bulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.1, 6, 6),
+        new THREE.MeshBasicMaterial({ color: CFG.COLORS.burnished })
+      );
+      bulb.position.copy(light.position);
+      scene.add(bulb);
+      lampCount++;
+    }
+  }
+
+  // Initialize camera at a random walkable position
+  if (menuWalkable.length > 0) {
+    const start = menuWalkable[Math.floor(Math.random() * menuWalkable.length)];
+    menuCameraState.current.set(start.x, 1.6, start.z);
+    menuCameraState.target.set(start.x, 1.6, start.z);
+    const lookAt = menuWalkable[Math.floor(Math.random() * menuWalkable.length)];
+    menuCameraState.currentLook.set(lookAt.x, 1.4, lookAt.z);
+    menuCameraState.targetLook.set(lookAt.x, 1.4, lookAt.z);
+    menuCameraState.progress = 1; // trigger new target selection immediately
+    camera.position.copy(menuCameraState.current);
+    camera.lookAt(menuCameraState.currentLook);
+  }
+}
+
+function updateMenuCamera(dt: number) {
+  if (menuWalkable.length === 0) return;
+  const state = menuCameraState;
+
+  // Pick a new waypoint when we arrive at the current target
+  if (state.progress >= 1) {
+    state.current.copy(state.target);
+    state.currentLook.copy(state.targetLook);
+
+    // Prefer targets 3–8 tiles away for natural camera movement
+    let best = menuWalkable[Math.floor(Math.random() * menuWalkable.length)];
+    for (let attempt = 0; attempt < 10; attempt++) {
+      const candidate = menuWalkable[Math.floor(Math.random() * menuWalkable.length)];
+      const dx = candidate.x - state.current.x;
+      const dz = candidate.z - state.current.z;
+      const dist = Math.sqrt(dx * dx + dz * dz);
+      if (dist > CFG.TILE * 3 && dist < CFG.TILE * 8) {
+        best = candidate;
+        break;
+      }
+    }
+    state.target.set(best.x, 1.4 + Math.random() * 0.4, best.z);
+
+    const lookCandidate = menuWalkable[Math.floor(Math.random() * menuWalkable.length)];
+    state.targetLook.set(lookCandidate.x, 1.2 + Math.random() * 0.6, lookCandidate.z);
+
+    state.progress = 0;
+    state.speed = 0.08 + Math.random() * 0.1;
+  }
+
+  state.progress += state.speed * dt;
+  if (state.progress > 1) state.progress = 1;
+
+  // Smoothstep easing
+  const t = state.progress * state.progress * (3 - 2 * state.progress);
+
+  camera.position.lerpVectors(state.current, state.target, t);
+  const lookPos = new THREE.Vector3().lerpVectors(state.currentLook, state.targetLook, t);
+  camera.lookAt(lookPos);
+}
+
 function animate() {
   requestAnimationFrame(animate);
-  update(clock.getDelta());
+  const dt = clock.getDelta();
+  if (game.state === 'menu') {
+    updateMenuCamera(dt);
+  } else {
+    update(dt);
+  }
   renderer.render(scene, camera);
 }
 
@@ -3408,6 +3551,7 @@ function startGame() {
   DOM.pause.style.display = 'none';
   DOM.hud.style.display = 'none';
   DOM.briefing.style.display = 'flex';
+  (document.getElementById('game-canvas') as HTMLElement).style.filter = '';
 }
 
 function deployFromBriefing() {
@@ -3440,7 +3584,11 @@ function restartGame() {
   DOM.death.style.display = 'none';
   DOM.win.style.display = 'none';
   DOM.pause.style.display = 'none';
-  startGame();
+  document.body.classList.remove('in-game');
+  buildMenuScene();
+  game.state = 'menu';
+  DOM.hud.style.display = 'none';
+  DOM.splash.style.display = 'flex';
 }
 
 function pauseGame() {
@@ -3484,4 +3632,5 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+buildMenuScene();
 animate();

@@ -22,24 +22,28 @@ body {
 }
 body.in-game { cursor: none; }
 
-#game-canvas { display: block; width: 100vw; height: 100vh; }
+#game-canvas {
+  display: block; width: 100vw; height: 100vh;
+  filter: blur(2px) brightness(0.7);
+  transition: filter 0.5s;
+}
+body.in-game #game-canvas {
+  filter: none;
+}
 
 /* ═══════════════════════════════
    SECTION: SPLASH / MENU SCREEN
    ═══════════════════════════════ */
 #splash-screen {
   position: fixed; inset: 0;
-  background: var(--void);
+  background: rgba(10,7,5,0.65);
   display: flex; flex-direction: column;
   align-items: center; justify-content: center;
   z-index: 1000;
   cursor: pointer;
 }
 
-#splash-screen .gears-bg {
-  position: absolute; inset: 0;
-  overflow: hidden; opacity: 0.15;
-}
+.gears-bg { display: none; }
 
 .gear {
   position: absolute;
