@@ -599,7 +599,7 @@ function stopAmbient() {
   ambientIntervals.forEach(id => clearInterval(id));
   ambientIntervals = [];
 }
-function startAmbient() {
+function startAmbient(biomeName?: string) {
   stopAmbient();
 
   // Deep drone layer — constant unsettling hum
@@ -679,6 +679,85 @@ function startAmbient() {
     }
     // else: silence — the absence of sound is also scary
   }, 4000 + Math.random() * 6000));
+
+  // Biome-specific ambient events
+  ambientIntervals.push(setInterval(() => {
+    if (game.state !== 'playing') return;
+    const now = audioCtx.currentTime;
+    const bio = biomeName || 'Foundry';
+
+    if (bio === 'Catacombs') {
+      // Water drip
+      if (Math.random() < 0.6) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(2000 + Math.random() * 1000, now);
+        osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+        g.gain.setValueAtTime(0.03, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.1);
+      }
+    } else if (bio === 'Laboratory') {
+      // Electrical buzz
+      if (Math.random() < 0.4) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.value = 60 + Math.random() * 20;
+        g.gain.setValueAtTime(0.02, now);
+        g.gain.linearRampToValueAtTime(0.04, now + 0.3);
+        g.gain.linearRampToValueAtTime(0, now + 0.8);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 0.8);
+      }
+    } else if (bio === 'Void') {
+      // Ethereal sweep
+      if (Math.random() < 0.3) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(200 + Math.random() * 200, now);
+        osc.frequency.linearRampToValueAtTime(800 + Math.random() * 400, now + 1.5);
+        g.gain.setValueAtTime(0.0, now);
+        g.gain.linearRampToValueAtTime(0.03, now + 0.8);
+        g.gain.linearRampToValueAtTime(0.0, now + 1.5);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 1.5);
+      }
+    } else if (bio === 'Inferno') {
+      // Deep rumble
+      if (Math.random() < 0.5) {
+        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.0, audioCtx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.4));
+        const src = audioCtx.createBufferSource(); src.buffer = buf;
+        const f = audioCtx.createBiquadFilter();
+        f.type = 'lowpass'; f.frequency.value = 200 + Math.random() * 100;
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.04, now);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+        src.connect(f).connect(g).connect(audioCtx.destination);
+        src.start(now);
+      }
+    } else if (bio === 'Abyss') {
+      // Rare distant metal groan
+      if (Math.random() < 0.15) {
+        const osc = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(40 + Math.random() * 30, now);
+        osc.frequency.linearRampToValueAtTime(20, now + 2.5);
+        g.gain.setValueAtTime(0.0, now);
+        g.gain.linearRampToValueAtTime(0.05, now + 1.0);
+        g.gain.linearRampToValueAtTime(0.0, now + 2.5);
+        osc.connect(g).connect(audioCtx.destination);
+        osc.start(now); osc.stop(now + 2.5);
+      }
+    }
+    // Foundry uses existing default horror events
+  }, 3000 + Math.random() * 4000));
 }
 
 // ═══════════════════════════════════════════
@@ -3261,7 +3340,7 @@ function deployFromBriefing() {
   DOM.hud.style.display = 'block';
   game.state = 'playing';
   document.body.classList.add('in-game');
-  pointerLockGrace = 1.0; requestPointerLock(); startAmbient();
+  pointerLockGrace = 1.0; requestPointerLock(); startAmbient(getBiome(game.level).name);
 }
 
 function nextLevel() {
