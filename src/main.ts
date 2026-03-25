@@ -64,12 +64,12 @@ function getBiome(level) {
 }
 
 const BIOME_DECOR_CONFIG = {
-  Foundry:    { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'gauge', 'valve', 'poster'], density: 0.035, particleColor: 0xff6622, particleType: 'embers', maxDecor: 150 },
-  Laboratory: { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'screen', 'cable', 'gauge'], density: 0.030, particleColor: 0x5588cc, particleType: 'dust', maxDecor: 130 },
-  Catacombs:  { decorTypes: ['chain', 'plate', 'skull', 'poster', 'vent', 'hook'],         density: 0.025, particleColor: 0x44aa44, particleType: 'spores', maxDecor: 100 },
-  Void:       { decorTypes: ['crystal', 'chain', 'cable', 'plate', 'poster'],              density: 0.028, particleColor: 0x8844cc, particleType: 'crystal_float', maxDecor: 110 },
-  Inferno:    { decorTypes: ['pipe', 'chain', 'plate', 'vent', 'valve', 'hook'],           density: 0.032, particleColor: 0xff4400, particleType: 'embers_heavy', maxDecor: 130 },
-  Abyss:      { decorTypes: ['chain', 'plate', 'poster', 'cable'],                         density: 0.015, particleColor: 0x888888, particleType: 'sparse_dust', maxDecor: 60 },
+  Foundry:    { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'gauge', 'valve', 'poster'], density: 0.025, particleColor: 0xff6622, particleType: 'embers', maxDecor: 100 },
+  Laboratory: { decorTypes: ['pipe', 'gear', 'plate', 'vent', 'screen', 'cable', 'gauge'], density: 0.022, particleColor: 0x5588cc, particleType: 'dust', maxDecor: 90 },
+  Catacombs:  { decorTypes: ['chain', 'plate', 'skull', 'poster', 'vent', 'hook'],         density: 0.020, particleColor: 0x44aa44, particleType: 'spores', maxDecor: 80 },
+  Void:       { decorTypes: ['crystal', 'chain', 'cable', 'plate', 'poster'],              density: 0.020, particleColor: 0x8844cc, particleType: 'crystal_float', maxDecor: 80 },
+  Inferno:    { decorTypes: ['pipe', 'chain', 'plate', 'vent', 'valve', 'hook'],           density: 0.024, particleColor: 0xff4400, particleType: 'embers_heavy', maxDecor: 90 },
+  Abyss:      { decorTypes: ['chain', 'plate', 'poster', 'cable'],                         density: 0.012, particleColor: 0x888888, particleType: 'sparse_dust', maxDecor: 45 },
 };
 
 // ═══════════════════════════════════════════
@@ -1314,7 +1314,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   }
 
   // Floor decals — oil stains, scorch marks, rust traces
-  const decalCount = Math.min(Math.floor(W * H * 0.008), 40);
+  const decalCount = Math.min(Math.floor(W * H * 0.005), 25);
   for (let d = 0; d < decalCount; d++) {
     const dx = randomInt(2, W - 3), dy = randomInt(2, H - 3);
     if (map.grid[dy * W + dx] !== 0) continue;
@@ -1341,7 +1341,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   }
 
   // Small debris — metal scraps
-  const debrisCount = Math.min(Math.floor(W * H * 0.005), 25);
+  const debrisCount = Math.min(Math.floor(W * H * 0.003), 15);
   for (let d = 0; d < debrisCount; d++) {
     const dx = randomInt(2, W - 3), dy = randomInt(2, H - 3);
     if (map.grid[dy * W + dx] !== 0) continue;
@@ -1477,7 +1477,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
       if (room.w < 4 || room.h < 4) return;
 
       const roomArea = room.w * room.h;
-      const furnitureCount = Math.min(Math.floor(roomArea * 0.08), 6); // ~8% of tiles, max 6 per room
+      const furnitureCount = Math.min(Math.floor(roomArea * 0.05), 4); // ~5% of tiles, max 4 per room
 
       for (let f = 0; f < furnitureCount; f++) {
         // Random position inside room (avoid edges)
@@ -1713,7 +1713,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   // Biome-specific ambient particles
   const pBiomeName = getBiome(game.level).name;
   const pConfig = BIOME_DECOR_CONFIG[pBiomeName];
-  const particleCount = pBiomeName === 'Abyss' ? 15 : 60;
+  const particleCount = pBiomeName === 'Abyss' ? 10 : 40;
 
   for (let i = 0; i < particleCount; i++) {
     const sx = (Math.random() * (W - 2) + 1) * T;
@@ -3631,10 +3631,13 @@ function update(dt) {
   });
   // Flickering screens
   wallDecorScreens.forEach(s => {
-    if (Math.random() < 0.02) {
+    if ((s as any)._flickerTimer > 0) {
+      (s as any)._flickerTimer -= dt;
+      if ((s as any)._flickerTimer <= 0) (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9;
+    } else if (Math.random() < 0.02) {
       (s.face.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.random() * 0.4;
       s.line.position.y += (Math.random() - 0.5) * s.height * 0.8;
-      setTimeout(() => { (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9; }, 50 + Math.random() * 150);
+      (s as any)._flickerTimer = 0.05 + Math.random() * 0.15;
     }
   });
   checkArenaEntry();
