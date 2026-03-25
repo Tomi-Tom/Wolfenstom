@@ -3545,13 +3545,13 @@ function initGameState() {
 function startGame() {
   initGameState();
   game.state = 'briefing';
+  document.body.classList.add('in-game');
   DOM.splash.style.display = 'none';
   DOM.death.style.display = 'none';
   DOM.win.style.display = 'none';
   DOM.pause.style.display = 'none';
   DOM.hud.style.display = 'none';
   DOM.briefing.style.display = 'flex';
-  (document.getElementById('game-canvas') as HTMLElement).style.filter = '';
 }
 
 function deployFromBriefing() {
