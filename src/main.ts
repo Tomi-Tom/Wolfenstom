@@ -230,13 +230,60 @@ let pointerLocked = false;
 // ═══════════════════════════════════════════
 // SECTION: THREE.JS SETUP
 // ═══════════════════════════════════════════
-const canvas = document.getElementById('game-canvas');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
-renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-renderer.shadowMap.enabled = false;
-renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 2.0;
+const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
+
+// WebGL availability check — bail out gracefully with a user-friendly message
+// instead of a silent black screen if the browser/context cannot be created.
+function showFatalError(message: string) {
+  const splash = document.getElementById('splash-screen');
+  if (splash) {
+    splash.style.display = 'flex';
+    const titleEl = splash.querySelector('.title, h1, h2') as HTMLElement | null;
+    const body = document.createElement('div');
+    body.style.cssText = 'color:#ff6b1a;font-size:18px;margin-top:24px;text-align:center;font-family:monospace;max-width:90%;';
+    body.textContent = message;
+    if (titleEl && titleEl.parentNode) titleEl.parentNode.insertBefore(body, titleEl.nextSibling);
+    else splash.appendChild(body);
+  }
+  // Also log for diagnostics
+  console.error('[Wolfenstom3D] Fatal:', message);
+}
+
+let renderer: THREE.WebGLRenderer;
+try {
+  const testCtx = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+  if (!testCtx) {
+    showFatalError('WebGL is not available in this browser. Please enable WebGL or use a modern browser with hardware acceleration.');
+    // Stop further execution of the game script by throwing into a guard below.
+    // We can't `return` at module top-level, so we use a flag.
+    (document.body as any).__wolfenstomFatal = true;
+  } else {
+    // Release the test context so three.js can create its own.
+    const loseExt = (testCtx as any).getExtension && (testCtx as any).getExtension('WEBGL_lose_context');
+    if (loseExt && loseExt.loseContext) loseExt.loseContext();
+  }
+} catch (e) {
+  showFatalError('Failed to probe WebGL context: ' + (e as Error).message);
+  (document.body as any).__wolfenstomFatal = true;
+}
+
+if ((document.body as any).__wolfenstomFatal) {
+  // Skip renderer creation; the rest of the module references renderer/camera/scene,
+  // so we create inert placeholders to avoid throwing on property access.
+  renderer = { setSize() {}, setPixelRatio() {}, render() {}, dispose() {}, capabilities: { getMaxAnisotropy: () => 1 } } as any;
+} else {
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = false;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 2.0;
+  } catch (e) {
+    showFatalError('Failed to create WebGL renderer: ' + (e as Error).message);
+    renderer = { setSize() {}, setPixelRatio() {}, render() {}, dispose() {}, capabilities: { getMaxAnisotropy: () => 1 } } as any;
+  }
+}
 
 const scene = new THREE.Scene();
 scene.background = new THREE.Color(CFG.COLORS.abyss);
@@ -2209,6 +2256,7 @@ function showWeaponSwap(pickup, newWeaponId) {
 
 function closeWeaponSwap(takeNew) {
   if (!swapState) return;
+  resetInputState();
 
   if (takeNew) {
     const wid = swapState.newWeaponId;
@@ -2551,6 +2599,8 @@ document.addEventListener('keydown', e => {
     return;
   }
   if (game.state === 'playing') {
+    // Guard auto-repeat for one-shot actions to avoid 60Hz spam.
+    if (e.repeat) return;
     if (e.code === 'Digit1') switchWeapon(0);
     if (e.code === 'Digit2') switchWeapon(1);
     if (e.code === 'Digit3') switchWeapon(2);
@@ -3133,7 +3183,7 @@ function levelComplete() {
   game.totalTimer += game.timer;
   document.exitPointerLock();
   DOM.hud.style.display = 'none';
-  if (game.level >= MAX_LEVEL) {
+  if (game.level + 1 >= MAX_LEVEL) {
     DOM.win.style.display = 'flex';
     DOM.winStats.innerHTML = `FINAL SCORE: ${game.score}<br>TOTAL KILLS: ${game.totalKills}<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
     document.getElementById('run-stats').innerHTML = buildRunStats();
@@ -3832,6 +3882,8 @@ function startGame() {
 }
 
 function deployFromBriefing() {
+  if (game.state !== 'briefing') return;
+  resetInputState();
   DOM.briefing.style.display = 'none';
   DOM.hud.style.display = 'block';
   game.state = 'playing';
@@ -3841,6 +3893,7 @@ function deployFromBriefing() {
 
 function nextLevel() {
   fadeTransition(() => {
+    resetInputState();
     game.level++; game.timer = 0; game.kills = 0;
     currentMapData = null;
     player.ammo[player.currentWeapon] = WEAPONS[player.currentWeapon].ammoMax;
@@ -3868,8 +3921,18 @@ function restartGame() {
   DOM.splash.style.display = 'flex';
 }
 
+// Reset all input state to prevent phantom movement / firing after a state
+// transition (tab switch, blur, pause, level change, ...). Called at every
+// transition boundary — never during normal 'playing' gameplay.
+function resetInputState() {
+  for (const k in inputKeys) inputKeys[k] = false;
+  mouseDown = false;
+  player.shooting = false;
+}
+
 function pauseGame() {
   if (game.state !== 'playing') return;
+  resetInputState();
   document.body.classList.remove('in-game');
   game.state = 'paused';
   document.exitPointerLock();
@@ -3880,6 +3943,7 @@ function pauseGame() {
 
 function resumeGame() {
   if (game.state !== 'paused') return;
+  resetInputState();
   game.state = 'playing';
   document.body.classList.add('in-game');
   DOM.pause.style.display = 'none';
@@ -3890,7 +3954,10 @@ function resumeGame() {
 // ═══════════════════════════════════════════
 // SECTION: EVENT LISTENERS
 // ═══════════════════════════════════════════
-document.getElementById('btn-play').addEventListener('click', () => { if (audioCtx.state === 'suspended') audioCtx.resume(); startGame(); });
+document.getElementById('btn-play').addEventListener('click', () => {
+  if (game.state !== 'menu') return; // guard against double-click / double-init
+  if (audioCtx.state === 'suspended') audioCtx.resume(); startGame();
+});
 document.getElementById('btn-briefing-start').addEventListener('click', deployFromBriefing);
 document.getElementById('btn-controls').addEventListener('click', () => { const info = document.getElementById('controls-info'); info.style.display = info.style.display === 'none' ? 'block' : 'none'; });
 document.getElementById('btn-restart').addEventListener('click', restartGame);
@@ -3909,5 +3976,38 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-buildMenuScene();
-animate();
+// ── Robustness listeners (sticky keys, audio leak, pointer lock) ────────────
+
+// Auto-pause when the tab/window becomes hidden to avoid sticky keys and
+// audio context leaks while the game keeps running in the background.
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden && game.state === 'playing') pauseGame();
+});
+
+// When the window loses focus, reset all input state (a keyup may never fire)
+// and auto-pause if the user was actively playing. This prevents phantom
+// movement / firing when returning to the window.
+window.addEventListener('blur', () => {
+  resetInputState();
+  if (game.state === 'playing') pauseGame();
+});
+
+// Surface pointer-lock failures (e.g. user agent blocked the lock) so they
+// aren't silently swallowed.
+document.addEventListener('pointerlockerror', () => {
+  console.error('[Wolfenstom3D] Pointer lock request failed/refused.');
+  showMessage('POINTER LOCK REFUSED — CLICK TO RESUME');
+});
+
+// Block the native context menu while in-game so a right-click doesn't break
+// pointer lock.
+document.addEventListener('contextmenu', e => {
+  if (game.state === 'playing') e.preventDefault();
+});
+
+// ── Boot ─────────────────────────────────────────────────────────────────────
+// Skip starting the render/menu loop entirely if WebGL init failed at boot.
+if (!(document.body as any).__wolfenstomFatal) {
+  buildMenuScene();
+  animate();
+}
