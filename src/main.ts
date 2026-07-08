@@ -828,7 +828,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   const map = currentMapData.floors[currentFloor];
   currentMap = map;
   currentMap._rooms = map.rooms || [];
-  arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0 };
+  arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0, wavePending: false };
   const T = CFG.TILE;
   const W = map.width;
   const H = map.height;
@@ -2240,7 +2240,7 @@ function closeWeaponSwap(takeNew) {
   DOM.weaponSwap.style.display = 'none';
   DOM.hud.style.display = 'block';
   game.state = 'playing';
-  requestPointerLock();
+  pointerLockGrace = 1.0; requestPointerLock();
 }
 
 // ═══════════════════════════════════════════
@@ -2412,6 +2412,7 @@ function shoot() {
 }
 
 function hitEnemy(enemy: any, damage: number, headshot?: boolean) {
+  if (enemy.state === 'dead') return;
   const finalDamage = headshot ? Math.floor(damage * 3) : damage;
   enemy.health -= finalDamage;
   enemy._lastHitWasHeadshot = !!headshot;
@@ -2641,14 +2642,15 @@ function updateHUD() {
   }
 
   // Stamina
-  DOM.staminaFill.style.width = player.stamina + '%';
+  DOM.staminaFill.style.width = (player.stamina / (100 * (game.staminaMult || 1)) * 100) + '%';
 
   // Low health
   const lowHealthEl = DOM.lowHealth;
   lowHealthEl.style.opacity = player.health < 30 ? String(0.3 + Math.sin(frameNow * 0.005) * 0.15) : '0';
 
   // Dash cooldown
-  const dashPct = player.dashCooldown > 0 ? 1 - (player.dashCooldown / 1.5) : 1;
+  const dashMax = 1.5 * (game.dashCdMult || 1);
+  const dashPct = player.dashCooldown > 0 ? 1 - (player.dashCooldown / dashMax) : 1;
   DOM.dashFill.style.width = (dashPct * 100) + '%';
   DOM.dashFill.style.background = dashPct >= 1 ? 'linear-gradient(90deg, #44cc88, #88ffbb)' : 'linear-gradient(90deg, #555, #777)';
 
@@ -2923,6 +2925,7 @@ function damagePlayer(amount: number, fromX?: number, fromZ?: number) {
 }
 
 function playerDeath() {
+  if (game.state === 'dead') return;
   game.state = 'dead';
   document.body.classList.remove('in-game');
   document.exitPointerLock();
@@ -2949,12 +2952,12 @@ function updatePickups(dt) {
 
 function collectPickup(p) {
   if (p.type === 'health') {
-    if (player.health >= CFG.MAX_HEALTH) return;
+    if (player.health >= CFG.MAX_HEALTH) { p.collected = true; scene.remove(p.mesh); return; }
     player.health = Math.min(CFG.MAX_HEALTH, player.health + 25);
     showMessage('+25 HEALTH');
   } else if (p.type === 'ammo') {
     const idx = player.currentWeapon;
-    if (player.ammo[idx] >= WEAPONS[idx].ammoMax) return;
+    if (player.ammo[idx] >= WEAPONS[idx].ammoMax) { p.collected = true; scene.remove(p.mesh); return; }
     player.ammo[idx] = Math.min(WEAPONS[idx].ammoMax, player.ammo[idx] + Math.ceil(WEAPONS[idx].ammoMax / 3));
     showMessage('+AMMO');
   } else if (p.type === 'weapon') {
@@ -3333,7 +3336,7 @@ function updateImpactDecals(dt) {
 // ═══════════════════════════════════════════
 // SECTION: ARENA WAVE SYSTEM
 // ═══════════════════════════════════════════
-let arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0 };
+let arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0, wavePending: false };
 
 function checkArenaEntry() {
   if (arenaState.active || !currentMap) return;
@@ -3365,6 +3368,7 @@ function startArena(room, idx) {
 }
 
 function spawnArenaWave(room) {
+  arenaState.wavePending = false;
   arenaState.wave++;
   showMessage('WAVE ' + arenaState.wave + '/' + arenaState.totalWaves);
   const count = 2 + arenaState.wave + Math.floor(game.level / 4);
@@ -3400,7 +3404,9 @@ function updateArena(dt) {
 
   if (aliveInRoom === 0) {
     if (arenaState.wave < arenaState.totalWaves) {
-      // Next wave after short delay
+      // Next wave after short delay — guard against rescheduling while a wave is already pending
+      if (arenaState.wavePending) return;
+      arenaState.wavePending = true;
       setTimeout(() => spawnArenaWave(room), 1500);
     } else {
       // Arena cleared!
@@ -3460,7 +3466,7 @@ function update(dt) {
     player.stamina = Math.max(0, player.stamina - 30 * dt);
   } else {
     const regenRate = moving ? 30 : 55;
-    player.stamina = Math.min(100, player.stamina + regenRate * dt);
+    player.stamina = Math.min(100 * (game.staminaMult || 1), player.stamina + regenRate * dt);
   }
   if (player.stamina <= 0) player.sprinting = false;
 
@@ -3486,7 +3492,7 @@ function update(dt) {
 
   if (moving) {
     const len = Math.sqrt(moveX * moveX + moveZ * moveZ);
-    moveX /= len; moveZ /= len;
+    if (len > 0) { moveX /= len; moveZ /= len; }
     const speedMult = player.sprinting ? CFG.SPRINT_MULT : 1;
     const speed = CFG.MOVE_SPEED * speedMult * dt;
     const result = moveWithCollision(player.x, player.y, moveX * speed, moveZ * speed);
@@ -3845,6 +3851,7 @@ function nextLevel() {
     currentMapData = null;
     player.ammo[player.currentWeapon] = WEAPONS[player.currentWeapon].ammoMax;
     buildLevel(game.level, 0); buildWeaponModels();
+    startAmbient(getBiome(game.level).name);
     switchWeapon(player.currentWeapon);
     weaponMeshes.forEach((wm, i) => wm.visible = i === player.currentWeapon);
     DOM.levelComplete.style.display = 'none';
