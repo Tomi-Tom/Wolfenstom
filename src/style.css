@@ -26,6 +26,7 @@ body.in-game { cursor: none; }
   display: block; width: 100vw; height: 100vh;
   filter: blur(2px) brightness(0.7);
   transition: filter 0.5s;
+  touch-action: none;
 }
 body.in-game #game-canvas {
   filter: none;

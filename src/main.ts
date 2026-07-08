@@ -13,6 +13,7 @@ const CFG = {
   MOUSE_SENS: 0.002,
   PLAYER_RADIUS: 0.4,
   PLAYER_HEIGHT: 1.6,
+  // DEAD CODE — GRAVITY is never read anywhere; no jump/fall mechanic uses it.
   GRAVITY: 20,
   MAX_HEALTH: 100,
   FOG_DENSITY: 0.032,
@@ -147,7 +148,9 @@ const game: Record<string, any> = {
 };
 
 const player = {
-  x: 0, y: 0, z: 0, vz: 0,
+  x: 0, y: 0, z: 0,
+  // DEAD CODE — player.vz is never read or written; vertical movement is not simulated.
+  vz: 0,
   angle: 0, pitch: 0,
   health: CFG.MAX_HEALTH,
   weapons: [true, false, false],
@@ -2113,10 +2116,12 @@ function buildSwapPreviewModel(weaponId) {
   return group;
 }
 
+// DEAD CODE — formatWeaponStats is never called; the weapon-swap UI uses formatStatsHTML instead.
 function formatWeaponStats(w) {
   return `DMG: ${w.damage}  ×3 headshot\nROF: ${(1 / w.fireRate).toFixed(1)}/s\nAMMO: ${w.ammoMax}\nRANGE: ${w.range}\n${w.auto ? 'FULL AUTO' : 'SEMI AUTO'}`;
 }
 
+// DEAD CODE — compareStats is never called; formatStatsHTML inlines an equivalent cls() closure.
 function compareStats(current, newW, stat, higherBetter) {
   const cv = current[stat], nv = newW[stat];
   if (nv > cv) return higherBetter ? 'better' : 'worse';
@@ -3133,7 +3138,11 @@ function levelComplete() {
   game.totalTimer += game.timer;
   document.exitPointerLock();
   DOM.hud.style.display = 'none';
-  if (game.level >= MAX_LEVEL) {
+  // game.level is 0-indexed; MAX_LEVEL=30 means levels 0..29 (displayed LVL 1..30).
+  // levelComplete() runs after finishing the current level, so trigger victory
+  // when finishing level (MAX_LEVEL - 1) i.e. the 30th level — fixes off-by-one
+  // that previously required finishing an extra 31st level (LVL 31) to win.
+  if (game.level >= MAX_LEVEL - 1) {
     DOM.win.style.display = 'flex';
     DOM.winStats.innerHTML = `FINAL SCORE: ${game.score}<br>TOTAL KILLS: ${game.totalKills}<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
     document.getElementById('run-stats').innerHTML = buildRunStats();
