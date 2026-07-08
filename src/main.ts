@@ -46,6 +46,13 @@ const WEAPONS = [
   },
 ];
 
+// Snapshots of pristine values, used by initGameState to undo per-run upgrade
+// mutations applied directly to the WEAPONS and CFG globals (see ALL_UPGRADES).
+// Shallow clone is safe: weapon defs and the mutated CFG fields (MAX_HEALTH,
+// MOVE_SPEED) are flat primitives; CFG.COLORS is never mutated by any upgrade.
+const ORIG_WEAPONS = WEAPONS.map(w => ({ ...w }));
+const ORIG_CFG = { ...CFG };
+
 // ═══════════════════════════════════════════
 // SECTION: BIOMES
 // ═══════════════════════════════════════════
@@ -3805,6 +3812,11 @@ function animate() {
 // SECTION: GAME FLOW
 // ═══════════════════════════════════════════
 function initGameState() {
+  // Restore pristine WEAPONS / CFG before any other reset: ALL_UPGRADES mutate
+  // these globals in place (e.g. w.damage *= 1.25, CFG.MAX_HEALTH += 30), so
+  // without this a subsequent run would inherit the previous run's bonuses.
+  WEAPONS.forEach((w, i) => { Object.assign(w, ORIG_WEAPONS[i]); });
+  Object.assign(CFG, ORIG_CFG);
   game.level = 0; game.score = 0; game.timer = 0; game.totalTimer = 0; game.kills = 0; game.totalKills = 0;
   game.totalShots = 0; game.totalHits = 0; game.totalHeadshots = 0; game.bestCombo = 0; game.secretsFound = 0;
   game.weaponsDropped = [];
