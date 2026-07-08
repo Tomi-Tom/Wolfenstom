@@ -263,14 +263,17 @@ function typeRooms(grid: number[], W: number, H: number, rooms: Room[], level: n
     const locked: { x: number; y: number } | null = findChokepointBetween(grid, W, H, roomA, roomB, rooms);
     if (!locked) continue;
 
-    grid[idx(locked.x, locked.y, W)] = 3;
-
     // Key room: pick from rooms before this point on path
     const candidates: number[] = path.slice(1, pi)
       .filter((ri: number) => ri !== spawnIdx && ri !== exitIdx && rooms[ri].type === null);
-    if (candidates.length > 0) {
-      rooms[candidates[randomInt(0, candidates.length - 1)]].type = 'key_room';
-    }
+    // M-2: only place the locked door if we can also place a key room BEFORE it
+    // on the path. Without a key, the door would be an impassable wall on the
+    // spawn→exit path — a guaranteed soft-lock. Previously the door was placed
+    // regardless, and validate() didn't catch it (it walks through cell 3).
+    if (candidates.length === 0) continue;
+    rooms[candidates[randomInt(0, candidates.length - 1)]].type = 'key_room';
+
+    grid[idx(locked.x, locked.y, W)] = 3;
   }
 
   // Type remaining rooms
@@ -498,35 +501,70 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
 }
 
 /* ---------- Pass 6: Validation ---------- */
-function validate(grid: number[], W: number, H: number, rooms: Room[], spawnIdx: number, entities: MapEntity[]): boolean {
+function validate(grid: number[], W: number, H: number, rooms: Room[], spawnIdx: number, entities: MapEntity[], requireExit = true): boolean {
   if (spawnIdx < 0 || spawnIdx >= rooms.length) return false;
   const spawn: Room = rooms[spawnIdx];
   if (grid[idx(spawn.cx, spawn.cy, W)] !== 0) return false;
 
-  // BFS reachability from spawn
+  // M-1: BFS reachability from spawn that respects locked doors (cell 3).
+  // A locked door blocks passage UNTIL the player has collected a brass key
+  // from a key_room. We model this by iterating: BFS without crossing cell 3,
+  // and whenever a key_room tile is reached, "unlock" (allow crossing cell 3)
+  // and restart the BFS frontier. With ≤3 locked doors this converges fast.
+  // Without this, validate() walked through locked doors and could accept a
+  // map whose exit sits behind a locked door the player can't open — a
+  // guaranteed soft-lock.
+  const keyRoomCells = new Set<number>();
+  for (const r of rooms) if (r.type === 'key_room') keyRoomCells.add(idx(r.cx, r.cy, W));
+
   const visited = new Uint8Array(W * H);
+  let unlocked = false;
   const q: number[] = [idx(spawn.cx, spawn.cy, W)];
   visited[q[0]] = 1;
   let head = 0;
-  while (head < q.length) {
-    const ci: number = q[head++];
-    const cx: number = ci % W, cy: number = (ci - cx) / W;
-    for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
-      const nx: number = cx + dx, ny: number = cy + dy;
-      if (!inBounds(nx, ny, W, H)) continue;
-      const ni: number = idx(nx, ny, W);
-      if (visited[ni]) continue;
-      const v: number = grid[ni];
-      if (v !== 1) { visited[ni] = 1; q.push(ni); } // 0,2,3,4,5,6 are passable
+  let progressed = true;
+  while (progressed) {
+    progressed = false;
+    while (head < q.length) {
+      const ci: number = q[head++];
+      const cx: number = ci % W, cy: number = (ci - cx) / W;
+      for (const [dx, dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx: number = cx + dx, ny: number = cy + dy;
+        if (!inBounds(nx, ny, W, H)) continue;
+        const ni: number = idx(nx, ny, W);
+        if (visited[ni]) continue;
+        const v: number = grid[ni];
+        // Walls (1) and secret walls (7) always block — a secret wall only
+        // opens when interacted with, so it isn't a valid path for validate.
+        // Locked doors (3) block unless unlocked.
+        if (v === 1 || v === 7) continue;
+        if (v === 3 && !unlocked) continue;
+        visited[ni] = 1; q.push(ni);
+        // Stepping onto a key_room tile grants a key → unlock locked doors.
+        if (!unlocked && keyRoomCells.has(ni)) { unlocked = true; progressed = true; }
+      }
+    }
+    // If we just unlocked, re-expand the frontier from every visited cell so
+    // doors we previously skipped become reachable.
+    if (progressed) {
+      head = 0;
+      // Re-seed the queue with all visited cells so the BFS re-checks their
+      // locked-door neighbours now that `unlocked` is true.
+      const visitedCells: number[] = [];
+      for (let i = 0; i < visited.length; i++) if (visited[i]) visitedCells.push(i);
+      q.length = 0; q.push(...visitedCells); head = 0;
     }
   }
 
-  // Exit reachable?
-  let exitOk = false;
-  for (let i = 0; i < grid.length; i++) {
-    if (grid[i] === 4 && visited[i]) { exitOk = true; break; }
+  // Exit reachable? (Only required on the last floor — non-top floors are
+  // exited via stairs, not an exit tile, so there's no cell 4 to find.)
+  if (requireExit) {
+    let exitOk = false;
+    for (let i = 0; i < grid.length; i++) {
+      if (grid[i] === 4 && visited[i]) { exitOk = true; break; }
+    }
+    if (!exitOk) return false;
   }
-  if (!exitOk) return false;
 
   // No enemy within 3 tiles of spawn
   for (const e of entities) {
@@ -596,7 +634,7 @@ function generateFloor(level: number, weaponsDropped: number[], placeExit: boole
     }
 
     const entities: MapEntity[] = placeEntities(grid, W, H, rooms, level, spawnIdx, weaponsDropped);
-    if (!validate(grid, W, H, rooms, spawnIdx, entities)) continue;
+    if (!validate(grid, W, H, rooms, spawnIdx, entities, placeExit)) continue;
 
     const spawnRoom: Room = rooms[spawnIdx];
     return {
@@ -609,19 +647,49 @@ function generateFloor(level: number, weaponsDropped: number[], placeExit: boole
 }
 
 /* ---------- Stairs ---------- */
-function placeStairs(floorData: InternalFloor, cellValue: number): { x: number; y: number } | null {
+function placeStairs(floorData: InternalFloor, cellValue: number, exclude?: { x: number; y: number } | null): { x: number; y: number } | null {
   const { grid, width: W, rooms, spawnIdx } = floorData;
-  const candidates = rooms
+  const byDist = (a: { r: Room }, b: { r: Room }) => {
+    const da: number = Math.abs(a.r.cx - rooms[spawnIdx].cx) + Math.abs(a.r.cy - rooms[spawnIdx].cy);
+    const db: number = Math.abs(b.r.cx - rooms[spawnIdx].cx) + Math.abs(b.r.cy - rooms[spawnIdx].cy);
+    return db - da;
+  };
+  const excludeMatch = ({ r }: { r: Room; i: number }) => !exclude || r.cx !== exclude.x || r.cy !== exclude.y;
+
+  // Preferred: the farthest non-special rooms from spawn (top-3).
+  let candidates = rooms
     .map((r: Room, i: number) => ({ r, i }))
     .filter(({ r, i }: { r: Room; i: number }) => i !== spawnIdx && r.type !== 'exit' && r.type !== 'key_room' && r.type !== 'spawn')
-    .sort((a: { r: Room; i: number }, b: { r: Room; i: number }) => {
-      const da: number = Math.abs(a.r.cx - rooms[spawnIdx].cx) + Math.abs(a.r.cy - rooms[spawnIdx].cy);
-      const db: number = Math.abs(b.r.cx - rooms[spawnIdx].cx) + Math.abs(b.r.cy - rooms[spawnIdx].cy);
-      return db - da;
-    });
+    // N10: exclude the room already chosen for the other stair so stairUp
+    // (cell 5) and stairDown (cell 6) can't land on the same tile — that
+    // overwrote one stair with the other, leaving a floor with a missing
+    // stair and a soft-lock when changing floors.
+    .filter(excludeMatch)
+    .sort(byDist);
+
+  // M-3: if no non-special room is available (e.g. a small map where every
+  // room is spawn/exit/key_room), fall back to any non-spawn room rather than
+  // returning null — a null stair on a non-top floor is a guaranteed
+  // soft-lock (the player can never change floors).
+  if (candidates.length === 0) {
+    candidates = rooms
+      .map((r: Room, i: number) => ({ r, i }))
+      .filter(({ r, i }: { r: Room; i: number }) => i !== spawnIdx && r.type !== 'spawn')
+      .filter(excludeMatch)
+      .sort(byDist);
+  }
   if (candidates.length === 0) return null;
   const pick = candidates[randomInt(0, Math.min(2, candidates.length - 1))];
-  grid[idx(pick.r.cx, pick.r.cy, W)] = cellValue;
+  const ci = idx(pick.r.cx, pick.r.cy, W);
+  // Don't overwrite an exit tile (cell 4): nudge the stair to a non-exit cell
+  // inside the room so the exit stays reachable.
+  if (grid[ci] === 4) {
+    const tryX = pick.r.x + randomInt(0, pick.r.w - 1);
+    const tryY = pick.r.y + randomInt(0, pick.r.h - 1);
+    grid[idx(tryX, tryY, W)] = cellValue;
+    return { x: tryX, y: tryY };
+  }
+  grid[ci] = cellValue;
   return { x: pick.r.cx, y: pick.r.cy };
 }
 
@@ -653,7 +721,8 @@ export function generateMap(level: number, weaponsDropped: number[]): GeneratedM
     }
     let stairUp: { x: number; y: number } | null = null, stairDown: { x: number; y: number } | null = null;
     if (f < numFloors - 1) stairUp = placeStairs(floor, 5);
-    if (f > 0) stairDown = placeStairs(floor, 6);
+    // N10: exclude the stairUp room so the two stairs don't collide.
+    if (f > 0) stairDown = placeStairs(floor, 6, stairUp);
     floors.push({
       width: floor.width, height: floor.height, grid: floor.grid,
       playerStart: floor.playerStart, entities: floor.entities, rooms: floor.rooms,
