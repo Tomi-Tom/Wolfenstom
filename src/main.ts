@@ -421,6 +421,12 @@ const exitMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass, emissiv
 // SECTION: AUDIO ENGINE
 // ═══════════════════════════════════════════
 const audioCtx = new (window.AudioContext || (window as any).webkitAudioContext)();
+// Master chain: masterGain -> compressor -> destination (prevents clipping, tames peaks)
+const masterGain = audioCtx.createGain();
+masterGain.gain.value = 0.7;
+const compressor = audioCtx.createDynamicsCompressor();
+masterGain.connect(compressor);
+compressor.connect(audioCtx.destination);
 
 function playSound(type) {
   if (audioCtx.state === 'suspended') audioCtx.resume();
@@ -436,7 +442,8 @@ function playSound(type) {
       filter.type = 'bandpass'; filter.frequency.value = 2000; filter.Q.value = 2;
       gain.gain.setValueAtTime(0.3, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      osc.connect(filter).connect(gain).connect(audioCtx.destination);
+      osc.connect(filter).connect(gain).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); filter.disconnect(); gain.disconnect(); };
       osc.start(now); osc.stop(now + 0.15);
       const osc2 = audioCtx.createOscillator();
       const gain2 = audioCtx.createGain();
@@ -445,7 +452,8 @@ function playSound(type) {
       osc2.frequency.exponentialRampToValueAtTime(1200, now + 0.08);
       gain2.gain.setValueAtTime(0.15, now);
       gain2.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc2.connect(gain2).connect(audioCtx.destination);
+      osc2.connect(gain2).connect(masterGain);
+      osc2.onended = () => { osc2.disconnect(); gain2.disconnect(); };
       osc2.start(now); osc2.stop(now + 0.1);
       break;
     }
@@ -457,7 +465,8 @@ function playSound(type) {
       osc.frequency.exponentialRampToValueAtTime(80, now + 0.06);
       gain.gain.setValueAtTime(0.15, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(gain).connect(audioCtx.destination);
+      osc.connect(gain).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(now); osc.stop(now + 0.06);
       break;
     }
@@ -470,8 +479,9 @@ function playSound(type) {
       const gain = audioCtx.createGain();
       gain.gain.setValueAtTime(0.4, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-      src.connect(filter).connect(gain).connect(audioCtx.destination);
-      src.start(now);
+      src.connect(filter).connect(gain).connect(masterGain);
+      src.onended = () => { src.disconnect(); filter.disconnect(); gain.disconnect(); };
+      src.start(now); src.stop(now + 0.5);
       break;
     }
     case 'footstep': {
@@ -482,7 +492,8 @@ function playSound(type) {
       osc.frequency.exponentialRampToValueAtTime(40, now + 0.08);
       gain.gain.setValueAtTime(0.08, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-      osc.connect(gain).connect(audioCtx.destination);
+      osc.connect(gain).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(now); osc.stop(now + 0.08);
       break;
     }
@@ -494,7 +505,8 @@ function playSound(type) {
       osc.frequency.exponentialRampToValueAtTime(30, now + 0.5);
       gain.gain.setValueAtTime(0.2, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
-      osc.connect(gain).connect(audioCtx.destination);
+      osc.connect(gain).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(now); osc.stop(now + 0.5);
       const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.4, audioCtx.sampleRate);
       const data = buf.getChannelData(0);
@@ -504,8 +516,9 @@ function playSound(type) {
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.15, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      src.connect(f).connect(g).connect(audioCtx.destination);
-      src.start(now);
+      src.connect(f).connect(g).connect(masterGain);
+      src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
+      src.start(now); src.stop(now + 0.4);
       break;
     }
     case 'door': {
@@ -518,7 +531,8 @@ function playSound(type) {
       osc.frequency.setValueAtTime(70, now + 0.3);
       gain.gain.setValueAtTime(0.15, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      osc.connect(gain).connect(audioCtx.destination);
+      osc.connect(gain).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(now); osc.stop(now + 0.4);
       break;
     }
@@ -530,7 +544,8 @@ function playSound(type) {
         gain.gain.setValueAtTime(0, now + i * 0.08);
         gain.gain.linearRampToValueAtTime(0.12, now + i * 0.08 + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.001, now + i * 0.08 + 0.15);
-        osc.connect(gain).connect(audioCtx.destination);
+        osc.connect(gain).connect(masterGain);
+        osc.onended = () => { osc.disconnect(); gain.disconnect(); };
         osc.start(now + i * 0.08); osc.stop(now + i * 0.08 + 0.15);
       });
       break;
@@ -543,7 +558,8 @@ function playSound(type) {
       osc.frequency.exponentialRampToValueAtTime(50, now + 0.1);
       gain.gain.setValueAtTime(0.2, now);
       gain.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(gain).connect(audioCtx.destination);
+      osc.connect(gain).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); gain.disconnect(); };
       osc.start(now); osc.stop(now + 0.1);
       break;
     }
@@ -556,7 +572,8 @@ function playSound(type) {
       osc1.frequency.exponentialRampToValueAtTime(200, now + 0.08);
       g1.gain.setValueAtTime(0.35, now);
       g1.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc1.connect(g1).connect(audioCtx.destination);
+      osc1.connect(g1).connect(masterGain);
+      osc1.onended = () => { osc1.disconnect(); g1.disconnect(); };
       osc1.start(now); osc1.stop(now + 0.1);
       // Satisfying high ping
       const osc2 = audioCtx.createOscillator();
@@ -566,7 +583,8 @@ function playSound(type) {
       osc2.frequency.exponentialRampToValueAtTime(2000, now + 0.15);
       g2.gain.setValueAtTime(0.2, now);
       g2.gain.exponentialRampToValueAtTime(0.001, now + 0.2);
-      osc2.connect(g2).connect(audioCtx.destination);
+      osc2.connect(g2).connect(masterGain);
+      osc2.onended = () => { osc2.disconnect(); g2.disconnect(); };
       osc2.start(now); osc2.stop(now + 0.2);
       // Low crunch
       const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.12, audioCtx.sampleRate);
@@ -576,8 +594,9 @@ function playSound(type) {
       const g3 = audioCtx.createGain();
       g3.gain.setValueAtTime(0.25, now);
       g3.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      src.connect(g3).connect(audioCtx.destination);
-      src.start(now);
+      src.connect(g3).connect(masterGain);
+      src.onended = () => { src.disconnect(); g3.disconnect(); };
+      src.start(now); src.stop(now + 0.12);
       break;
     }
     case 'enemy_alert': {
@@ -588,12 +607,16 @@ function playSound(type) {
       const ns = audioCtx.createBufferSource(); ns.buffer = noise;
       const nf = audioCtx.createBiquadFilter(); nf.type = 'highpass'; nf.frequency.value = 2000;
       const ng = audioCtx.createGain(); ng.gain.setValueAtTime(0.08, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.15);
-      ns.connect(nf).connect(ng).connect(audioCtx.destination); ns.start(now);
+      ns.connect(nf).connect(ng).connect(masterGain);
+      ns.onended = () => { ns.disconnect(); nf.disconnect(); ng.disconnect(); };
+      ns.start(now); ns.stop(now + 0.15);
       // Clang
       const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
       osc.type = 'sine'; osc.frequency.setValueAtTime(1200, now); osc.frequency.exponentialRampToValueAtTime(400, now + 0.1);
       g.gain.setValueAtTime(0.06, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.12);
-      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.12);
+      osc.connect(g).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
+      osc.start(now); osc.stop(now + 0.12);
       break;
     }
     case 'enemy_shoot': {
@@ -601,7 +624,9 @@ function playSound(type) {
       const osc = audioCtx.createOscillator(); const g = audioCtx.createGain();
       osc.type = 'sawtooth'; osc.frequency.setValueAtTime(300, now); osc.frequency.exponentialRampToValueAtTime(60, now + 0.08);
       g.gain.setValueAtTime(0.07, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
-      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.1);
+      osc.connect(g).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
+      osc.start(now); osc.stop(now + 0.1);
       break;
     }
     case 'enemy_step': {
@@ -610,19 +635,24 @@ function playSound(type) {
       osc.type = 'sine'; osc.frequency.setValueAtTime(50 + Math.random() * 20, now);
       osc.frequency.exponentialRampToValueAtTime(25, now + 0.06);
       g.gain.setValueAtTime(0.04, now); g.gain.exponentialRampToValueAtTime(0.001, now + 0.06);
-      osc.connect(g).connect(audioCtx.destination); osc.start(now); osc.stop(now + 0.06);
+      osc.connect(g).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
+      osc.start(now); osc.stop(now + 0.06);
       break;
     }
   }
 }
 
 let ambientIntervals = [];
+let ambientActive = false;
 function stopAmbient() {
-  ambientIntervals.forEach(id => clearInterval(id));
+  ambientActive = false;
+  ambientIntervals.forEach(id => { clearTimeout(id); clearInterval(id); });
   ambientIntervals = [];
 }
 function startAmbient(biomeName?: string) {
   stopAmbient();
+  ambientActive = true;
 
   // Deep drone layer — constant unsettling hum
   ambientIntervals.push(setInterval(() => {
@@ -637,7 +667,8 @@ function startAmbient(biomeName?: string) {
     droneGain.gain.setValueAtTime(0.06, now);
     droneGain.gain.linearRampToValueAtTime(0.08, now + 1.5);
     droneGain.gain.linearRampToValueAtTime(0.0, now + 3);
-    drone.connect(droneGain).connect(audioCtx.destination);
+    drone.connect(droneGain).connect(masterGain);
+    drone.onended = () => { drone.disconnect(); droneGain.disconnect(); };
     drone.start(now); drone.stop(now + 3);
 
     // Dissonant overtone
@@ -648,7 +679,8 @@ function startAmbient(biomeName?: string) {
     overGain.gain.setValueAtTime(0.0, now + 0.5);
     overGain.gain.linearRampToValueAtTime(0.03, now + 1.5);
     overGain.gain.linearRampToValueAtTime(0.0, now + 3);
-    over.connect(overGain).connect(audioCtx.destination);
+    over.connect(overGain).connect(masterGain);
+    over.onended = () => { over.disconnect(); overGain.disconnect(); };
     over.start(now + 0.5); over.stop(now + 3);
   }, 3000));
 
@@ -667,7 +699,8 @@ function startAmbient(biomeName?: string) {
       osc.frequency.exponentialRampToValueAtTime(100, now + 0.3);
       g.gain.setValueAtTime(0.04, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.4);
-      osc.connect(g).connect(audioCtx.destination);
+      osc.connect(g).connect(masterGain);
+      osc.onended = () => { osc.disconnect(); g.disconnect(); };
       osc.start(now); osc.stop(now + 0.4);
     } else if (roll < 0.5) {
       // Breathy whisper / wind
@@ -683,8 +716,9 @@ function startAmbient(biomeName?: string) {
       g.gain.setValueAtTime(0.0, now);
       g.gain.linearRampToValueAtTime(0.04, now + 0.3);
       g.gain.linearRampToValueAtTime(0.0, now + 1.5);
-      src.connect(f).connect(g).connect(audioCtx.destination);
-      src.start(now);
+      src.connect(f).connect(g).connect(masterGain);
+      src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
+      src.start(now); src.stop(now + 1.5);
     } else if (roll < 0.65) {
       // Steam pipe burst
       const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 0.6, audioCtx.sampleRate);
@@ -696,90 +730,108 @@ function startAmbient(biomeName?: string) {
       const g = audioCtx.createGain();
       g.gain.setValueAtTime(0.06, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + 0.6);
-      src.connect(f).connect(g).connect(audioCtx.destination);
-      src.start(now);
+      src.connect(f).connect(g).connect(masterGain);
+      src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
+      src.start(now); src.stop(now + 0.6);
     }
     // else: silence — the absence of sound is also scary
   }, 4000 + Math.random() * 6000));
 
-  // Biome-specific ambient events
-  ambientIntervals.push(setInterval(() => {
-    if (game.state !== 'playing') return;
-    const now = audioCtx.currentTime;
-    const bio = biomeName || 'Foundry';
+  // Biome-specific ambient events — recursive setTimeout so delay re-randomizes each tick.
+  // Slot index in ambientIntervals is fixed; we overwrite it with the latest timeout id each tick
+  // so stopAmbient can cancel the pending timeout.
+  const biomeSlotIdx = ambientIntervals.length;
+  ambientIntervals.push(null as any); // placeholder, overwritten below
+  const scheduleBiome = () => {
+    if (!ambientActive) return;
+    const delay = 3000 + Math.random() * 4000;
+    const id = setTimeout(() => {
+      if (!ambientActive) return;
+      if (game.state !== 'playing') { scheduleBiome(); return; }
+      const now = audioCtx.currentTime;
+      const bio = biomeName || 'Foundry';
 
-    if (bio === 'Catacombs') {
-      // Water drip
-      if (Math.random() < 0.6) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(2000 + Math.random() * 1000, now);
-        osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
-        g.gain.setValueAtTime(0.03, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
-        osc.connect(g).connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.1);
+      if (bio === 'Catacombs') {
+        // Water drip
+        if (Math.random() < 0.6) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(2000 + Math.random() * 1000, now);
+          osc.frequency.exponentialRampToValueAtTime(800, now + 0.05);
+          g.gain.setValueAtTime(0.03, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 0.08);
+          osc.connect(g).connect(masterGain);
+          osc.onended = () => { osc.disconnect(); g.disconnect(); };
+          osc.start(now); osc.stop(now + 0.1);
+        }
+      } else if (bio === 'Laboratory') {
+        // Electrical buzz
+        if (Math.random() < 0.4) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.value = 60 + Math.random() * 20;
+          g.gain.setValueAtTime(0.02, now);
+          g.gain.linearRampToValueAtTime(0.04, now + 0.3);
+          g.gain.linearRampToValueAtTime(0, now + 0.8);
+          osc.connect(g).connect(masterGain);
+          osc.onended = () => { osc.disconnect(); g.disconnect(); };
+          osc.start(now); osc.stop(now + 0.8);
+        }
+      } else if (bio === 'Void') {
+        // Ethereal sweep
+        if (Math.random() < 0.3) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(200 + Math.random() * 200, now);
+          osc.frequency.linearRampToValueAtTime(800 + Math.random() * 400, now + 1.5);
+          g.gain.setValueAtTime(0.0, now);
+          g.gain.linearRampToValueAtTime(0.03, now + 0.8);
+          g.gain.linearRampToValueAtTime(0.0, now + 1.5);
+          osc.connect(g).connect(masterGain);
+          osc.onended = () => { osc.disconnect(); g.disconnect(); };
+          osc.start(now); osc.stop(now + 1.5);
+        }
+      } else if (bio === 'Inferno') {
+        // Deep rumble
+        if (Math.random() < 0.5) {
+          const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.0, audioCtx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.4));
+          const src = audioCtx.createBufferSource(); src.buffer = buf;
+          const f = audioCtx.createBiquadFilter();
+          f.type = 'lowpass'; f.frequency.value = 200 + Math.random() * 100;
+          const g = audioCtx.createGain();
+          g.gain.setValueAtTime(0.04, now);
+          g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
+          src.connect(f).connect(g).connect(masterGain);
+          src.onended = () => { src.disconnect(); f.disconnect(); g.disconnect(); };
+          src.start(now); src.stop(now + 1.0);
+        }
+      } else if (bio === 'Abyss') {
+        // Rare distant metal groan
+        if (Math.random() < 0.15) {
+          const osc = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(40 + Math.random() * 30, now);
+          osc.frequency.linearRampToValueAtTime(20, now + 2.5);
+          g.gain.setValueAtTime(0.0, now);
+          g.gain.linearRampToValueAtTime(0.05, now + 1.0);
+          g.gain.linearRampToValueAtTime(0.0, now + 2.5);
+          osc.connect(g).connect(masterGain);
+          osc.onended = () => { osc.disconnect(); g.disconnect(); };
+          osc.start(now); osc.stop(now + 2.5);
+        }
       }
-    } else if (bio === 'Laboratory') {
-      // Electrical buzz
-      if (Math.random() < 0.4) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'sawtooth';
-        osc.frequency.value = 60 + Math.random() * 20;
-        g.gain.setValueAtTime(0.02, now);
-        g.gain.linearRampToValueAtTime(0.04, now + 0.3);
-        g.gain.linearRampToValueAtTime(0, now + 0.8);
-        osc.connect(g).connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 0.8);
-      }
-    } else if (bio === 'Void') {
-      // Ethereal sweep
-      if (Math.random() < 0.3) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(200 + Math.random() * 200, now);
-        osc.frequency.linearRampToValueAtTime(800 + Math.random() * 400, now + 1.5);
-        g.gain.setValueAtTime(0.0, now);
-        g.gain.linearRampToValueAtTime(0.03, now + 0.8);
-        g.gain.linearRampToValueAtTime(0.0, now + 1.5);
-        osc.connect(g).connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 1.5);
-      }
-    } else if (bio === 'Inferno') {
-      // Deep rumble
-      if (Math.random() < 0.5) {
-        const buf = audioCtx.createBuffer(1, audioCtx.sampleRate * 1.0, audioCtx.sampleRate);
-        const data = buf.getChannelData(0);
-        for (let i = 0; i < data.length; i++) data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.4));
-        const src = audioCtx.createBufferSource(); src.buffer = buf;
-        const f = audioCtx.createBiquadFilter();
-        f.type = 'lowpass'; f.frequency.value = 200 + Math.random() * 100;
-        const g = audioCtx.createGain();
-        g.gain.setValueAtTime(0.04, now);
-        g.gain.exponentialRampToValueAtTime(0.001, now + 1.0);
-        src.connect(f).connect(g).connect(audioCtx.destination);
-        src.start(now);
-      }
-    } else if (bio === 'Abyss') {
-      // Rare distant metal groan
-      if (Math.random() < 0.15) {
-        const osc = audioCtx.createOscillator();
-        const g = audioCtx.createGain();
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(40 + Math.random() * 30, now);
-        osc.frequency.linearRampToValueAtTime(20, now + 2.5);
-        g.gain.setValueAtTime(0.0, now);
-        g.gain.linearRampToValueAtTime(0.05, now + 1.0);
-        g.gain.linearRampToValueAtTime(0.0, now + 2.5);
-        osc.connect(g).connect(audioCtx.destination);
-        osc.start(now); osc.stop(now + 2.5);
-      }
-    }
-    // Foundry uses existing default horror events
-  }, 3000 + Math.random() * 4000));
+      // Foundry uses existing default horror events
+      scheduleBiome();
+    }, delay);
+    ambientIntervals[biomeSlotIdx] = id as any;
+  };
+  scheduleBiome();
 }
 
 // ═══════════════════════════════════════════
