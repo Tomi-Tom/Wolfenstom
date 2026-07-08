@@ -782,12 +782,22 @@ let wallMeshes = [];
 let lampLights = [];
 
 function clearLevel() {
-  // Dispose geometries and materials to prevent memory leaks
+  // Dispose geometries and materials to prevent memory leaks.
+  // Fix C10: skip the GLOBAL shared materials (wallMat/doorMat/exitMat) and the
+  // GLOBAL textures (wallTexture/doorTexture/floorTexture/ceilingTexture). The
+  // previous code called .dispose() on them, destroying resources reused across
+  // levels — walls/doors turned invisible or crashed on the next buildLevel.
+  // Clones (e.g. wallMat.clone() whose .map === wallTexture, and
+  // floorTexture.clone() whose material is created inline) are still disposed:
+  // their material is not one of the globals, and their .map is not one of the
+  // global textures.
+  const globalMats = new Set([wallMat, doorMat, exitMat]);
+  const globalTex = new Set([wallTexture, doorTexture, floorTexture, ceilingTexture]);
   scene.traverse((child: any) => {
     if (child.isMesh) {
       if (child.geometry) child.geometry.dispose();
-      if (child.material) {
-        if (child.material.map) child.material.map.dispose();
+      if (child.material && !globalMats.has(child.material)) {
+        if (child.material.map && !globalTex.has(child.material.map)) child.material.map.dispose();
         child.material.dispose();
       }
     }
@@ -2421,12 +2431,15 @@ function hitEnemy(enemy: any, damage: number, headshot?: boolean) {
   enemy.alertTimer = 5;
   enemy.hitTimer = headshot ? 0.25 : 0.15;
 
-  // Flash — red for headshot, white for body
+  // Flash — red for headshot, white for body.
+  // Mutate the existing material directly instead of cloning it (fix H4: cloning on
+  // every hit leaked materials since the recovery only reset emissiveIntensity but
+  // never disposed the clones). Each enemy owns its own materials (see createEnemyMesh),
+  // so mutating in place is safe and shared-state free.
   const flashColor = headshot ? 0xff2200 : 0xffffff;
   const flashIntensity = headshot ? 4 : 2;
   enemy.mesh.traverse((child: any) => {
     if (child.isMesh && child.material && child.material.emissive) {
-      child.material = child.material.clone();
       child.material.emissive.set(flashColor);
       child.material.emissiveIntensity = flashIntensity;
     }
@@ -2832,7 +2845,21 @@ function updateEnemies(dt) {
       e.deathTimer -= dt;
       e.mesh.position.y = Math.min(0, -(1.5 - e.deathTimer) * 1.5);
       e.mesh.rotation.x = (1.5 - e.deathTimer) * 0.5;
-      if (e.deathTimer <= 0) scene.remove(e.mesh);
+      // Fix C9/H3: dispose GPU resources of dead enemies once, right when the
+      // mesh is removed from the scene. Enemies keep their own geometries and
+      // materials (createEnemyMesh — no shared map textures), so disposing is
+      // safe. Guarded by _disposed because dead enemies stay in the array until
+      // clearLevel, so this block runs every frame after death.
+      if (e.deathTimer <= 0 && !e._disposed) {
+        e._disposed = true;
+        e.mesh.traverse((child: any) => {
+          if (child.isMesh) {
+            if (child.geometry) child.geometry.dispose();
+            if (child.material) child.material.dispose();
+          }
+        });
+        scene.remove(e.mesh);
+      }
       return;
     }
     const dx = player.x - e.x, dz = player.y - e.z;
@@ -2898,6 +2925,7 @@ function updateEnemies(dt) {
         e.mesh.traverse((child: any) => {
           if (child.isMesh && child.material && child.material.emissive) {
             child.material.emissiveIntensity = 0;
+            child.material.emissive.set(0x000000);
           }
         });
       }
@@ -2998,12 +3026,22 @@ function updateProjectiles(dt) {
 // ═══════════════════════════════════════════
 // SECTION: PARTICLE UPDATE
 // ═══════════════════════════════════════════
+// Dispose a particle's GPU resources and remove it from the scene. Particles
+// are plain Meshes with their own geometry + MeshBasicMaterial (no .map), so
+// disposing both is safe. Fixes the leak where removed particles left their
+// geometry/material orphaned on the GPU.
+function disposeParticle(p: any) {
+  scene.remove(p.mesh);
+  if (p.mesh.geometry) p.mesh.geometry.dispose();
+  if (p.mesh.material) p.mesh.material.dispose();
+}
+
 function updateParticles(dt) {
   // Performance guard — cap total active particles
   while (particles.length > 150) {
     const idx = particles.findIndex(p => p.type !== 'ambient');
     if (idx === -1) break;
-    scene.remove(particles[idx].mesh);
+    disposeParticle(particles[idx]);
     particles.splice(idx, 1);
   }
   for (let i = particles.length - 1; i >= 0; i--) {
@@ -3047,7 +3085,7 @@ function updateParticles(dt) {
       continue;
     }
     p.life -= dt;
-    if (p.life <= 0) { scene.remove(p.mesh); particles.splice(i, 1); continue; }
+    if (p.life <= 0) { disposeParticle(p); particles.splice(i, 1); continue; }
     p.mesh.position.x += p.vx * dt; p.mesh.position.y += p.vy * dt; p.mesh.position.z += p.vz * dt;
     p.vy -= 5 * dt;
     if (p.type === 'steam' && p.expanding) p.mesh.scale.setScalar(1 + (1 - p.life / p.maxLife) * 3);
