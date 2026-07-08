@@ -139,8 +139,8 @@ Les fichiers compilés seront dans le dossier `dist/`.
 | `Clic gauche` | Tirer |
 | `1 / 2 / 3` | Changer d'arme |
 | `E` | Interagir (portes) |
-| `R` | Recharger |
 | `Shift` | Sprinter |
+| `Espace` | Dash (esquive) |
 | `Échap` | Pause |
 
 <br>
