@@ -700,13 +700,32 @@ function stopAmbient() {
   ambientIntervals.forEach(id => { clearTimeout(id); clearInterval(id); });
   ambientIntervals = [];
 }
+
+// F-21/N6/C3: track game-relevant timeouts so they can be cancelled on
+// clearLevel/death/restart. Without this, barrel chain timers, arena wave
+// spawns, and fadeTransition callbacks fire after the level/state they
+// reference has been torn down — spawning ghost enemies on the death screen,
+// exploding barrels post-clear, or building a level after death.
+const gameTimeouts: Set<ReturnType<typeof setTimeout>> = new Set();
+function gameTimeout(fn: () => void, ms: number) {
+  const id = setTimeout(() => { gameTimeouts.delete(id); fn(); }, ms);
+  gameTimeouts.add(id);
+  return id;
+}
+function clearGameTimeouts() {
+  gameTimeouts.forEach(id => clearTimeout(id));
+  gameTimeouts.clear();
+}
 function startAmbient(biomeName?: string) {
   stopAmbient();
   ambientActive = true;
 
   // Deep drone layer — constant unsettling hum
   ambientIntervals.push(setInterval(() => {
-    if (game.state !== 'playing' && game.state !== 'paused') return;
+    // N5: only play the drone while actively playing — not while paused. The
+    // interval keeps running (cheap), but skips scheduling oscillators so the
+    // drone falls silent during pause and resumes naturally after resume.
+    if (game.state !== 'playing') return;
     const now = audioCtx.currentTime;
 
     // Ominous low drone
@@ -933,6 +952,10 @@ function clearLevel() {
   killFeedEntries.forEach(e => e.el.remove());
   killFeedEntries.length = 0;
   muzzleLight = null;
+  // F-21/N6/N13/C3: cancel pending game timeouts (barrel chains, arena waves,
+  // fadeTransition builds, blackouts) so they can't fire against the freshly
+  // reset arrays/state and corrupt the new level.
+  clearGameTimeouts();
 }
 
 function buildLevel(levelIdx: number, floorIdx?: number) {
@@ -2109,7 +2132,7 @@ function explodeBarrel(barrel) {
   barrels.forEach(b => {
     if (b.exploded) return;
     const bx = b.x - barrel.x, bz = b.z - barrel.z;
-    if (Math.sqrt(bx * bx + bz * bz) < 7) setTimeout(() => explodeBarrel(b), 100 + Math.random() * 200);
+    if (Math.sqrt(bx * bx + bz * bz) < 7) gameTimeout(() => explodeBarrel(b), 100 + Math.random() * 200);
   });
 }
 
@@ -2334,9 +2357,14 @@ function closeWeaponSwap(takeNew) {
 
   if (takeNew) {
     const wid = swapState.newWeaponId;
-    player.weapons[wid] = true;
-    if (!game.weaponsDropped.includes(wid)) game.weaponsDropped.push(wid);
-    player.ammo[wid] = WEAPONS[wid].ammoMax;
+    // F-17: only mark owned/refill ammo if the weapon wasn't already owned —
+    // otherwise re-picking a dropped owned weapon refilled ammo to max for
+    // free, an infinite-ammo exploit.
+    if (!player.weapons[wid]) {
+      player.weapons[wid] = true;
+      if (!game.weaponsDropped.includes(wid)) game.weaponsDropped.push(wid);
+      player.ammo[wid] = WEAPONS[wid].ammoMax;
+    }
     switchWeapon(wid);
     showMessage('EQUIPPED: ' + WEAPONS[wid].name);
   } else {
@@ -2346,12 +2374,27 @@ function closeWeaponSwap(takeNew) {
   // Collect the pickup regardless
   const p = swapState.pickup;
   p.collected = true;
-  scene.remove(p.mesh);
+  disposePickup(p); // N3
   playSound('pickup');
   game.score += 50;
 
   // Cleanup
   if (swapAnimFrame) cancelAnimationFrame(swapAnimFrame);
+  // N4: dispose the preview models' geometry/material/lights before removing
+  // them — disposing the renderers alone leaked the model meshes and the
+  // scene lights on every weapon swap.
+  const disposeSwapModel = (m: any) => {
+    if (!m) return;
+    m.traverse((child: any) => {
+      if (child.isMesh) {
+        if (child.geometry) child.geometry.dispose();
+        if (child.material) child.material.dispose();
+      }
+      if (child.isLight && child.dispose) child.dispose();
+    });
+  };
+  disposeSwapModel(swapModels.current);
+  disposeSwapModel(swapModels.new);
   if (swapModels.current) swapScenes.current.remove(swapModels.current);
   if (swapModels.new) swapScenes.new.remove(swapModels.new);
   swapModels = { current: null, new: null };
@@ -2416,7 +2459,7 @@ function moveWithCollision(px, pz, dx, dz) {
   return { x: px, z: pz };
 }
 
-function raycast(ox, oz, angle, maxDist) {
+function raycast(ox, oz, angle, maxDist, ignoreEnemy?) {
   const step = 0.2;
   const dx = Math.sin(angle) * step;
   const dz = -Math.cos(angle) * step;
@@ -2424,7 +2467,10 @@ function raycast(ox, oz, angle, maxDist) {
   while (dist < maxDist) {
     cx += dx; cz += dz; dist += step;
     for (const e of enemies) {
-      if (e.state === 'dead') continue;
+      // N1: skip the source enemy so an enemy's own raycast doesn't self-hit at
+      // the first step (0.2u away) and short-circuit before testing walls — that
+      // bug let enemies shoot the player through walls at any distance.
+      if (e.state === 'dead' || e === ignoreEnemy) continue;
       const ex = e.x - cx, ez = e.z - cz;
       if (ex * ex + ez * ez < 0.6) {
         // Determine hit height based on player pitch and distance
@@ -2994,7 +3040,7 @@ function updateEnemies(dt) {
     e.mesh.rotation.y += angleDiff * Math.min(1, turnSpeed * dt);
 
     if (e.state === 'patrol' && dist < CFG.ENEMY_SIGHT_RANGE) {
-      const hit = raycast(e.x, e.z, angleToPlayer, dist);
+      const hit = raycast(e.x, e.z, angleToPlayer, dist, e);
       if (!hit || hit.type === 'enemy') { e.state = 'chase'; e.alertTimer = 5; playSound('enemy_alert'); }
     }
     if (e.alertTimer > 0) { e.alertTimer -= dt; if (e.alertTimer <= 0 && dist > CFG.ENEMY_SIGHT_RANGE) e.state = 'patrol'; }
@@ -3017,7 +3063,10 @@ function updateEnemies(dt) {
       e.attackTimer -= dt;
       if (e.attackTimer <= 0) {
         e.attackTimer = e.attackRate;
-        const hit = raycast(e.x, e.z, angleToPlayer, dist + 1);
+        // N1: pass `e` as ignoreEnemy so the raycast actually tests walls
+        // between the enemy and the player instead of self-hitting at the
+        // first step and firing through walls.
+        const hit = raycast(e.x, e.z, angleToPlayer, dist + 1, e);
         if (!hit || (hit.type === 'enemy' && hit.enemy !== e) || hit.dist >= dist - 0.5) { playSound('enemy_shoot'); damagePlayer(e.damage, e.x, e.z); }
       }
       if (dist > CFG.ENEMY_ATTACK_RANGE * 1.5) e.state = 'chase';
@@ -3075,6 +3124,16 @@ function playerDeath() {
   DOM.death.style.display = 'flex';
   DOM.deathStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>LEVEL: ${game.level + 1}`;
   document.getElementById('death-run-stats').innerHTML = buildRunStats();
+  // N7: accumulate the current level's kills/time into the run totals BEFORE
+  // saveHighScore reads game.totalKills — levelComplete does this, but death
+  // skipped it, so the leaderboard/stats lost the in-progress level's score.
+  game.totalKills += game.kills;
+  game.totalTimer += game.timer;
+  // N5: stop ambient audio so drones/percussion don't keep firing while dead.
+  stopAmbient();
+  // N6: reset arena state so the orphaned setTimeout(spawnArenaWave) can't fire
+  // waves or show "WAVE x/y" ghost messages on the death screen.
+  arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0, wavePending: false };
   saveHighScore();
 }
 
@@ -3092,14 +3151,30 @@ function updatePickups(dt) {
   });
 }
 
+// N3: dispose a pickup's GPU resources (the group holds several meshes —
+// cross, bullets, keyLight, ...). Without this, thousands of pickups over a
+// run leak geometry/material/light on the GPU.
+function disposePickup(p: any) {
+  scene.remove(p.mesh);
+  p.mesh.traverse((child: any) => {
+    if (child.isMesh) {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    }
+    if (child.isLight && child.dispose) child.dispose();
+  });
+}
+
 function collectPickup(p) {
   if (p.type === 'health') {
-    if (player.health >= CFG.MAX_HEALTH) { p.collected = true; scene.remove(p.mesh); return; }
+    // N18: leave the pickup on the ground if the player is already full —
+    // destroying it wasted the resource for no benefit.
+    if (player.health >= CFG.MAX_HEALTH) return;
     player.health = Math.min(CFG.MAX_HEALTH, player.health + 25);
     showMessage('+25 HEALTH');
   } else if (p.type === 'ammo') {
     const idx = player.currentWeapon;
-    if (player.ammo[idx] >= WEAPONS[idx].ammoMax) { p.collected = true; scene.remove(p.mesh); return; }
+    if (player.ammo[idx] >= WEAPONS[idx].ammoMax) return; // N18
     player.ammo[idx] = Math.min(WEAPONS[idx].ammoMax, player.ammo[idx] + Math.ceil(WEAPONS[idx].ammoMax / 3));
     showMessage('+AMMO');
   } else if (p.type === 'weapon') {
@@ -3112,7 +3187,7 @@ function collectPickup(p) {
     showMessage('BRASS KEY ACQUIRED');
   }
   p.collected = true;
-  scene.remove(p.mesh);
+  disposePickup(p);
   playSound('pickup');
   game.score += 50;
 }
@@ -3120,23 +3195,37 @@ function collectPickup(p) {
 // ═══════════════════════════════════════════
 // SECTION: PROJECTILE UPDATE
 // ═══════════════════════════════════════════
+// N2: dispose a projectile's GPU resources (SphereGeometry + MeshBasicMaterial
+// + child PointLight) on removal. Without this, ~900 projectiles over a long
+// run leak geometry/material/light on the GPU.
+function disposeProjectile(p: any) {
+  scene.remove(p.mesh);
+  p.mesh.traverse((child: any) => {
+    if (child.isMesh) {
+      if (child.geometry) child.geometry.dispose();
+      if (child.material) child.material.dispose();
+    }
+    if (child.isLight && child.dispose) child.dispose();
+  });
+}
+
 function updateProjectiles(dt) {
   for (let i = projectiles.length - 1; i >= 0; i--) {
     const p = projectiles[i];
     p.life -= dt; p.x += p.dx * dt; p.z += p.dz * dt;
     p.mesh.position.x = p.x; p.mesh.position.z = p.z;
-    if (!isWalkable(p.x, p.z)) { spawnImpactSparks(p.x, CFG.PLAYER_HEIGHT, p.z); scene.remove(p.mesh); projectiles.splice(i, 1); playSound('hit'); continue; }
+    if (!isWalkable(p.x, p.z)) { spawnImpactSparks(p.x, CFG.PLAYER_HEIGHT, p.z); disposeProjectile(p); projectiles.splice(i, 1); playSound('hit'); continue; }
     let hit = false;
     for (const e of enemies) {
       if (e.state === 'dead') continue;
       const edx = e.x - p.x, edz = e.z - p.z;
       if (edx * edx + edz * edz < 1.0) {
         hitEnemy(e, p.damage);
-        scene.remove(p.mesh); projectiles.splice(i, 1); hit = true; break;
+        disposeProjectile(p); projectiles.splice(i, 1); hit = true; break;
       }
     }
     if (hit) continue;
-    if (p.life <= 0) { scene.remove(p.mesh); projectiles.splice(i, 1); }
+    if (p.life <= 0) { disposeProjectile(p); projectiles.splice(i, 1); }
   }
 }
 
@@ -3265,6 +3354,9 @@ function changeFloor(direction) {
   player.keys = savedKeys;
   player.currentWeapon = savedWeapon;
   player.stamina = savedStamina;
+  // N9: cancel any in-progress dash so the player doesn't carry momentum from
+  // the stair onto the new floor (potentially dashing into a wall).
+  player.dashTimer = 0; player.dashDirX = 0; player.dashDirZ = 0;
 
   // Place player at the corresponding stair on the new floor
   const targetStair = direction > 0 ? map.stairDown : map.stairUp;
@@ -3563,7 +3655,7 @@ function updateArena(dt) {
       // Next wave after short delay — guard against rescheduling while a wave is already pending
       if (arenaState.wavePending) return;
       arenaState.wavePending = true;
-      setTimeout(() => spawnArenaWave(room), 1500);
+      gameTimeout(() => spawnArenaWave(room), 1500);
     } else {
       // Arena cleared!
       arenaState.active = false;
@@ -3586,9 +3678,9 @@ const transitionEl = document.getElementById('level-transition');
 
 function fadeTransition(callback) {
   transitionEl.style.opacity = '1';
-  setTimeout(() => {
+  gameTimeout(() => {
     callback();
-    setTimeout(() => { transitionEl.style.opacity = '0'; }, 100);
+    gameTimeout(() => { transitionEl.style.opacity = '0'; }, 100);
   }, 400);
 }
 
@@ -3739,20 +3831,20 @@ function update(dt) {
 
     if (blackoutBiome === 'Laboratory') {
       // Electrical surge — flicker back quickly
-      setTimeout(() => {
+      gameTimeout(() => {
         lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 80; });
-        setTimeout(() => {
+        gameTimeout(() => {
           lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
         }, 100);
       }, 150);
     } else if (blackoutBiome === 'Abyss') {
       // Long darkness
-      setTimeout(() => {
+      gameTimeout(() => {
         lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 20; });
       }, 800 + Math.random() * 1200);
     } else {
       // Default
-      setTimeout(() => {
+      gameTimeout(() => {
         lampLights.forEach(({ light: l, behavior }) => { if (behavior !== 'dead') l.intensity = 40; });
       }, 300 + Math.random() * 700);
     }
@@ -3983,6 +4075,13 @@ function initGameState() {
   currentMapData = null;
   combo.count = 0; combo.timer = 0; combo.multiplier = 1;
   player.health = CFG.MAX_HEALTH; player.weapons = [true, false, false]; player.currentWeapon = 0; player.ammo = [12, 0, 0]; player.keys = 0; player.shootTimer = 0; player.stamina = 100; player.sprinting = false;
+  // N14/N17: reset transient movement/firing state so a new run can't start
+  // mid-dash, mid-cooldown, or with a half-charged shot carried over from the
+  // previous run. floorTransitionCooldown must also reset so it doesn't block
+  // the first stair on a multi-floor level.
+  player.dashCooldown = 0; player.dashTimer = 0; player.dashDirX = 0; player.dashDirZ = 0;
+  player.bobActive = false; player.canShoot = true;
+  floorTransitionCooldown = 0;
   buildLevel(0); buildWeaponModels();
 }
 
@@ -4023,6 +4122,10 @@ function nextLevel() {
     DOM.death.style.display = 'none';
     DOM.pause.style.display = 'none';
     DOM.hud.style.display = 'block';
+    // N14: reset transient movement/firing state so the next level can't start
+    // mid-dash or with a half-charged shot carried over from the previous level.
+    player.dashTimer = 0; player.dashCooldown = 0; player.dashDirX = 0; player.dashDirZ = 0;
+    player.sprinting = false; player.bobActive = false; player.shootTimer = 0; player.canShoot = true;
     game.state = 'playing'; document.body.classList.add('in-game');
     pointerLockGrace = 1.0; requestPointerLock();
   });
@@ -4033,6 +4136,12 @@ function restartGame() {
   DOM.win.style.display = 'none';
   DOM.pause.style.display = 'none';
   document.body.classList.remove('in-game');
+  // N5: stop ambient audio so drones/percussion don't keep firing on the menu.
+  stopAmbient();
+  // N6/F-21: reset arena state and cancel pending game timeouts so an orphaned
+  // arena wave or barrel chain can't fire on the menu / next run.
+  arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0, wavePending: false };
+  clearGameTimeouts();
   buildMenuScene();
   game.state = 'menu';
   DOM.hud.style.display = 'none';
