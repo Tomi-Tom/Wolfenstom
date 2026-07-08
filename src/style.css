@@ -535,6 +535,14 @@ body.in-game #game-canvas {
   100% { transform: translate(0); }
 }
 
+/* Reduce Motion: disable the death-screen glitch (~6.7 Hz, above the 3 Hz
+   photosensitive threshold) and other flashing animations. Toggled via the
+   body.reduce-motion class from main.ts setReduceMotion(). */
+body.reduce-motion #death-screen h1 { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  body:not(.reduce-motion-off) #death-screen h1 { animation: none; }
+}
+
 #level-complete-screen h1 {
   font-family: 'Cinzel Decorative', cursive;
   font-size: 3rem;
