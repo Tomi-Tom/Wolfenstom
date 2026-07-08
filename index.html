@@ -17,11 +17,16 @@
   <div class="subtitle">A STEAMPUNK DESCENT</div>
   <button class="menu-btn" id="btn-play" style="margin-top:3rem">BEGIN DESCENT</button>
   <button class="menu-btn" id="btn-controls">CONTROLS</button>
+  <button class="menu-btn" id="btn-leaderboard">LEADERBOARD</button>
   <div class="click-prompt" id="controls-info" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1rem;line-height:1.8">
     WASD — Move &nbsp;|&nbsp; Mouse — Look<br>
     Left Click — Fire &nbsp;|&nbsp; 1/2/3 — Weapons<br>
     E — Interact &nbsp;|&nbsp; Shift — Sprint<br>
     Space — Dash &nbsp;|&nbsp; ESC — Pause
+  </div>
+  <div id="leaderboard-panel" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1.5rem;text-align:left;max-width:24rem;line-height:1.7">
+    <div style="color:var(--ember);font-size:1rem;margin-bottom:0.5rem">HALL OF DESCENTS</div>
+    <div id="leaderboard-entries"></div>
   </div>
 </div>
 
@@ -157,6 +162,7 @@
   <div class="pause-info">LEVEL <span id="pause-level"></span></div>
   <button class="screen-btn" id="btn-resume">RESUME</button>
   <button class="screen-btn" id="btn-pause-restart">RESTART</button>
+  <button class="screen-btn" id="btn-reduce-motion">REDUCE MOTION: <span id="reduce-motion-state">ON</span></button>
 </div>
 
 <script type="module" src="/src/main.ts"></script>

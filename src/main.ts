@@ -182,7 +182,29 @@ const player = {
 // ═══════════════════════════════════════════
 let screenShake = { intensity: 0, duration: 0, timer: 0 };
 
+// Reduce Motion: disables the horror tremor, screen shake, lamp flicker,
+// blackouts, and the death-screen glitch animation. These effects flash/
+// shake above the 3 Hz photosensitive threshold and are unsafe for some
+// players. Initialised from the OS preference (prefers-reduced-motion) and
+// the user's last choice in localStorage; toggled from the pause menu.
+let reduceMotion = (() => {
+  try {
+    const stored = localStorage.getItem('wolfenstom3d.reduceMotion');
+    if (stored !== null) return stored === '1';
+  } catch { /* localStorage may be unavailable */ }
+  return typeof window !== 'undefined' && window.matchMedia &&
+    window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+})();
+function setReduceMotion(on: boolean) {
+  reduceMotion = on;
+  try { localStorage.setItem('wolfenstom3d.reduceMotion', on ? '1' : '0'); } catch { /* ignore */ }
+  // Toggle the CSS class that disables the death-screen glitch animation.
+  document.body.classList.toggle('reduce-motion', on);
+}
+
 function triggerShake(intensity, duration) {
+  // Respect Reduce Motion — skip shake entirely when reduced.
+  if (reduceMotion) return;
   screenShake.intensity = Math.max(screenShake.intensity, intensity);
   screenShake.duration = Math.max(screenShake.duration, duration);
   screenShake.timer = screenShake.duration;
@@ -3776,18 +3798,23 @@ function update(dt) {
   }
 
   const cameraBobY = player.bobActive ? Math.sin(player.bobPhase * 2) * 0.04 : 0;
-  // Subtle horror tremor — always present, stronger at low health
-  const fearFactor = 1 + (1 - player.health / CFG.MAX_HEALTH) * 3;
-  let tremX = (Math.random() - 0.5) * 0.003 * fearFactor;
-  let tremY = (Math.random() - 0.5) * 0.003 * fearFactor;
-  // Screen shake overlay
-  if (screenShake.timer > 0) {
-    screenShake.timer -= dt;
-    const shakePct = screenShake.timer / screenShake.duration;
-    const shakeAmt = screenShake.intensity * shakePct;
-    tremX += (Math.random() - 0.5) * shakeAmt;
-    tremY += (Math.random() - 0.5) * shakeAmt;
-    if (screenShake.timer <= 0) { screenShake.intensity = 0; screenShake.duration = 0; }
+  // Reduce Motion: when enabled, skip the horror tremor AND screen shake —
+  // both flash above 3 Hz and are unsafe for photosensitive players.
+  let tremX = 0, tremY = 0;
+  if (!reduceMotion) {
+    // Subtle horror tremor — always present, stronger at low health
+    const fearFactor = 1 + (1 - player.health / CFG.MAX_HEALTH) * 3;
+    tremX = (Math.random() - 0.5) * 0.003 * fearFactor;
+    tremY = (Math.random() - 0.5) * 0.003 * fearFactor;
+    // Screen shake overlay
+    if (screenShake.timer > 0) {
+      screenShake.timer -= dt;
+      const shakePct = screenShake.timer / screenShake.duration;
+      const shakeAmt = screenShake.intensity * shakePct;
+      tremX += (Math.random() - 0.5) * shakeAmt;
+      tremY += (Math.random() - 0.5) * shakeAmt;
+      if (screenShake.timer <= 0) { screenShake.intensity = 0; screenShake.duration = 0; }
+    }
   }
   camera.position.set(player.x, CFG.PLAYER_HEIGHT + cameraBobY, player.y);
   camera.rotation.set(player.pitch + tremY, -player.angle + tremX, 0, 'YXZ');
@@ -3796,6 +3823,15 @@ function update(dt) {
   const t = frameNow * 0.001;
   lampLights.forEach(({ light: l, behavior }, i) => {
     if (behavior === 'dead') { l.intensity = 0; return; }
+    // Reduce Motion: hold each lamp at a steady intensity — no flicker, no
+    // pulse, no random blackout. Falls back to a fixed value per behavior.
+    if (reduceMotion) {
+      if (behavior === 'flicker') { l.intensity = 55; return; }
+      if (behavior === 'pulse') { l.intensity = 40; return; }
+      if (behavior === 'dying') { l.intensity = 15; return; }
+      l.intensity = 55; // normal
+      return;
+    }
     if (behavior === 'flicker') {
       // Rapid erratic flickering — on/off rapidly
       const on = Math.sin(t * 30 + i * 7) > 0 && Math.random() > 0.25;
@@ -3823,8 +3859,10 @@ function update(dt) {
     if (d.open) { d.openTimer += dt; d.mesh.position.y = d.origY + Math.min(d.openTimer * 3, 1) * CFG.TILE; if (d.mesh.position.y > d.origY + CFG.TILE) d.mesh.position.y = d.origY + CFG.TILE; }
   });
 
-  // Random blackout event — biome-flavored
-  if (Math.random() < 0.0008) {
+  // Random blackout event — biome-flavored. Reduce Motion disables this:
+  // the blackout plunges the screen (especially deadly in the Abyss biome)
+  // and is a flashing hazard.
+  if (!reduceMotion && Math.random() < 0.0008) {
     const blackoutBiome = getBiome(game.level).name;
     lampLights.forEach(({ light: l }) => { l.intensity = 0; });
     playSound('hit');
@@ -4187,6 +4225,26 @@ document.getElementById('btn-play').addEventListener('click', () => {
 });
 document.getElementById('btn-briefing-start').addEventListener('click', deployFromBriefing);
 document.getElementById('btn-controls').addEventListener('click', () => { const info = document.getElementById('controls-info'); info.style.display = info.style.display === 'none' ? 'block' : 'none'; });
+// Leaderboard: read the saved high scores (previously written by saveHighScore
+// but never displayed) and render them in the splash panel.
+function renderLeaderboard() {
+  const el = document.getElementById('leaderboard-entries');
+  if (!el) return;
+  let scores: any[] = [];
+  try { scores = JSON.parse(localStorage.getItem('wolfenstom_scores') || '[]'); } catch { scores = []; }
+  if (scores.length === 0) { el.innerHTML = '<div style="opacity:0.7">NO DESCENTS RECORDED — BEGIN YOUR FIRST RUN</div>'; return; }
+  el.innerHTML = scores.map((s, i) => {
+    const d = new Date(s.date || 0);
+    const dateStr = d instanceof Date && !isNaN(d.getTime()) ? `${d.getDate()}/${d.getMonth() + 1}` : '—';
+    return `<div><span style="color:#fff">${(i + 1).toString().padStart(2, '0')}.</span> ${s.score} pts — LVL ${s.level} — ${s.kills} kills — ${dateStr}</div>`;
+  }).join('');
+}
+document.getElementById('btn-leaderboard').addEventListener('click', () => {
+  const panel = document.getElementById('leaderboard-panel');
+  if (!panel) return;
+  if (panel.style.display === 'none') { renderLeaderboard(); panel.style.display = 'block'; }
+  else panel.style.display = 'none';
+});
 document.getElementById('btn-restart').addEventListener('click', restartGame);
 document.getElementById('btn-next-level').addEventListener('click', () => {
   DOM.levelComplete.style.display = 'none';
@@ -4195,6 +4253,13 @@ document.getElementById('btn-next-level').addEventListener('click', () => {
 document.getElementById('btn-win-restart').addEventListener('click', restartGame);
 document.getElementById('btn-resume').addEventListener('click', resumeGame);
 document.getElementById('btn-pause-restart').addEventListener('click', restartGame);
+// Reduce Motion toggle in the pause menu.
+const reduceMotionLabel = document.getElementById('reduce-motion-state');
+function syncReduceMotionLabel() { if (reduceMotionLabel) reduceMotionLabel.textContent = reduceMotion ? 'ON' : 'OFF'; }
+document.getElementById('btn-reduce-motion').addEventListener('click', () => {
+  setReduceMotion(!reduceMotion);
+  syncReduceMotionLabel();
+});
 document.getElementById('swap-current').addEventListener('click', () => closeWeaponSwap(false));
 document.getElementById('swap-new').addEventListener('click', () => closeWeaponSwap(true));
 window.addEventListener('resize', () => {
@@ -4235,6 +4300,10 @@ document.addEventListener('contextmenu', e => {
 // ── Boot ─────────────────────────────────────────────────────────────────────
 // Skip starting the render/menu loop entirely if WebGL init failed at boot.
 if (!(document.body as any).__wolfenstomFatal) {
+  // Apply the initial Reduce Motion state to the body class (drives the CSS
+  // that disables the death-screen glitch) and sync the pause-menu label.
+  document.body.classList.toggle('reduce-motion', reduceMotion);
+  syncReduceMotionLabel();
   buildMenuScene();
   animate();
 }
