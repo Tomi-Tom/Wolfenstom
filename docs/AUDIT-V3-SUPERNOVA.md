@@ -43,6 +43,24 @@ Après consolidation du V3, implémentation de la roadmap P0 sur worktrees isol�
 
 ---
 
+## L. Vague 4 — Ré-audit régression post-P0 (commit `0f2ff71`, 8 juil 2026)
+
+Workflow multi-agent (5 dimensions × review → verify adversariale) pour vérifier qu'aucun fix P0 n'a introduit de régression. **18 findings** remontés, **15 confirmés** après réfutation, consolidés en **7 causes racines**. Toutes corrigées. **Build :** `tsc --noEmit` EXIT 0, `vite build` OK, **350/350 tests mapgen** (niveaux 0-29 × 50 essais) OK — exit cell 4 jamais écrasée, stairs 5/6 valides, pas de collision.
+
+| # | Cause racine | Findings | Sév. | Fix |
+|---|-------------|----------|------|-----|
+| 1 | **États/timeouts fantômes post-mort** | 3,4,11,13,14 | medium-high | `damagePlayer` guard `game.state==='playing'` ; `playerDeath`+`levelComplete` appellent `clearGameTimeouts()` + reset arenaState ; `spawnArenaWave` guard `state==='playing' && arenaState.active`. Cause racine des ennemis/barils/dégâts fantômes sur l'écran de mort. |
+| 2 | **closeWeaponSwap re-entrance** | 12 | medium (exploit) | Guard en tête : si `state` ni `playing` ni `swapping`, cleanup sans restaurer l'état. Extraction `cleanupWeaponSwap()` appelée aussi par `playerDeath` (ferme l'overlay si mort mid-swap). Évite le double-comptage kills/leaderboard. |
+| 3 | **Tirs/détection IA à travers alliés** | 1,2 | high/medium | N1 avait rendu vivante une branche morte autorisant le tir à travers un allié. Maintenant un allié bloque la LOS (tir + détection chase). La contagion reste via le check de proximité (l.2618). |
+| 4 | **Reduce Motion incomplet/mismatch** | 8,9 | high/medium | (a) Flicker `wallDecorScreens` (>3 Hz) non couvert → figé à opacity fixe. (b) CSS `@media` ciblait `reduce-motion-off` jamais posée par le JS → `setReduceMotion` toggle maintenant les deux classes (`reduce-motion` + `reduce-motion-off`), au boot et au toggle. Les users OS-pref peuvent enfin réactiver le glitch. |
+| 5 | **Leaderboard robustesse** | 7,10 | medium/low | (a) `renderLeaderboard` crash si localStorage non-tableau → guard `Array.isArray`. (b) Panel non fermé au restart → fermé dans `restartGame`+`startGame`. |
+| 6 | **Resets transitoires partiels** | 5,15 | low | Extraction `resetTransients()` couvrant dash/sprint/shootTimer/canShoot/bobActive + FX globals (screenShake/messageTimer/hitMarkerTimer/weaponRecoil/footstepTimer/pointerLockGrace/floorTransitionCooldown). Partagé par `changeFloor`/`nextLevel`/`initGameState`. |
+| 7 | **placeStairs nudge auto-défait** | 6 | low (conf moyen) | Le nudge aléatoire pouvait tomber sur le centre du room (cell 4 = exit), écrasant l'exit qu'il protégeait. Maintenant scanne le room pour une cell non-exit garantie. |
+
+**Bilan V4 :** aucune régression critique (les P0 n'ont pas cassé le build ni le mapgen), mais le fix N1 (le plus impactant) a introduit une nouvelle classe de bug (friendly-fire à travers alliés) en rendant vivante une branche de code qui était morte depuis toujours. C'est le type de régression qu'un test statique ne voit pas — seul le raisonnement causal sur le changement l'a révélé.
+
+---
+
 
 
 ## A. Correctifs P1 implémentés (worktrees isolés)
