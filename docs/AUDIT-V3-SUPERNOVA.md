@@ -1,12 +1,41 @@
 # AUDIT V3 — SUPERNOVA (vague 3, 22 agents en parallèle)
 
 **Date :** 8 juillet 2026
-**Base :** main `8e3daec` (post-vague-2, correctifs P0 fusionnés)
+**Base :** main `8e3daec` (post-vague-2, correctifs P0 fusionnés) → **main `d05beb5`** (post-vague-P0, voir section K)
 **Méthode :** 22 agents lancés en parallèle — 2 implémentations P1 (worktree isolé), 10 audits de domaines, 2 vérifications contradictoires, 1 méta-vérification des réfutations, 1 fix doc/README (worktree), 6 audits de domaines non couverts (code quality, docs, build, feature discovery, testabilité, physics, animation, production).
 
 Ce document agrège les résultats au fur et à mesure. Scores consolidés en fin de document.
 
 ---
+
+## K. Vague P0 post-consolidation (commit `d05beb5`, 8 juil 2026)
+
+Après consolidation du V3, implémentation de la roadmap P0 sur worktree isolé (`b7e76c5`), fusionnée sur main. **Build :** `tsc --noEmit` EXIT 0, `vite build` OK, **600/600 tests mapgen** (30 niveaux × 20 essais) OK.
+
+| Bug | Sév. | Statut | Détail |
+|-----|------|--------|--------|
+| **M-3+ multi-floor soft-lock** | **CRITIQUE (non listé)** | **FIXÉ** | `validate()` exigeait un exit sur CHAQUE floor → 100% des maps lvl≥10 rejetées → fallback → stairs null → **jeu injouable au-delà du niveau 9**. Bug préexistant non détecté par les audits statiques. `validate()` prend `requireExit` (true seulement sur `placeExit=isLast`). |
+| **N1** tirs à travers les murs | Critique | **FIXÉ** | `raycast(ignoreEnemy)` + appels IA passent `e` → fin du self-hit au 1er step. |
+| **M-1** validate traverse portes verrouillées | Critique | **FIXÉ** | BFS à clés (bloque cell 3 jusqu'à atteindre un key_room). |
+| **M-2** porte verrouillée sans clé | Élevée | **FIXÉ** | Porte posée seulement si un key_room est aussi placable avant. |
+| **F-21** setTimeout orphelins | Bloquant | **FIXÉ** | `gameTimeout()`/`clearGameTimeouts()` tracker, cancellé dans `clearLevel`. Adress aussi N6, N13, C3, F-13, F-14. |
+| **N2/N3/N4** fuites GPU | Haut | **FIXÉ** | `disposeProjectile`/`disposePickup`/`disposeSwapModel` (traverse + dispose geometry/material/lights). |
+| **N5** audio en pause/post-mort | Haut | **FIXÉ** | `stopAmbient()` dans playerDeath/restartGame ; drone silencieux en pause. |
+| **N6** arenaState non reset | Haut | **FIXÉ** | Reset dans playerDeath/restartGame. |
+| **N7** stats mort incomplètes | Haut | **FIXÉ** | `playerDeath` accumule totalKills/totalTimer avant saveHighScore. |
+| **N9** dash fantôme après changeFloor | Moyen | **FIXÉ** | `changeFloor` reset dashTimer/dashDir. |
+| **N10** stairs écrasement | Moyen | **FIXÉ** | `placeStairs(exclude)` évite le room de l'autre stair. |
+| **N11** validate traverse cell 7 | Moyen | **FIXÉ** | BFS bloque les murs secrets. |
+| **N14** état transitoire joueur | Moyen | **FIXÉ** | nextLevel + initGameState reset dash/sprint/shootTimer/canShoot. |
+| **N17** floorTransitionCooldown | Bas | **FIXÉ** | Reset dans initGameState. |
+| **N18** pickup détruit si full | Bas | **FIXÉ** | collectPickup laisse le pickup sur place. |
+| **F-17** ammo infini au swap | Exploit | **FIXÉ** | Guard `if (!player.weapons[wid])` avant refill. |
+
+**Bugs P0 restants (non couverts cette vague) :** Toggle Reduce Motion (photosensibilité G1/R-5.1/P1/P2), Leaderboard UI, F-07 lazy-init audioCtx. Voir roadmap I.
+
+---
+
+
 
 ## A. Correctifs P1 implémentés (worktrees isolés)
 
