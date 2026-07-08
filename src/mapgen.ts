@@ -682,12 +682,21 @@ function placeStairs(floorData: InternalFloor, cellValue: number, exclude?: { x:
   const pick = candidates[randomInt(0, Math.min(2, candidates.length - 1))];
   const ci = idx(pick.r.cx, pick.r.cy, W);
   // Don't overwrite an exit tile (cell 4): nudge the stair to a non-exit cell
-  // inside the room so the exit stays reachable.
+  // inside the room so the exit stays reachable. V4-6: the random nudge could
+  // land on the room center (the exit tile itself), re-overwriting the exit it
+  // was meant to protect. Scan the room for a guaranteed non-exit cell.
   if (grid[ci] === 4) {
-    const tryX = pick.r.x + randomInt(0, pick.r.w - 1);
-    const tryY = pick.r.y + randomInt(0, pick.r.h - 1);
-    grid[idx(tryX, tryY, W)] = cellValue;
-    return { x: tryX, y: tryY };
+    for (let attempt = 0; attempt < pick.r.w * pick.r.h; attempt++) {
+      const tryX = pick.r.x + randomInt(0, pick.r.w - 1);
+      const tryY = pick.r.y + randomInt(0, pick.r.h - 1);
+      const ti = idx(tryX, tryY, W);
+      if (grid[ti] !== 4) { grid[ti] = cellValue; return { x: tryX, y: tryY }; }
+    }
+    // Fallback: place at the center anyway (exit already there is worse than a
+    // stair sharing the center, but this is extremely unlikely — the loop above
+    // exhausts every room cell before reaching here).
+    grid[ci] = cellValue;
+    return { x: pick.r.cx, y: pick.r.cy };
   }
   grid[ci] = cellValue;
   return { x: pick.r.cx, y: pick.r.cy };

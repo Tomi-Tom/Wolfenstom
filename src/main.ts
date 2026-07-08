@@ -198,8 +198,14 @@ let reduceMotion = (() => {
 function setReduceMotion(on: boolean) {
   reduceMotion = on;
   try { localStorage.setItem('wolfenstom3d.reduceMotion', on ? '1' : '0'); } catch { /* ignore */ }
-  // Toggle the CSS class that disables the death-screen glitch animation.
+  // Two classes drive the death-screen glitch CSS:
+  //  - body.reduce-motion: user has Reduce Motion ON -> disable the glitch outright.
+  //  - body.reduce-motion-off: user has EXPLICITLY turned Reduce Motion OFF -> this
+  //    class lets the @media (prefers-reduced-motion: reduce) rule re-enable the glitch
+  //    even when the OS asks for reduced motion. V4-9: previously this class was never
+  //    toggled, so OS-pref users couldn't override their OS setting from the game.
   document.body.classList.toggle('reduce-motion', on);
+  document.body.classList.toggle('reduce-motion-off', !on);
 }
 
 function triggerShake(intensity, duration) {
@@ -2375,6 +2381,17 @@ function showWeaponSwap(pickup, newWeaponId) {
 
 function closeWeaponSwap(takeNew) {
   if (!swapState) return;
+  // V4-12: if the player died mid-swap (a barrel chain via gameTimeout can fire
+  // during 'swapping'), playerDeath set state='dead' but left swapState non-null
+  // and the swap overlay (z-index 2500) above the death screen (z-index 2000).
+  // A click on a swap card would then run the rest of this function, flip state
+  // back to 'playing' on a dead player, and re-trigger playerDeath → double
+  // totalKills + a second leaderboard entry. Guard: clean up the swap visuals
+  // but never restore 'playing' or re-lock the pointer on a dead player.
+  if (game.state !== 'playing' && game.state !== 'swapping') {
+    cleanupWeaponSwap();
+    return;
+  }
   resetInputState();
 
   if (takeNew) {
@@ -2401,6 +2418,17 @@ function closeWeaponSwap(takeNew) {
   game.score += 50;
 
   // Cleanup
+  cleanupWeaponSwap();
+  DOM.hud.style.display = 'block';
+  game.state = 'playing';
+  pointerLockGrace = 1.0; requestPointerLock();
+}
+
+// V4-12: shared cleanup for the weapon-swap overlay — disposes GPU resources
+// (N4) and hides the swap screen. Used by closeWeaponSwap (normal path) and by
+// playerDeath (if the player dies mid-swap, so the overlay can't resurrect
+// 'playing' state via a stray click).
+function cleanupWeaponSwap() {
   if (swapAnimFrame) cancelAnimationFrame(swapAnimFrame);
   // N4: dispose the preview models' geometry/material/lights before removing
   // them — disposing the renderers alone leaked the model meshes and the
@@ -2423,11 +2451,7 @@ function closeWeaponSwap(takeNew) {
   if (swapRenderers.current) swapRenderers.current.dispose();
   if (swapRenderers.new) swapRenderers.new.dispose();
   swapState = null;
-
   DOM.weaponSwap.style.display = 'none';
-  DOM.hud.style.display = 'block';
-  game.state = 'playing';
-  pointerLockGrace = 1.0; requestPointerLock();
 }
 
 // ═══════════════════════════════════════════
@@ -3063,7 +3087,11 @@ function updateEnemies(dt) {
 
     if (e.state === 'patrol' && dist < CFG.ENEMY_SIGHT_RANGE) {
       const hit = raycast(e.x, e.z, angleToPlayer, dist, e);
-      if (!hit || hit.type === 'enemy') { e.state = 'chase'; e.alertTimer = 5; playSound('enemy_alert'); }
+      // V4-2: an ally on the LOS blocks sight — only enter chase if NOTHING is hit
+      // (previously `hit.type === 'enemy'` let an enemy see the player THROUGH a
+      // blocking ally and the wall behind it). Contagion still works via the
+      // proximity check at l.2618.
+      if (!hit) { e.state = 'chase'; e.alertTimer = 5; playSound('enemy_alert'); }
     }
     if (e.alertTimer > 0) { e.alertTimer -= dt; if (e.alertTimer <= 0 && dist > CFG.ENEMY_SIGHT_RANGE) e.state = 'patrol'; }
     if (e.state === 'patrol') {
@@ -3089,7 +3117,12 @@ function updateEnemies(dt) {
         // between the enemy and the player instead of self-hitting at the
         // first step and firing through walls.
         const hit = raycast(e.x, e.z, angleToPlayer, dist + 1, e);
-        if (!hit || (hit.type === 'enemy' && hit.enemy !== e) || hit.dist >= dist - 0.5) { playSound('enemy_shoot'); damagePlayer(e.damage, e.x, e.z); }
+        // V4-1: an ally on the LOS must BLOCK the shot, not let it pass through.
+        // Before this, the dead branch `hit.type === 'enemy' && hit.enemy !== e`
+        // (made live by N1) authorized firing THROUGH a blocking ally. Now the
+        // enemy only fires if the LOS is clear (`!hit`) or the only obstacle is a
+        // wall beyond the player (`hit.dist >= dist - 0.5`).
+        if (!hit || hit.dist >= dist - 0.5) { playSound('enemy_shoot'); damagePlayer(e.damage, e.x, e.z); }
       }
       if (dist > CFG.ENEMY_ATTACK_RANGE * 1.5) e.state = 'chase';
     }
@@ -3128,6 +3161,10 @@ function updateEnemies(dt) {
 }
 
 function damagePlayer(amount: number, fromX?: number, fromZ?: number) {
+  // V4-13: barrel chains fire via native setTimeout independent of game.state,
+  // so damage would apply during 'dead'/'levelComplete'/'swapping' and even
+  // re-trigger playerDeath. Only apply damage while actively playing.
+  if (game.state !== 'playing') return;
   if (player.dashTimer > 0) return;
   player.health -= amount;
   playSound('hit');
@@ -3143,6 +3180,10 @@ function playerDeath() {
   document.body.classList.remove('in-game');
   document.exitPointerLock();
   DOM.hud.style.display = 'none';
+  // V4-12: if the player died mid-swap (barrel chain during 'swapping'), close
+  // the swap overlay so it can't sit above the death screen and re-arm 'playing'
+  // via a stray click (double totalKills + leaderboard entry).
+  if (swapState) cleanupWeaponSwap();
   DOM.death.style.display = 'flex';
   DOM.deathStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>LEVEL: ${game.level + 1}`;
   document.getElementById('death-run-stats').innerHTML = buildRunStats();
@@ -3156,6 +3197,11 @@ function playerDeath() {
   // N6: reset arena state so the orphaned setTimeout(spawnArenaWave) can't fire
   // waves or show "WAVE x/y" ghost messages on the death screen.
   arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0, wavePending: false };
+  // V4-3/11: cancel pending gameTimeouts (spawnArenaWave, barrel chains,
+  // fadeTransition) so they can't fire during the death screen. The arenaState
+  // reset above wasn't enough — the callbacks still ran and spawned ghost
+  // enemies / played sounds on the death screen.
+  clearGameTimeouts();
   saveHighScore();
 }
 
@@ -3376,9 +3422,10 @@ function changeFloor(direction) {
   player.keys = savedKeys;
   player.currentWeapon = savedWeapon;
   player.stamina = savedStamina;
-  // N9: cancel any in-progress dash so the player doesn't carry momentum from
-  // the stair onto the new floor (potentially dashing into a wall).
-  player.dashTimer = 0; player.dashDirX = 0; player.dashDirZ = 0;
+  // N9 + V4-5: reset ALL transient state for the new floor (was only resetting
+  // dashTimer/dashDir, leaving dashCooldown/sprinting/shootTimer/canShoot/bobActive
+  // and the FX globals inconsistent with nextLevel/initGameState).
+  resetTransients();
 
   // Place player at the corresponding stair on the new floor
   const targetStair = direction > 0 ? map.stairDown : map.stairUp;
@@ -3402,6 +3449,11 @@ function levelComplete() {
   game.totalTimer += game.timer;
   document.exitPointerLock();
   DOM.hud.style.display = 'none';
+  // V4-14: cancel pending gameTimeouts (barrel chains, arena waves) and reset
+  // arena state so they can't spawn ghost enemies/messages during the level-
+  // complete screen (they only get cleaned on next clearLevel, leaving a gap).
+  clearGameTimeouts();
+  arenaState = { active: false, roomIdx: -1, wave: 0, totalWaves: 0, spawnQueue: [], msgTimer: 0, wavePending: false };
   // game.level is 0-indexed; MAX_LEVEL=30 means levels 0..29 (displayed LVL 1..30).
   // levelComplete() runs after finishing the current level, so trigger victory
   // when finishing level (MAX_LEVEL - 1) i.e. the 30th level — fixes off-by-one
@@ -3638,6 +3690,10 @@ function startArena(room, idx) {
 }
 
 function spawnArenaWave(room) {
+  // V4-4: guard against firing outside active play (e.g. a residual timeout
+  // after death/restart). Without this, a leftover gameTimeout(spawnArenaWave)
+  // would still spawn enemies + show "WAVE x/y" on the death/complete screen.
+  if (game.state !== 'playing' || !arenaState.active) return;
   arenaState.wavePending = false;
   arenaState.wave++;
   showMessage('WAVE ' + arenaState.wave + '/' + arenaState.totalWaves);
@@ -3923,6 +3979,9 @@ function update(dt) {
   });
   // Flickering screens
   wallDecorScreens.forEach(s => {
+    // V4-8: the screen flicker (opacity 0.3-0.7, timer 0.05-0.2s) can exceed 3 Hz
+    // and is a photosensitivity hazard — freeze at a steady opacity in reduce motion.
+    if (reduceMotion) { (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9; return; }
     if ((s as any)._flickerTimer > 0) {
       (s as any)._flickerTimer -= dt;
       if ((s as any)._flickerTimer <= 0) (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9;
@@ -4096,6 +4155,24 @@ function animate() {
 // ═══════════════════════════════════════════
 // SECTION: GAME FLOW
 // ═══════════════════════════════════════════
+// V4-5/15: centralized reset of ALL transient player + FX state. Called at every
+// boundary that starts a fresh play context (new run, new level, new floor) so no
+// half-charged shot, mid-dash, screen shake, or lingering message can bleed across.
+function resetTransients() {
+  // Player movement/firing transients
+  player.dashTimer = 0; player.dashCooldown = 0; player.dashDirX = 0; player.dashDirZ = 0;
+  player.sprinting = false; player.bobActive = false; player.shootTimer = 0; player.canShoot = true;
+  // FX / HUD transients (only decremented in update() during 'playing', so they
+  // would otherwise linger into the next run/level and fire residual effects).
+  screenShake = { intensity: 0, duration: 0, timer: 0 };
+  messageTimer = 0;
+  hitMarkerTimer = 0;
+  weaponRecoil = 0;
+  footstepTimer = 0;
+  pointerLockGrace = 0;
+  floorTransitionCooldown = 0;
+}
+
 function initGameState() {
   // Restore pristine WEAPONS / CFG before any other reset: ALL_UPGRADES mutate
   // these globals in place (e.g. w.damage *= 1.25, CFG.MAX_HEALTH += 30), so
@@ -4113,13 +4190,10 @@ function initGameState() {
   currentMapData = null;
   combo.count = 0; combo.timer = 0; combo.multiplier = 1;
   player.health = CFG.MAX_HEALTH; player.weapons = [true, false, false]; player.currentWeapon = 0; player.ammo = [12, 0, 0]; player.keys = 0; player.shootTimer = 0; player.stamina = 100; player.sprinting = false;
-  // N14/N17: reset transient movement/firing state so a new run can't start
-  // mid-dash, mid-cooldown, or with a half-charged shot carried over from the
-  // previous run. floorTransitionCooldown must also reset so it doesn't block
-  // the first stair on a multi-floor level.
-  player.dashCooldown = 0; player.dashTimer = 0; player.dashDirX = 0; player.dashDirZ = 0;
-  player.bobActive = false; player.canShoot = true;
-  floorTransitionCooldown = 0;
+  // N14/N17 + V4-5/15: reset ALL transient state (movement, firing, FX, HUD)
+  // so a new run can't start mid-dash, mid-cooldown, with a half-charged shot,
+  // or with residual shake/message carried over from the previous run.
+  resetTransients();
   buildLevel(0); buildWeaponModels();
 }
 
@@ -4131,6 +4205,8 @@ function startGame() {
   DOM.death.style.display = 'none';
   DOM.win.style.display = 'none';
   DOM.pause.style.display = 'none';
+  // V4-10: close the leaderboard panel when leaving the splash for a run.
+  const lbPanel = document.getElementById('leaderboard-panel'); if (lbPanel) lbPanel.style.display = 'none';
   DOM.hud.style.display = 'none';
   DOM.briefing.style.display = 'flex';
 }
@@ -4160,10 +4236,8 @@ function nextLevel() {
     DOM.death.style.display = 'none';
     DOM.pause.style.display = 'none';
     DOM.hud.style.display = 'block';
-    // N14: reset transient movement/firing state so the next level can't start
-    // mid-dash or with a half-charged shot carried over from the previous level.
-    player.dashTimer = 0; player.dashCooldown = 0; player.dashDirX = 0; player.dashDirZ = 0;
-    player.sprinting = false; player.bobActive = false; player.shootTimer = 0; player.canShoot = true;
+    // N14 + V4-5/15: reset ALL transient state for the new level.
+    resetTransients();
     game.state = 'playing'; document.body.classList.add('in-game');
     pointerLockGrace = 1.0; requestPointerLock();
   });
@@ -4173,6 +4247,8 @@ function restartGame() {
   DOM.death.style.display = 'none';
   DOM.win.style.display = 'none';
   DOM.pause.style.display = 'none';
+  // V4-10: close the leaderboard panel so it doesn't linger over the splash menu.
+  const lbPanel = document.getElementById('leaderboard-panel'); if (lbPanel) lbPanel.style.display = 'none';
   document.body.classList.remove('in-game');
   // N5: stop ambient audio so drones/percussion don't keep firing on the menu.
   stopAmbient();
@@ -4231,7 +4307,7 @@ function renderLeaderboard() {
   const el = document.getElementById('leaderboard-entries');
   if (!el) return;
   let scores: any[] = [];
-  try { scores = JSON.parse(localStorage.getItem('wolfenstom_scores') || '[]'); } catch { scores = []; }
+  try { const parsed = JSON.parse(localStorage.getItem('wolfenstom_scores') || '[]'); scores = Array.isArray(parsed) ? parsed : []; } catch { scores = []; }
   if (scores.length === 0) { el.innerHTML = '<div style="opacity:0.7">NO DESCENTS RECORDED — BEGIN YOUR FIRST RUN</div>'; return; }
   el.innerHTML = scores.map((s, i) => {
     const d = new Date(s.date || 0);
@@ -4300,9 +4376,10 @@ document.addEventListener('contextmenu', e => {
 // ── Boot ─────────────────────────────────────────────────────────────────────
 // Skip starting the render/menu loop entirely if WebGL init failed at boot.
 if (!(document.body as any).__wolfenstomFatal) {
-  // Apply the initial Reduce Motion state to the body class (drives the CSS
-  // that disables the death-screen glitch) and sync the pause-menu label.
-  document.body.classList.toggle('reduce-motion', reduceMotion);
+  // Apply the initial Reduce Motion state — setReduceMotion toggles BOTH the
+  // reduce-motion and reduce-motion-off body classes (V4-9), so an explicit
+  // OFF in localStorage correctly overrides the OS prefers-reduced-motion.
+  setReduceMotion(reduceMotion);
   syncReduceMotionLabel();
   buildMenuScene();
   animate();
