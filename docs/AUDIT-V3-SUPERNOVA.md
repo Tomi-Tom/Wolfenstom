@@ -8,9 +8,9 @@ Ce document agrège les résultats au fur et à mesure. Scores consolidés en fi
 
 ---
 
-## K. Vague P0 post-consolidation (commit `d05beb5`, 8 juil 2026)
+## K. Vague P0 post-consolidation (commits `d05beb5` puis `20a6a7a`, 8 juil 2026)
 
-Après consolidation du V3, implémentation de la roadmap P0 sur worktree isolé (`b7e76c5`), fusionnée sur main. **Build :** `tsc --noEmit` EXIT 0, `vite build` OK, **600/600 tests mapgen** (30 niveaux × 20 essais) OK.
+Après consolidation du V3, implémentation de la roadmap P0 sur worktrees isolés, fusionnée sur main en deux vagues. **Build :** `tsc --noEmit` EXIT 0, `vite build` OK, **600/600 tests mapgen** (30 niveaux × 20 essais) OK.
 
 | Bug | Sév. | Statut | Détail |
 |-----|------|--------|--------|
@@ -31,7 +31,15 @@ Après consolidation du V3, implémentation de la roadmap P0 sur worktree isolé
 | **N18** pickup détruit si full | Bas | **FIXÉ** | collectPickup laisse le pickup sur place. |
 | **F-17** ammo infini au swap | Exploit | **FIXÉ** | Guard `if (!player.weapons[wid])` avant refill. |
 
-**Bugs P0 restants (non couverts cette vague) :** Toggle Reduce Motion (photosensibilité G1/R-5.1/P1/P2), Leaderboard UI, F-07 lazy-init audioCtx. Voir roadmap I.
+### K.2 — 2e vague P0 (commit `20a6a7a`, merge `56054f4`)
+
+| Bug | Sév. | Statut | Détail |
+|-----|------|--------|--------|
+| **Toggle Reduce Motion** (photosensibilité G1/R-5.1) | **Critique accessibilité** | **FIXÉ** | 4 effets >3 Hz désactivables : flicker lampes (~4.8 Hz), glitch écran (~6.7 Hz), screen shake, tremor. Bouton `btn-reduce-motion` dans pause-screen, persisté via `localStorage['wolfenstom3d.reduceMotion']`, respecte aussi `prefers-reduced-motion`. CSS désactive l'animation `#death-screen h1`. |
+| **Leaderboard UI** (F-19 partiel) | Haut | **FIXÉ** | `renderLeaderboard()` lit `localStorage['wolfenstom_scores']` (top 10), rend rank/score/level/kills/date. Bouton `btn-leaderboard` toggle panel dans le splash — les scores fantômes (sauvegardés mais jamais affichés) sont enfin visibles. |
+| **F-07** lazy-init audioCtx | Bas | **LAISSÉ (volontaire)** | Méta-vérif C7 : `new AudioContext()` ne crash pas (crée un contexte suspended, resumed au clic). Pas un bug réel, juste un fix de robustesse — non risqué pour préserver l'audio. |
+
+**État final : tous les P0 critiques sont traités et fusionnés sur main.** 14 commits non pushés sur origin.
 
 ---
 
