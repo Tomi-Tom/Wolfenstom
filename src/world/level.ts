@@ -17,17 +17,17 @@ import { getMap } from '../config/maps';
 import { camera, scene } from '../core/renderer';
 import {
   addFurnitureObstacle, clearEntities, clearGameTimeouts, furnitureObstacles,
-  player, registerDoor, world,
+  player, registerDoor, resetArenaState, world,
 } from '../core/state';
 import { CELL, type BiomeDef, type CurrentFloor } from '../core/types';
 import { randomInt } from '../core/utils';
+import { ceilingTexture, doorMat, exitMat, floorTexture, wallMat } from '../engine/textures';
 import {
-  SHARED_MATERIALS, SHARED_TEXTURES, ceilingTexture, doorMat, exitMat, floorTexture, wallMat,
-} from '../engine/textures';
+  SHARED_GEOMETRIES, SHARED_MATERIALS, SHARED_TEXTURES,
+} from '../core/sharedResources';
 import { clearDamageNumbers } from '../fx/damageNumbers';
 import { clearImpactDecals, forgetMuzzleLight } from '../fx/decals';
 import { spawnBiomeParticle } from '../fx/particles';
-import { resetArenaState } from '../gameplay/arena';
 import { spawnBarrel } from '../gameplay/barrels';
 import { spawnEnemy } from '../gameplay/enemies';
 import { spawnPickup } from '../gameplay/pickups';
@@ -53,7 +53,7 @@ export function clearLevel(): void {
   scene.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.geometry?.dispose();
+    if (mesh.geometry && !SHARED_GEOMETRIES.has(mesh.geometry)) mesh.geometry.dispose();
     const material = mesh.material as THREE.MeshLambertMaterial | undefined;
     if (!material || SHARED_MATERIALS.has(material)) return;
     if (material.map && !SHARED_TEXTURES.has(material.map)) material.map.dispose();

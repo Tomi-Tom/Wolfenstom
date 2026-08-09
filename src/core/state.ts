@@ -16,7 +16,7 @@
 
 import { CFG, WEAPONS } from '../config/constants';
 import type {
-  Barrel, Combo, CurrentFloor, Door, Enemy, FurnitureObstacle, Game,
+  ArenaState, Barrel, Combo, CurrentFloor, Door, Enemy, FurnitureObstacle, Game,
   GeneratedMap, Particle, Pickup, Player, Projectile,
 } from './types';
 
@@ -200,6 +200,31 @@ export function clearEntities(): void {
   furnitureObstacles.length = 0;
   furnitureGrid.clear();
   doorGrid.clear();
+}
+
+/* ---------- Arene ---------- */
+
+/**
+ * Salle-arene en cours. Vit ici plutot que dans le module d'arene : la mort du
+ * joueur, la fin de niveau et le retour au menu doivent pouvoir la remettre a
+ * plat sans que ces modules aient a dependre de la logique d'arene.
+ */
+export const arenaState: ArenaState = {
+  active: false,
+  roomIdx: -1,
+  wave: 0,
+  totalWaves: 0,
+  msgTimer: 0,
+  wavePending: false,
+};
+
+export function resetArenaState(): void {
+  arenaState.active = false;
+  arenaState.roomIdx = -1;
+  arenaState.wave = 0;
+  arenaState.totalWaves = 0;
+  arenaState.msgTimer = 0;
+  arenaState.wavePending = false;
 }
 
 /* ---------- Entrees ---------- */

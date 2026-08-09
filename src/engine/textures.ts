@@ -13,6 +13,7 @@
 import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { renderer } from '../core/renderer';
+import { shareMaterial, shareTexture } from '../core/sharedResources';
 
 type DrawFn = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -27,7 +28,7 @@ function createTexture(draw: DrawFn, size = 512): THREE.CanvasTexture {
   texture.wrapS = THREE.RepeatWrapping;
   texture.wrapT = THREE.RepeatWrapping;
   texture.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  return texture;
+  return shareTexture(texture);
 }
 
 /** Mur : appareillage de briques, conduite de cuivre horizontale et rivets. */
@@ -174,19 +175,10 @@ export const doorTexture = createTexture((ctx, w, h) => {
 
 /* ---------- Materiaux partages ---------- */
 
-export const wallMat = new THREE.MeshLambertMaterial({ map: wallTexture });
-export const doorMat = new THREE.MeshLambertMaterial({ map: doorTexture });
-export const exitMat = new THREE.MeshLambertMaterial({
+export const wallMat = shareMaterial(new THREE.MeshLambertMaterial({ map: wallTexture }));
+export const doorMat = shareMaterial(new THREE.MeshLambertMaterial({ map: doorTexture }));
+export const exitMat = shareMaterial(new THREE.MeshLambertMaterial({
   color: CFG.COLORS.brass,
   emissive: CFG.COLORS.brass,
   emissiveIntensity: 0.5,
-});
-
-/**
- * Ressources partagees entre niveaux. clearLevel les reconnait pour les
- * epargner : les liberer rendrait murs et portes invisibles au niveau suivant.
- */
-export const SHARED_MATERIALS: ReadonlySet<THREE.Material> = new Set([wallMat, doorMat, exitMat]);
-export const SHARED_TEXTURES: ReadonlySet<THREE.Texture> = new Set([
-  wallTexture, doorTexture, floorTexture, ceilingTexture,
-]);
+}));

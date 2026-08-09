@@ -149,42 +149,62 @@ Les fichiers compilés seront dans le dossier `dist/`.
 
 ```
 Wolfenstom3D/
-├── index.html            # Point d'entrée — UI complète (HUD, menus, écrans)
+├── index.html              # Markup de l'interface (HUD, menus, écrans)
 ├── src/
-│   ├── main.ts           # Coeur du jeu (~3900 lignes)
-│   │                       → Config, armes, biomes, rendu 3D, IA ennemie,
-│   │                         combat, particules, upgrades, boucle de jeu
-│   ├── mapgen.ts          # Générateur procédural de cartes (~700 lignes)
-│   │                       → Placement de salles, couloirs, portes, entités,
-│   │                         arènes, escaliers, multi-étages
-│   └── style.css          # Styles complets — thème steampunk cuivré
+│   ├── main.ts             # Amorçage (~40 lignes)
+│   ├── mapgen.ts           # Générateur procédural — module pur, testable
+│   ├── style.css           # Thème steampunk cuivré
+│   ├── config/             # Données pures : constantes, armes, ennemis,
+│   │                         biomes, niveaux dessinés à la main
+│   ├── core/               # État, types, rendu, DOM, stockage, préférences
+│   ├── engine/             # Textures procédurales, synthèse audio
+│   ├── world/              # Construction de niveau, collision, décor, menu
+│   ├── gameplay/           # Joueur, ennemis, objets, barils, portes, arènes
+│   ├── weapons/            # Modèles d'armes, vue subjective, tir
+│   ├── fx/                 # Particules, secousses, dégâts flottants, impacts
+│   ├── ui/                 # HUD, minicarte, journal de kills, bilans
+│   └── game/               # Boucle, états, entrées, boutons
+├── scripts/                # Outillage (vérification des en-têtes)
 ├── docs/
-│   └── superpowers/
-│       ├── plans/         # Notes de conception & planification
-│       └── specs/         # Spécifications techniques (IA ennemie, mapgen)
-├── dist/                  # Build de production
-├── package.json           # Dépendances & scripts npm
-├── tsconfig.json          # Configuration TypeScript
-└── vite.config.js         # Configuration Vite
+│   ├── ARCHITECTURE.md     # Organisation du code et points d'extension
+│   └── superpowers/        # Notes de conception et spécifications
+├── package.json
+├── tsconfig.json
+└── vite.config.js
 ```
 
 <br>
 
 ## 🧬 Architecture du code
 
-Le jeu est structuré en **sections clairement délimitées** dans `main.ts` :
+Le jeu est découpé en modules dont le graphe de dépendances est **sans cycle**,
+du plus stable au plus volatil :
 
 ```
-CONFIG → BIOMES → MAP DATA → GAME STATE → SCREEN SHAKE → COMBO SYSTEM
-→ THREE.JS SETUP → PROCEDURAL TEXTURES → MATERIALS → AUDIO ENGINE
-→ LEVEL BUILDER → ENEMIES → PICKUPS → EXPLOSIVE BARRELS → WEAPON RENDERING
-→ WEAPON SWAP UI → COLLISION DETECTION → PARTICLES → PROJECTILES → SHOOTING
-→ INPUT → DOOR INTERACTION → HUD → MINIMAP → ENEMY AI → EXIT CHECK
-→ UPGRADE SYSTEM → RUN STATS → KILL FEED → DAMAGE INDICATORS → MUZZLE LIGHT
-→ ARENA WAVE SYSTEM → LEVEL TRANSITIONS → GAME LOOP → MENU SCENE → GAME FLOW
+config → core → engine → world/collision → fx → gameplay → weapons
+       → world → ui → game → main
 ```
 
-Le **générateur de cartes** (`mapgen.ts`) est un module pur sans dépendances DOM/Three.js, exportant une interface propre pour produire des niveaux multi-étages avec salles, couloirs, portes et entités.
+Chaque point d'extension est **piloté par les données** : ajouter une arme, un
+ennemi, un biome, un objet, un son ou un décor revient à ajouter une entrée
+dans une table, sans toucher à la logique.
+
+👉 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** détaille l'organisation,
+la règle de gestion de l'état partagé et la marche à suivre pour chaque ajout.
+
+Le **générateur de cartes** (`mapgen.ts`) ne dépend ni du DOM ni de Three.js :
+il s'exécute hors navigateur (`npx vite-node`), ce qui le rend directement
+testable.
+
+<br>
+
+## 🔍 Vérifications
+
+```bash
+npm run typecheck       # Vérification des types
+npm run check:headers   # En-tête de chaque source
+npm run check           # Les deux, puis le build
+```
 
 <br>
 

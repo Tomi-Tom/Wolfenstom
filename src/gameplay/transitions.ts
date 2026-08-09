@@ -10,7 +10,9 @@
 
 import { CFG, MAX_LEVEL } from '../config/constants';
 import { DOM } from '../core/dom';
-import { clearGameTimeouts, game, gameTimeout, player, world } from '../core/state';
+import {
+  clearGameTimeouts, game, gameTimeout, player, resetArenaState, world,
+} from '../core/state';
 import { CELL } from '../core/types';
 import { formatTime } from '../core/utils';
 import { playSound } from '../engine/audio/sfx';
@@ -18,8 +20,8 @@ import { buildRunStats, saveHighScore } from '../ui/runStats';
 import { invalidateHUD } from '../ui/hud';
 import { showMessage } from '../ui/messages';
 import { buildWeaponModels, showOnly } from '../weapons/viewmodel';
+import { resetTransients } from '../game/transients';
 import { buildLevel } from '../world/level';
-import { resetArenaState } from './arena';
 
 /** Delai avant de pouvoir reprendre un escalier, pour eviter l'aller-retour. */
 const FLOOR_COOLDOWN = 1;
@@ -65,8 +67,6 @@ export function changeFloor(direction: 1 | -1): void {
   const target = world.currentFloor + direction;
   if (target < 0 || target >= data.numFloors) return;
 
-  world.floorTransitionCooldown = FLOOR_COOLDOWN;
-
   const carried = {
     health: player.health,
     weapons: [...player.weapons],
@@ -86,6 +86,15 @@ export function changeFloor(direction: 1 | -1): void {
   player.keys = carried.keys;
   player.currentWeapon = carried.currentWeapon;
   player.stamina = carried.stamina;
+
+  // Le nouvel etage est un contexte neuf : aucune esquive, secousse ou
+  // minuterie de l'etage precedent ne doit s'y prolonger.
+  resetTransients();
+
+  // Le delai de garde se pose APRES la remise a plat, qui l'effacerait
+  // sinon. Sans lui, le joueur arrive sur l'escalier reciproque, la case est
+  // testee des l'image suivante et il repart aussitot d'ou il vient.
+  world.floorTransitionCooldown = FLOOR_COOLDOWN;
 
   // Arrivee sur l'escalier correspondant de l'etage atteint.
   const map = data.floors[target];

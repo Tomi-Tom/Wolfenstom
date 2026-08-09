@@ -12,12 +12,11 @@ import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
 import { playSound } from '../engine/audio/sfx';
 import { stopAmbient } from '../engine/audio/ambient';
-import { clearGameTimeouts, game, inputKeys, player } from '../core/state';
+import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../core/state';
 import { triggerShake } from '../fx/shake';
 import { showDamageDirection } from '../ui/damageIndicators';
 import { buildRunStats, saveHighScore } from '../ui/runStats';
 import { moveWithCollision } from '../world/collision';
-import { resetArenaState } from './arena';
 import { cleanupWeaponSwap, isSwapping } from './weaponSwap';
 
 /** Cadence des pas, a l'arret de course puis en sprint. */

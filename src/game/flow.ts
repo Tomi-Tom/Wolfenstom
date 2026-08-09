@@ -15,18 +15,16 @@ import { getBiome } from '../config/biomes';
 import { CFG, ORIG_CFG, ORIG_WEAPONS, WEAPONS } from '../config/constants';
 import { DOM, hideAllScreens } from '../core/dom';
 import {
-  clearGameTimeouts, game, player, resetCombo, resetGame, resetInputState, resetPlayer, world,
+  clearGameTimeouts, game, player, resetArenaState, resetCombo, resetGame, resetInputState,
+  resetPlayer, world,
 } from '../core/state';
 import { startAmbient, stopAmbient } from '../engine/audio/ambient';
 import { resumeAudio } from '../engine/audio/engine';
-import { resetShake } from '../fx/shake';
-import { resetArenaState } from '../gameplay/arena';
-import { resetPlayerTransients } from '../gameplay/player';
 import { fadeTransition } from '../gameplay/transitions';
 import { showUpgradeScreen } from '../gameplay/upgrades';
-import { invalidateHUD, resetHitMarker } from '../ui/hud';
-import { resetMessages } from '../ui/messages';
-import { buildWeaponModels, resetWeaponView, showOnly, switchWeapon } from '../weapons/viewmodel';
+import { resetTransients } from './transients';
+import { invalidateHUD } from '../ui/hud';
+import { buildWeaponModels, showOnly, switchWeapon } from '../weapons/viewmodel';
 import { buildLevel } from '../world/level';
 import { buildMenuScene } from '../world/menuScene';
 
@@ -37,22 +35,6 @@ const POINTER_GRACE = 1;
 function grabPointer(): void {
   world.pointerLockGrace = POINTER_GRACE;
   DOM.canvas.requestPointerLock();
-}
-
-/**
- * Remet a zero tout ce qui ne doit pas franchir une frontiere d'etat :
- * esquive en cours, tir a demi arme, secousse, message affiche.
- */
-export function resetTransients(): void {
-  resetPlayerTransients();
-  resetShake();
-  resetMessages();
-  resetHitMarker();
-  resetWeaponView();
-  world.pointerLockGrace = 0;
-  world.floorTransitionCooldown = 0;
-  world.pendingWeaponSwap = null;
-  invalidateHUD();
 }
 
 /** Prepare une partie neuve. */

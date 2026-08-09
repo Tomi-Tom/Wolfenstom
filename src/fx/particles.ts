@@ -14,6 +14,7 @@
 import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { scene } from '../core/renderer';
+import { shareGeometry } from '../core/sharedResources';
 import { particles, world } from '../core/state';
 import { randomRange } from '../core/utils';
 import type { Particle } from '../core/types';
@@ -29,7 +30,7 @@ const BURST_GRAVITY = 5;
  * mise a l'echelle du mesh. Une explosion de baril generait sinon cinquante
  * geometries et autant d'envois vers la carte graphique en une seule image.
  */
-const BURST_GEOMETRY = new THREE.SphereGeometry(1, 4, 4);
+const BURST_GEOMETRY = shareGeometry(new THREE.SphereGeometry(1, 4, 4));
 
 /* ---------- Registre des ambiances ---------- */
 

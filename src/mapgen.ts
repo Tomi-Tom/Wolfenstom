@@ -1,5 +1,16 @@
-// ── Procedural Map Generator for Wolfenstom 3D ──
-// Pure ES module — no DOM, no Three.js
+/* ************************************************************************** */
+/*                                                                            */
+/*   WOLFENSTOM 3D                                                mapgen.ts   */
+/*                                                                            */
+/*   Generateur procedural de niveaux : salles, couloirs, portes, escaliers,  */
+/*   secrets et placement des entites.                                        */
+/*                                                                            */
+/*   Module pur — ni DOM ni Three.js — donc executable et testable hors du    */
+/*   navigateur (npx vite-node).                                              */
+/*                                                                            */
+/*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
+/*                                                                            */
+/* ************************************************************************** */
 
 /* ---------- Interfaces ---------- */
 export interface Room {

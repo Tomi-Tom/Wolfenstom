@@ -11,8 +11,10 @@
 
 import { CFG } from '../config/constants';
 import { playSound } from '../engine/audio/sfx';
-import { enemies, furnitureObstacles, game, gameTimeout, player, world } from '../core/state';
-import type { ArenaState, Room } from '../core/types';
+import {
+  arenaState, enemies, furnitureObstacles, game, gameTimeout, player, world,
+} from '../core/state';
+import type { Room } from '../core/types';
 import { triggerShake } from '../fx/shake';
 import { showMessage } from '../ui/messages';
 import { spawnEnemy } from './enemies';
@@ -20,25 +22,6 @@ import { spawnPickup } from './pickups';
 
 /** Delai entre la fin d'une vague et l'apparition de la suivante. */
 const WAVE_DELAY_MS = 1500;
-
-export const arenaState: ArenaState = {
-  active: false,
-  roomIdx: -1,
-  wave: 0,
-  totalWaves: 0,
-  msgTimer: 0,
-  wavePending: false,
-};
-
-/** Remet l'arene a plat : changement de niveau, mort, retour au menu. */
-export function resetArenaState(): void {
-  arenaState.active = false;
-  arenaState.roomIdx = -1;
-  arenaState.wave = 0;
-  arenaState.totalWaves = 0;
-  arenaState.msgTimer = 0;
-  arenaState.wavePending = false;
-}
 
 /** Ecarte une position des meubles environnants pour ne rien faire apparaitre dedans. */
 function nudgeFromFurniture(x: number, z: number): { x: number; z: number } {

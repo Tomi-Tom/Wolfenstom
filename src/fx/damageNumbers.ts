@@ -33,18 +33,33 @@ const workCanvas = document.createElement('canvas');
 workCanvas.width = 256;
 workCanvas.height = 64;
 
+/**
+ * Vide le cache des textures dont plus aucun chiffre affiche ne se sert.
+ * Liberer une texture encore montee laisserait un sprite blanc a l'ecran, ce
+ * qui arrive des que les degats changent souvent (ameliorations, tirs a la
+ * tete) et font tourner les libelles.
+ */
+function purgeCache(): void {
+  const inUse = new Set<THREE.Texture>();
+  for (const entry of active) {
+    const map = entry.sprite.material.map;
+    if (map) inUse.add(map);
+  }
+
+  for (const [key, texture] of textureCache) {
+    if (inUse.has(texture)) continue;
+    texture.dispose();
+    textureCache.delete(key);
+    if (textureCache.size <= MAX_CACHED / 2) return;
+  }
+}
+
 function renderTexture(text: string, headshot: boolean): THREE.CanvasTexture {
   const key = `${headshot ? 'h' : 'b'}:${text}`;
   const cached = textureCache.get(key);
   if (cached) return cached;
 
-  if (textureCache.size >= MAX_CACHED) {
-    for (const [k, tex] of textureCache) {
-      tex.dispose();
-      textureCache.delete(k);
-      if (textureCache.size < MAX_CACHED / 2) break;
-    }
-  }
+  if (textureCache.size >= MAX_CACHED) purgeCache();
 
   const ctx = workCanvas.getContext('2d')!;
   ctx.clearRect(0, 0, workCanvas.width, workCanvas.height);
