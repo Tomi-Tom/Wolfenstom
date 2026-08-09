@@ -58,12 +58,12 @@ const ORIG_CFG = { ...CFG };
 // SECTION: BIOMES
 // ═══════════════════════════════════════════
 const BIOMES = [
-  { name: 'Foundry', fog: 0x0a0402, ambient: 0x9a5a28, ambientI: 0.9, lamp: 0xe8a030, wallTint: '#1e1610', floorTint: '#15100a' },
-  { name: 'Laboratory', fog: 0x020408, ambient: 0x4a6a9a, ambientI: 1.0, lamp: 0x5588cc, wallTint: '#101820', floorTint: '#0a1018' },
-  { name: 'Catacombs', fog: 0x040802, ambient: 0x4a8a3a, ambientI: 0.7, lamp: 0x44aa44, wallTint: '#121a10', floorTint: '#0a120a' },
-  { name: 'Void', fog: 0x060208, ambient: 0x6a3a8a, ambientI: 0.8, lamp: 0x8844cc, wallTint: '#14101a', floorTint: '#0c0a14' },
-  { name: 'Inferno', fog: 0x0a0200, ambient: 0xaa4420, ambientI: 1.1, lamp: 0xff6622, wallTint: '#1a0e08', floorTint: '#120a06' },
-  { name: 'Abyss', fog: 0x020202, ambient: 0x505050, ambientI: 0.5, lamp: 0x888888, wallTint: '#101010', floorTint: '#0a0a0a' },
+  { name: 'Foundry', fog: 0x0a0402, ambient: 0x9a5a28, ambientI: 0.9, lamp: 0xe8a030, wallTint: '#1e1610', floorTint: '#15100a', fogDensity: 0.030 },
+  { name: 'Laboratory', fog: 0x020408, ambient: 0x4a6a9a, ambientI: 1.0, lamp: 0x5588cc, wallTint: '#101820', floorTint: '#0a1018', fogDensity: 0.022 },
+  { name: 'Catacombs', fog: 0x040802, ambient: 0x4a8a3a, ambientI: 0.7, lamp: 0x44aa44, wallTint: '#121a10', floorTint: '#0a120a', fogDensity: 0.028 },
+  { name: 'Void', fog: 0x060208, ambient: 0x6a3a8a, ambientI: 0.8, lamp: 0x8844cc, wallTint: '#14101a', floorTint: '#0c0a14', fogDensity: 0.038 },
+  { name: 'Inferno', fog: 0x0a0200, ambient: 0xaa4420, ambientI: 1.1, lamp: 0xff6622, wallTint: '#1a0e08', floorTint: '#120a06', fogDensity: 0.035 },
+  { name: 'Abyss', fog: 0x020202, ambient: 0x505050, ambientI: 0.5, lamp: 0x888888, wallTint: '#101010', floorTint: '#0a0a0a', fogDensity: 0.045 },
 ];
 
 function getBiome(level) {
@@ -181,6 +181,11 @@ const player = {
 // SECTION: SCREEN SHAKE
 // ═══════════════════════════════════════════
 let screenShake = { intensity: 0, duration: 0, timer: 0 };
+// V5: low-pass-smoothed tremor targets so the camera shake breathes at ~3Hz
+// instead of re-rolling white noise every frame (60Hz jitter). The smoothed
+// tremX/tremY chase these targets via a lerp, and the targets are re-rolled on
+// a throttle (tremRetimer), giving a calmer, less nervous shake.
+let tremTargetX = 0, tremTargetY = 0, tremRetimer = 0;
 
 // Reduce Motion: disables the horror tremor, screen shake, lamp flicker,
 // blackouts, and the death-screen glitch animation. These effects flash/
@@ -1005,16 +1010,25 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
 
   // Apply biome
   const biome = getBiome(levelIdx);
-  scene.fog = new THREE.FogExp2(biome.fog, CFG.FOG_DENSITY);
+  // V5: per-biome fog density (Abyss opaque, Laboratory clear) instead of a
+  // constant CFG.FOG_DENSITY for every biome.
+  scene.fog = new THREE.FogExp2(biome.fog, biome.fogDensity);
   scene.background = new THREE.Color(biome.fog);
   scene.add(new THREE.AmbientLight(biome.ambient, biome.ambientI));
+  // V5: apply the biome tints (wallTint/floorTint) — these were defined in BIOMES
+  // but never used, so every biome shared the same neutral wall/floor/ceiling
+  // textures and only the lighting differed. Cloning wallMat with a tinted .color
+  // (MeshLambertMaterial multiplies map*color) gives 6 distinct palettes.
+  const wallMatBiome = wallMat.clone();
+  wallMatBiome.color = new THREE.Color(biome.wallTint);
+  const ceilTint = new THREE.Color(biome.floorTint);
 
   // Floor
   const floorGeo = new THREE.PlaneGeometry(W * T, H * T);
   floorGeo.rotateX(-Math.PI / 2);
   const floorTex = floorTexture.clone();
   floorTex.repeat.set(W * 2, H * 2); floorTex.needsUpdate = true;
-  const floor = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: floorTex }));
+  const floor = new THREE.Mesh(floorGeo, new THREE.MeshLambertMaterial({ map: floorTex, color: new THREE.Color(biome.floorTint) }));
   floor.position.set(W * T / 2, 0, H * T / 2);
   scene.add(floor);
 
@@ -1023,7 +1037,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
   ceilGeo.rotateX(Math.PI / 2);
   const ceilTex = ceilingTexture.clone();
   ceilTex.repeat.set(W * 2, H * 2); ceilTex.needsUpdate = true;
-  const ceil = new THREE.Mesh(ceilGeo, new THREE.MeshLambertMaterial({ map: ceilTex }));
+  const ceil = new THREE.Mesh(ceilGeo, new THREE.MeshLambertMaterial({ map: ceilTex, color: ceilTint }));
   ceil.position.set(W * T / 2, T, H * T / 2);
   scene.add(ceil);
 
@@ -1037,7 +1051,7 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
       const wz = y * T + T / 2;
 
       if (cell === 1) {
-        const wall = new THREE.Mesh(wallGeo, wallMat);
+        const wall = new THREE.Mesh(wallGeo, wallMatBiome);
         wall.position.set(wx, T / 2, wz);
         scene.add(wall);
         wallMeshes.push(wall);
@@ -1087,13 +1101,92 @@ function buildLevel(levelIdx: number, floorIdx?: number) {
         scene.add(stairLight);
       } else if (cell === 7) {
         // Secret wall — looks like normal wall but slightly different (one rivet missing)
-        const secretWall = new THREE.Mesh(wallGeo, wallMat.clone());
+        const secretWall = new THREE.Mesh(wallGeo, wallMatBiome.clone());
         secretWall.position.set(wx, T / 2, wz);
         scene.add(secretWall);
         wallMeshes.push(secretWall);
         doors.push({ mesh: secretWall, x, y, locked: false, open: false, openTimer: 0, origY: T / 2, secret: true });
       }
     }
+  }
+
+  // V5: corner decor — interior corners (empty tile with 2 orthogonal wall
+  // neighbours forming an angle) get a vertical brass pipe or a dark I-beam
+  // pillar. Gives flat corridors 3D structure without blocking movement (decor
+  // sits flush against the corner). ~33% of corners + 1 pillar per big room.
+  const cornerDecorGroup = new THREE.Group();
+  const brassPipeMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass });
+  const jointMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper });
+  const ibeamMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+  const pipeGeo = new THREE.CylinderGeometry(0.06, 0.06, T, 8);
+  const jointGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.06, 6);
+  const ibeamGeo = new THREE.BoxGeometry(0.15, T, 0.15);
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      if (map.grid[y * W + x] !== 0) continue;
+      const N = map.grid[(y - 1) * W + x] === 1;
+      const S = map.grid[(y + 1) * W + x] === 1;
+      const E = map.grid[y * W + (x + 1)] === 1;
+      const Wd = map.grid[y * W + (x - 1)] === 1;
+      // Find corner offset toward the two forming walls (if any)
+      let cx = 0, cz = 0, isCorner = false;
+      if (N && E) { cx = 0.42; cz = -0.42; isCorner = true; }
+      else if (N && Wd) { cx = -0.42; cz = -0.42; isCorner = true; }
+      else if (S && E) { cx = 0.42; cz = 0.42; isCorner = true; }
+      else if (S && Wd) { cx = -0.42; cz = 0.42; isCorner = true; }
+      if (!isCorner) continue;
+      if (Math.random() > 0.33) continue;
+      const px = x * T + T / 2 + cx * T;
+      const pz = y * T + T / 2 + cz * T;
+      // Brass pipe + joints every 0.5 units
+      const pipe = new THREE.Mesh(pipeGeo, brassPipeMat);
+      pipe.position.set(px, T / 2, pz);
+      cornerDecorGroup.add(pipe);
+      for (let jy = 0.25; jy < T; jy += 0.5) {
+        const joint = new THREE.Mesh(jointGeo, jointMat);
+        joint.position.set(px, jy, pz);
+        cornerDecorGroup.add(joint);
+      }
+    }
+  }
+  // One I-beam pillar per big room (w>5 && h>5) for structural weight
+  (currentMap._rooms || []).forEach((r: any) => {
+    if (!r || r.w <= 5 || r.h <= 5) return;
+    const px = (r.x + r.w * 0.5) * T;
+    const pz = (r.y + r.h * 0.5) * T;
+    const beam = new THREE.Mesh(ibeamGeo, ibeamMat);
+    beam.position.set(px, T / 2, pz);
+    cornerDecorGroup.add(beam);
+  });
+  scene.add(cornerDecorGroup);
+
+  // V5: ceiling vents — 3-5 per level, emitting downward steam wisps for ambient
+  // steampunk atmosphere (the genre's signature vapor). Reuses the pipe_steam
+  // particle mechanic with a new `vent_steam` subtype (drifts DOWN from ceiling).
+  const ventCount = 3 + Math.floor(Math.random() * 3);
+  const ventGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 8);
+  const ventMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+  const steamMat = new THREE.MeshBasicMaterial({ color: 0xeeddcc, transparent: true, opacity: 0.18 });
+  const steamGeo = new THREE.SphereGeometry(0.07, 4, 4);
+  let ventsPlaced = 0;
+  for (let attempts = 0; attempts < 40 && ventsPlaced < ventCount; attempts++) {
+    const x = 1 + Math.floor(Math.random() * (W - 2));
+    const y = 1 + Math.floor(Math.random() * (H - 2));
+    if (map.grid[y * W + x] !== 0) continue;
+    const px = x * T + T / 2;
+    const pz = y * T + T / 2;
+    const vent = new THREE.Mesh(ventGeo, ventMat);
+    vent.position.set(px, T - 0.05, pz);
+    scene.add(vent);
+    const wisp = new THREE.Mesh(steamGeo, steamMat.clone());
+    wisp.position.set(px, T - 0.1, pz);
+    scene.add(wisp);
+    particles.push({
+      mesh: wisp, type: 'ambient', subtype: 'vent_steam',
+      vx: (Math.random() - 0.5) * 0.02, vy: -0.05, vz: (Math.random() - 0.5) * 0.02,
+      life: Infinity, baseY: T - 0.1
+    });
+    ventsPlaced++;
   }
 
   // Gas lamps
@@ -2131,7 +2224,7 @@ function explodeBarrel(barrel) {
   barrel.exploded = true;
   scene.remove(barrel.mesh);
   playSound('cannon');
-  triggerShake(0.06, 0.5);
+  triggerShake(0.04, 0.7); // V5: softer/longer barrel shake
   // Visual explosion — bigger
   spawnParticles(barrel.x, 1.5, barrel.z, 30, CFG.COLORS.ember, 7, 1.2);
   spawnParticles(barrel.x, 0.8, barrel.z, 15, 0xffaa00, 5, 1.0);
@@ -2747,7 +2840,7 @@ function killEnemy(enemy) {
   game.kills++;
   playSound('enemy_death');
   spawnDeathEffect(enemy.x, enemy.z);
-  triggerShake(0.015, 0.2);
+  triggerShake(0.01, 0.35); // V5: softer/longer kill shake
   const etName = ENEMY_TYPES[enemy.subtype].name;
   const hs = enemy._lastHitWasHeadshot;
   addKillFeedEntry((hs ? 'HEADSHOT ' : '') + etName + ' +' + pts, hs);
@@ -3350,6 +3443,17 @@ function updateParticles(dt) {
           p.mesh.position.y = p.baseY || 0;
           (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.15;
         }
+      } else if (p.subtype === 'vent_steam') {
+        // V5: ceiling-vent vapor — drifts DOWN, fades, resets at the ceiling.
+        p.mesh.position.x += (p.vx || 0) * dt;
+        p.mesh.position.y += p.vy * dt;
+        p.mesh.position.z += (p.vz || 0) * dt;
+        const drop = (p.baseY || 0) - p.mesh.position.y;
+        (p.mesh.material as THREE.MeshBasicMaterial).opacity = Math.max(0, 0.18 - drop * 0.25);
+        if (drop > 0.6) {
+          p.mesh.position.y = p.baseY || 0;
+          (p.mesh.material as THREE.MeshBasicMaterial).opacity = 0.18;
+        }
       } else {
         // Default dust: gentle upward drift
         p.mesh.position.y += p.vy * dt;
@@ -3685,7 +3789,7 @@ function startArena(room, idx) {
   arenaState.msgTimer = 2;
   playSound('door');
   showMessage('ARENA LOCKED — SURVIVE');
-  triggerShake(0.02, 0.3);
+  triggerShake(0.015, 0.4); // V5: softer/longer arena-entry shake
   spawnArenaWave(room);
 }
 
@@ -3740,7 +3844,7 @@ function updateArena(dt) {
       room._arenaCleared = true;
       showMessage('ARENA CLEARED');
       playSound('pickup');
-      triggerShake(0.01, 0.2);
+      triggerShake(0.008, 0.3); // V5: softer/longer arena-clear shake
       // Drop bonus loot
       const cx = room.cx * T, cy = room.cy * T;
       spawnPickup('health', cx - T, cy);
@@ -3805,7 +3909,7 @@ function update(dt) {
     player.dashTimer = 0.15;
     player.dashCooldown = 1.5 * (game.dashCdMult || 1);
     player.stamina -= 20;
-    triggerShake(0.01, 0.1);
+    triggerShake(0.006, 0.15); // V5: softer/longer dash shake
     playSound('footstep');
   }
   if (player.dashTimer > 0) {
@@ -3858,18 +3962,32 @@ function update(dt) {
   // both flash above 3 Hz and are unsafe for photosensitive players.
   let tremX = 0, tremY = 0;
   if (!reduceMotion) {
-    // Subtle horror tremor — always present, stronger at low health
-    const fearFactor = 1 + (1 - player.health / CFG.MAX_HEALTH) * 3;
-    tremX = (Math.random() - 0.5) * 0.003 * fearFactor;
-    tremY = (Math.random() - 0.5) * 0.003 * fearFactor;
-    // Screen shake overlay
+    // V5: horror tremor + screen shake are now low-pass-smoothed. Instead of
+    // re-rolling white noise at 60Hz (visually nervous, can exceed 3Hz), we
+    // re-roll a TARGET every ~80ms (horror) / ~50ms (shake) and lerp the actual
+    // tremor toward it — the camera breathes at ~3-12Hz instead of jittering,
+    // and amplitudes/fearFactor are reduced for a calmer feel.
+    tremRetimer -= dt;
+    if (tremRetimer <= 0) {
+      tremRetimer = 0.08;
+      const fearFactor = 1 + (1 - player.health / CFG.MAX_HEALTH) * 2;
+      tremTargetX = (Math.random() - 0.5) * 0.0018 * fearFactor;
+      tremTargetY = (Math.random() - 0.5) * 0.0018 * fearFactor;
+      // Screen shake contribution to the target (exponential decay, not linear)
+      if (screenShake.timer > 0) {
+        const shakePct = screenShake.timer / screenShake.duration;
+        const shakeAmt = screenShake.intensity * Math.exp(-3 * (1 - shakePct));
+        tremTargetX += (Math.random() - 0.5) * shakeAmt;
+        tremTargetY += (Math.random() - 0.5) * shakeAmt;
+      }
+    }
+    // Smooth (lerp) toward the target — a low-pass at ~3Hz
+    const k = 1 - Math.exp(-dt * 18);
+    tremX += (tremTargetX - tremX) * k;
+    tremY += (tremTargetY - tremY) * k;
     if (screenShake.timer > 0) {
       screenShake.timer -= dt;
-      const shakePct = screenShake.timer / screenShake.duration;
-      const shakeAmt = screenShake.intensity * shakePct;
-      tremX += (Math.random() - 0.5) * shakeAmt;
-      tremY += (Math.random() - 0.5) * shakeAmt;
-      if (screenShake.timer <= 0) { screenShake.intensity = 0; screenShake.duration = 0; }
+      if (screenShake.timer <= 0) { screenShake.intensity = 0; screenShake.duration = 0; tremTargetX = 0; tremTargetY = 0; }
     }
   }
   camera.position.set(player.x, CFG.PLAYER_HEIGHT + cameraBobY, player.y);
@@ -3889,9 +4007,12 @@ function update(dt) {
       return;
     }
     if (behavior === 'flicker') {
-      // Rapid erratic flickering — on/off rapidly
-      const on = Math.sin(t * 30 + i * 7) > 0 && Math.random() > 0.25;
-      l.intensity = on ? 50 + Math.random() * 30 : 0;
+      // V5: was a hard on/off strobe (sin(t*30)+random ~5-60Hz) — a photosensitivity
+      // hazard and visually aggressive. Now a slow ~0.95Hz sine breathing with a
+      // gentle multiplicative modulation so the lamp dims/swells erratically but
+      // smoothly instead of cutting to 0. Stays well under the 3Hz threshold.
+      const base = 30 + Math.sin(t * 6 + i * 7) * 25;
+      l.intensity = base * (0.7 + Math.random() * 0.3);
       return;
     }
     if (behavior === 'pulse') {
@@ -3979,16 +4100,19 @@ function update(dt) {
   });
   // Flickering screens
   wallDecorScreens.forEach(s => {
-    // V4-8: the screen flicker (opacity 0.3-0.7, timer 0.05-0.2s) can exceed 3 Hz
-    // and is a photosensitivity hazard — freeze at a steady opacity in reduce motion.
+    // V4-8: the screen flicker can exceed 3 Hz and is a photosensitivity hazard —
+    // freeze at a steady opacity in reduce motion.
     if (reduceMotion) { (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9; return; }
+    // V5: slowed the flicker from 5-20Hz (timer 0.05-0.2s) to ~1.1-2.5Hz
+    // (timer 0.4-0.9s), with a shallower opacity dip and half the trigger proba,
+    // so screens blink atmospherically rather than strobing.
     if ((s as any)._flickerTimer > 0) {
       (s as any)._flickerTimer -= dt;
       if ((s as any)._flickerTimer <= 0) (s.face.material as THREE.MeshBasicMaterial).opacity = 0.9;
-    } else if (Math.random() < 0.02) {
-      (s.face.material as THREE.MeshBasicMaterial).opacity = 0.3 + Math.random() * 0.4;
+    } else if (Math.random() < 0.01) {
+      (s.face.material as THREE.MeshBasicMaterial).opacity = 0.6 + Math.random() * 0.3;
       s.line.position.y += (Math.random() - 0.5) * s.height * 0.8;
-      (s as any)._flickerTimer = 0.05 + Math.random() * 0.15;
+      (s as any)._flickerTimer = 0.4 + Math.random() * 0.5;
     }
   });
   checkArenaEntry();

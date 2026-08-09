@@ -524,14 +524,16 @@ body.in-game #game-canvas {
   font-size: 4rem;
   color: var(--ember);
   text-shadow: 0 0 40px rgba(255,107,26,0.6);
-  animation: glitch 0.3s steps(2) infinite;
+  /* V5: slowed from 0.3s (6.7Hz) to 1.2s (1.7Hz) and halved the amplitude so the
+     glitch stays unsettling without strobing above the 3Hz photosensitive limit. */
+  animation: glitch 1.2s steps(2) infinite;
 }
 
 @keyframes glitch {
   0% { transform: translate(0); }
-  25% { transform: translate(-2px, 1px); }
-  50% { transform: translate(2px, -1px); }
-  75% { transform: translate(-1px, 2px); }
+  25% { transform: translate(-1px, 1px); }
+  50% { transform: translate(1px, -1px); }
+  75% { transform: translate(-1px, 1px); }
   100% { transform: translate(0); }
 }
 
