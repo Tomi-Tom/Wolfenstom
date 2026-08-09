@@ -170,7 +170,7 @@ function connectRooms(grid: number[], W: number, H: number, rooms: Room[]): void
   placeDoors(grid, W, H, rooms);
 }
 
-function carveCorridor(grid: number[], W: number, H: number, x1: number, y1: number, x2: number, y2: number): void {
+function carveCorridor(grid: number[], W: number, _H: number, x1: number, y1: number, x2: number, y2: number): void {
   // L-shaped: randomly horizontal-first or vertical-first
   let cx: number = x1, cy: number = y1;
   if (Math.random() < 0.5) {
@@ -382,7 +382,7 @@ function findChokepointBetween(grid: number[], W: number, H: number, roomA: Room
 }
 
 /* ---------- Pass 5: Entity Placement ---------- */
-function placeEntities(grid: number[], W: number, H: number, rooms: Room[], level: number, spawnIdx: number, weaponsDropped: number[]): MapEntity[] {
+function placeEntities(grid: number[], W: number, H: number, rooms: Room[], level: number, _spawnIdx: number, weaponsDropped: number[]): MapEntity[] {
   const entities: MapEntity[] = [];
   const placed: { x: number; y: number }[] = [];
 

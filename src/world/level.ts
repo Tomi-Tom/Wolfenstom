@@ -37,7 +37,7 @@ import { initMinimap } from '../ui/minimap';
 import { clearAnimatedDecor } from './animatedDecor';
 import { pickFurniture } from './decor/furniture';
 import { buildGroundDecor } from './decor/groundFx';
-import { clearLamps, placeLamps } from './decor/lamps';
+import { clearLamps, placeLamps, resetBlackout } from './decor/lamps';
 import { buildStructuralDecor } from './decor/structure';
 import { WALL_PROPS } from './decor/wallProps';
 
@@ -53,6 +53,9 @@ export function clearLevel(): void {
   scene.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
+    // Un maillage instancie detient en plus son tampon de matrices.
+    const instanced = child as THREE.InstancedMesh;
+    if (instanced.isInstancedMesh) instanced.dispose();
     if (mesh.geometry && !SHARED_GEOMETRIES.has(mesh.geometry)) mesh.geometry.dispose();
     const material = mesh.material as THREE.MeshLambertMaterial | undefined;
     if (!material || SHARED_MATERIALS.has(material)) return;
@@ -63,6 +66,7 @@ export function clearLevel(): void {
 
   clearEntities();
   clearLamps();
+  resetBlackout();
   clearAnimatedDecor();
   clearImpactDecals();
   clearDamageNumbers();
@@ -136,28 +140,48 @@ function isWallExposed(map: CurrentFloor, x: number, y: number): boolean {
   return false;
 }
 
+/** Matrice de travail, reutilisee pour positionner chaque instance de mur. */
+const wallMatrix = new THREE.Matrix4();
+
 /** Construit murs, portes, sortie, escaliers et passages secrets. */
 function buildGeometry(map: CurrentFloor, wallMaterial: THREE.MeshLambertMaterial): void {
   const T = CFG.TILE;
   const wallGeo = new THREE.BoxGeometry(T, T, T);
 
+  // Les murs visibles sont tous identiques : meme cube, meme materiau, seule
+  // leur position change. Un maillage instancie les rend en un seul appel au
+  // lieu de plusieurs milliers.
+  const wallPositions: [number, number][] = [];
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      if (map.grid[y * map.width + x] !== CELL.WALL) continue;
+      if (!isWallExposed(map, x, y)) continue;
+      wallPositions.push([x * T + T / 2, y * T + T / 2]);
+    }
+  }
+
+  if (wallPositions.length > 0) {
+    const walls = new THREE.InstancedMesh(wallGeo, wallMaterial, wallPositions.length);
+    wallPositions.forEach(([wx, wz], i) => {
+      wallMatrix.makeTranslation(wx, T / 2, wz);
+      walls.setMatrixAt(i, wallMatrix);
+    });
+    walls.instanceMatrix.needsUpdate = true;
+    // Aucune instance ne bouge ensuite.
+    walls.matrixAutoUpdate = false;
+    walls.updateMatrix();
+    scene.add(walls);
+  }
+
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       const cell = map.grid[y * map.width + x];
-      if (cell === CELL.EMPTY) continue;
+      if (cell === CELL.EMPTY || cell === CELL.WALL) continue;
 
       const wx = x * T + T / 2;
       const wz = y * T + T / 2;
 
-      if (cell === CELL.WALL) {
-        if (!isWallExposed(map, x, y)) continue;
-        const wall = new THREE.Mesh(wallGeo, wallMaterial);
-        wall.position.set(wx, T / 2, wz);
-        // Un mur ne bouge jamais : sa matrice est calculee une fois pour toutes.
-        wall.matrixAutoUpdate = false;
-        wall.updateMatrix();
-        scene.add(wall);
-      } else if (cell === CELL.DOOR || cell === CELL.LOCKED_DOOR) {
+      if (cell === CELL.DOOR || cell === CELL.LOCKED_DOOR) {
         const door = new THREE.Mesh(wallGeo, doorMat);
         door.position.set(wx, T / 2, wz);
         scene.add(door);

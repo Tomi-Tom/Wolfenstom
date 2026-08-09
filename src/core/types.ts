@@ -155,7 +155,7 @@ export interface Pickup {
   mesh: THREE.Group;
   type: PickupType;
   /** Charge utile optionnelle : index d'arme pour les pickups de type weapon. */
-  extra?: number;
+  extra?: number | undefined;
   x: number;
   z: number;
   bobPhase: number;

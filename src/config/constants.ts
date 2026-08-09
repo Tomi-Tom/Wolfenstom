@@ -87,7 +87,15 @@ export const CFG = {
   ARENA_MAX_WAVES: 4,
 
   /* -- Plafonds de performance -- */
-  MAX_LAMPS: 20,
+  /**
+   * Densite d'eclairage : une lampe pour ce nombre de cases praticables.
+   * Le cout graphique ne depend plus du nombre de lampes (seules les plus
+   * proches sont allumees), donc une grande carte peut en porter davantage
+   * au lieu d'etre plongee dans le noir.
+   */
+  LAMP_PER_TILES: 40,
+  MIN_LAMPS: 20,
+  MAX_LAMPS: 150,
   MAX_DECALS: 30,
   MAX_KILL_FEED: 5,
 
