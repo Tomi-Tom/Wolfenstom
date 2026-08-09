@@ -144,18 +144,32 @@ ni arène, et il est forcément mono-étage.
 ## Vérifications
 
 ```bash
-npm run typecheck     # tsc --noEmit
+npm run typecheck     # tsc --noEmit, en mode strict
 npm run check:headers # bandeau d'en-tête de chaque source
+npm run check:mapgen  # génération de niveaux, hors navigateur
 npm run build         # build de production
-npm run check         # les trois
+npm run check         # les quatre
 ```
+
+### Tester la génération
 
 `src/mapgen.ts` ne dépend ni du DOM ni de Three.js : il s'exécute hors
-navigateur, ce qui permet de tester la génération de cartes directement.
+navigateur. C'est la seule partie du jeu où un bug peut rendre une partie
+entière injouable sans qu'aucune erreur ne s'affiche — d'où `check:mapgen`,
+qui vérifie notamment qu'un étage non final porte toujours son escalier.
 
-```bash
-npx vite-node mon-script.ts   # importe ./src/mapgen et inspecte les grilles
+La génération est **reproductible** :
+
+```ts
+import { generateMap, setMapSeed } from './src/mapgen';
+
+setMapSeed(12345);            // même graine → même carte, à l'identique
+const map = generateMap(20, []);
+setMapSeed(null);             // retour à l'aléatoire du système
 ```
+
+Fixer une graine permet de rejouer un bug de génération autant de fois que
+nécessaire, et d'écrire des vérifications stables.
 
 ### Inspecter une partie en cours
 
@@ -177,14 +191,11 @@ depuis un navigateur piloté. Le bloc est retiré du build de production.
 
 Relevées pendant l'audit, volontairement laissées de côté :
 
-- **Nombre de lumières.** Une trentaine par niveau. Three.js ne les élimine pas
-  par frustum et le nombre de lumières entre dans la clé de cache des shaders :
-  un pool à cardinalité fixe éviterait toute recompilation en cours de partie.
-- **Fusion des murs.** Les murs restants sont statiques et pourraient tenir en
-  une seule géométrie, donc un seul appel de rendu.
-- **Générateur non reproductible.** `mapgen` tire sur `Math.random()`. Une
-  graine injectable rendrait les parties rejouables et les bugs de génération
-  reproductibles.
+- **Décor non instancié.** Les murs tiennent en un appel de rendu, mais le
+  décor mural et le mobilier gardent une géométrie par objet — l'essentiel des
+  appels restants. Les répétitions internes (rivets, lamelles, maillons) sont
+  les meilleures candidates.
 - **Champ de vision des ennemis.** La détection est à 360°, y compris dans le
   dos. Un cône rendrait l'infiltration possible — c'est un choix de jeu.
-- **Typage strict.** `tsconfig.json` reste en `strict: false`.
+- **Graine de partie.** Le générateur accepte une graine, mais le jeu n'en
+  expose pas : une partie n'est pas encore rejouable de bout en bout.

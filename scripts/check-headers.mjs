@@ -42,12 +42,19 @@ for (const file of [...collect(join(ROOT, 'src')), ...collect(join(ROOT, 'script
 
   // Un script peut commencer par un shebang avant son bandeau.
   const start = lines[0].startsWith('#!') ? 1 : 0;
-  const header = lines.slice(start, start + 14).join('\n');
 
   if (!RULE.test(lines[start] ?? '')) {
     problems.push(`${rel} : bandeau absent ou cadre incomplet`);
     continue;
   }
+
+  // Le bandeau court jusqu'a sa ligne de fermeture : sa longueur est libre.
+  const end = lines.findIndex((line, i) => i > start && RULE.test(line));
+  if (end === -1) {
+    problems.push(`${rel} : bandeau non referme`);
+    continue;
+  }
+  const header = lines.slice(start, end + 1).join('\n');
   if (!header.includes(PROJECT)) problems.push(`${rel} : nom du projet manquant`);
   if (!header.includes(AUTHOR)) problems.push(`${rel} : ligne auteur manquante`);
 

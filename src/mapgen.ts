@@ -57,9 +57,38 @@ interface InternalFloor {
   spawnIdx: number;
 }
 
+/* ---------- Source d'aleatoire ---------- */
+
+/**
+ * Toute la generation passe par cette fonction plutot que par Math.random.
+ * Fixer une graine rend une carte reproductible a l'identique : indispensable
+ * pour rejouer un bug de generation, et pour ecrire des tests stables.
+ */
+let rng: () => number = Math.random;
+
+/**
+ * Fixe la graine du generateur, ou revient a l'aleatoire du systeme avec
+ * `null`. L'algorithme (mulberry32) est court, rapide et de qualite
+ * suffisante pour du placement de salles.
+ */
+export function setMapSeed(seed: number | null): void {
+  if (seed === null) {
+    rng = Math.random;
+    return;
+  }
+  let state = seed >>> 0;
+  rng = () => {
+    state = (state + 0x6D2B79F5) >>> 0;
+    let t = state;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
 /* ---------- Helpers ---------- */
 function randomInt(lo: number, hi: number): number {
-  return lo + Math.floor(Math.random() * (hi - lo + 1));
+  return lo + Math.floor(rng() * (hi - lo + 1));
 }
 
 function idx(x: number, y: number, w: number): number { return y * w + x; }
@@ -90,7 +119,7 @@ function placeRooms(grid: number[], W: number, H: number, level: number): Room[]
 
   for (let r = 0; r < targetCount; r++) {
     for (let attempt = 0; attempt < 80; attempt++) {
-      const roll: number = Math.random();
+      const roll: number = rng();
       let rw: number, rh: number;
       if (roll < 0.08) { rw = randomInt(8, 10); rh = randomInt(8, 10); }       // big arena
       else if (roll < 0.25) { rw = randomInt(6, 8); rh = randomInt(6, 8); }     // large
@@ -173,7 +202,7 @@ function connectRooms(grid: number[], W: number, H: number, rooms: Room[]): void
 function carveCorridor(grid: number[], W: number, _H: number, x1: number, y1: number, x2: number, y2: number): void {
   // L-shaped: randomly horizontal-first or vertical-first
   let cx: number = x1, cy: number = y1;
-  if (Math.random() < 0.5) {
+  if (rng() < 0.5) {
     // Horizontal then vertical
     const dx: number = x2 > x1 ? 1 : -1;
     while (cx !== x2) { if (grid[idx(cx, cy, W)] === 1) grid[idx(cx, cy, W)] = 0; cx += dx; }
@@ -217,7 +246,7 @@ function placeDoors(grid: number[], W: number, H: number, rooms: Room[]): void {
     for (let x = 1; x < W - 1; x++) {
       if (!isChokepoint(grid, W, H, x, y)) continue;
       if (insideAnyRoom(x, y, rooms)) continue;
-      if (Math.random() < 0.25) {
+      if (rng() < 0.25) {
         grid[idx(x, y, W)] = 2;
       }
     }
@@ -303,7 +332,7 @@ function typeRooms(grid: number[], W: number, H: number, rooms: Room[], level: n
     weights.push({ type: 'empty', w: 1 });
 
     const totalW: number = weights.reduce((s, e) => s + e.w, 0);
-    let roll: number = Math.random() * totalW;
+    let roll: number = rng() * totalW;
     r.type = 'empty';
     for (const entry of weights) {
       roll -= entry.w;
@@ -404,7 +433,7 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
 
   function enemySubtype(room: Room): number {
     const frac: number = (room._graphDist || 0) / (room._maxGraphDist || 1);
-    const r: number = Math.random();
+    const r: number = rng();
     if (frac < 0.33) return r < 0.7 ? 0 : 1;
     if (frac < 0.66) return r < 0.6 ? 1 : r < 0.8 ? 0 : 2;
     return r < 0.6 ? 2 : 1;
@@ -428,7 +457,7 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
       const pos: { x: number; y: number } = findSpot(room, 1);
       let subtype: number;
       if (t === 'empty') subtype = 0;
-      else if (t === 'trap' || t === 'exit') subtype = Math.random() < 0.5 ? 1 : 2;
+      else if (t === 'trap' || t === 'exit') subtype = rng() < 0.5 ? 1 : 2;
       else subtype = enemySubtype(room);
       entities.push({ type: 'enemy', subtype, x: pos.x, y: pos.y });
     }
@@ -438,15 +467,15 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
       entities.push({ type: 'health', ...findSpot(room, 1) });
       entities.push({ type: 'ammo', ...findSpot(room, 1) });
     } else if (t === 'empty') {
-      if (Math.random() < 0.2) entities.push({ type: 'health', ...findSpot(room, 1) });
-      if (Math.random() < 0.3) entities.push({ type: 'ammo', ...findSpot(room, 1) });
+      if (rng() < 0.2) entities.push({ type: 'health', ...findSpot(room, 1) });
+      if (rng() < 0.3) entities.push({ type: 'ammo', ...findSpot(room, 1) });
     } else if (t === 'arena') {
       entities.push({ type: 'health', ...findSpot(room, 1) });
       entities.push({ type: 'ammo', ...findSpot(room, 1) });
     } else if (t === 'treasure') {
       entities.push({ type: 'health', ...findSpot(room, 1) });
       entities.push({ type: 'ammo', ...findSpot(room, 1) });
-      if (Math.random() < 0.5) {
+      if (rng() < 0.5) {
         if (!weaponSet.has(1)) {
           entities.push({ type: 'weapon', weaponId: 1, ...findSpot(room, 1) });
           weaponSet.add(1);
@@ -462,7 +491,7 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
     // Explosive barrels — 30% chance in arena/trap rooms, 10% elsewhere (not spawn)
     if (t !== 'spawn') {
       const barrelChance: number = (t === 'arena' || t === 'trap') ? 0.3 : 0.1;
-      if (Math.random() < barrelChance) {
+      if (rng() < barrelChance) {
         const barrelCount: number = t === 'arena' ? randomInt(1, 3) : 1;
         for (let b = 0; b < barrelCount; b++) {
           entities.push({ type: 'barrel', ...findSpot(room, 1) });
@@ -474,7 +503,7 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
   let secretCount = 0;
   for (const room of rooms) {
     if (room.type === 'spawn' || room.type === 'exit' || secretCount >= 3) continue;
-    if (Math.random() > 0.15) continue;
+    if (rng() > 0.15) continue;
     // Try to carve a 3x3 secret room off one wall
     const dirs: { dx: number; dy: number; ox: number; oy: number }[] = [
       { dx: -4, dy: 0, ox: -3, oy: Math.floor(room.h / 2) - 1 },

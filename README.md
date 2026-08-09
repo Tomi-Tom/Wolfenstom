@@ -201,9 +201,10 @@ testable.
 ## 🔍 Vérifications
 
 ```bash
-npm run typecheck       # Vérification des types
+npm run typecheck       # Vérification des types (mode strict)
 npm run check:headers   # En-tête de chaque source
-npm run check           # Les deux, puis le build
+npm run check:mapgen    # Génération de niveaux, hors navigateur
+npm run check           # Les trois, puis le build
 ```
 
 <br>
