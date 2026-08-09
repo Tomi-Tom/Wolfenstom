@@ -1,0 +1,414 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*   WOLFENSTOM 3D                                            world/level.ts  */
+/*                                                                            */
+/*   Construction et demontage d'un etage. buildLevel enchaine des passes     */
+/*   nommees — geometrie, relief, eclairage, decor, mobilier, entites — que   */
+/*   l'on peut lire, reordonner ou desactiver independamment.                 */
+/*                                                                            */
+/*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
+/*                                                                            */
+/* ************************************************************************** */
+
+import * as THREE from 'three';
+import { BIOME_DECOR_CONFIG, getBiome } from '../config/biomes';
+import { CFG } from '../config/constants';
+import { getMap } from '../config/maps';
+import { camera, scene } from '../core/renderer';
+import {
+  addFurnitureObstacle, clearEntities, clearGameTimeouts, furnitureObstacles,
+  player, registerDoor, world,
+} from '../core/state';
+import { CELL, type BiomeDef, type CurrentFloor } from '../core/types';
+import { randomInt } from '../core/utils';
+import {
+  SHARED_MATERIALS, SHARED_TEXTURES, ceilingTexture, doorMat, exitMat, floorTexture, wallMat,
+} from '../engine/textures';
+import { clearDamageNumbers } from '../fx/damageNumbers';
+import { clearImpactDecals, forgetMuzzleLight } from '../fx/decals';
+import { spawnBiomeParticle } from '../fx/particles';
+import { resetArenaState } from '../gameplay/arena';
+import { spawnBarrel } from '../gameplay/barrels';
+import { spawnEnemy } from '../gameplay/enemies';
+import { spawnPickup } from '../gameplay/pickups';
+import { clearDamageIndicators } from '../ui/damageIndicators';
+import { clearKillFeed } from '../ui/killFeed';
+import { initMinimap } from '../ui/minimap';
+import { clearAnimatedDecor } from './animatedDecor';
+import { pickFurniture } from './decor/furniture';
+import { buildGroundDecor } from './decor/groundFx';
+import { clearLamps, placeLamps } from './decor/lamps';
+import { buildStructuralDecor } from './decor/structure';
+import { WALL_PROPS } from './decor/wallProps';
+
+/* ---------- Demontage ---------- */
+
+/**
+ * Vide la scene et libere ses ressources graphiques.
+ *
+ * Les materiaux et textures partages entre niveaux sont epargnes : les
+ * liberer rendrait murs et portes invisibles au niveau suivant.
+ */
+export function clearLevel(): void {
+  scene.traverse((child) => {
+    const mesh = child as THREE.Mesh;
+    if (!mesh.isMesh) return;
+    mesh.geometry?.dispose();
+    const material = mesh.material as THREE.MeshLambertMaterial | undefined;
+    if (!material || SHARED_MATERIALS.has(material)) return;
+    if (material.map && !SHARED_TEXTURES.has(material.map)) material.map.dispose();
+    material.dispose();
+  });
+  scene.clear();
+
+  clearEntities();
+  clearLamps();
+  clearAnimatedDecor();
+  clearImpactDecals();
+  clearDamageNumbers();
+  clearDamageIndicators();
+  clearKillFeed();
+  forgetMuzzleLight();
+
+  // Annule les vagues d'arene, chaines d'explosions et fondus encore en vol :
+  // ils s'executeraient contre un niveau qui n'existe plus.
+  clearGameTimeouts();
+}
+
+/* ---------- Passes de construction ---------- */
+
+/** Applique brouillard, lumiere ambiante et teintes du biome. */
+function applyBiome(biome: BiomeDef): { wall: THREE.MeshLambertMaterial; ceiling: THREE.Color } {
+  scene.fog = new THREE.FogExp2(biome.fog, biome.fogDensity);
+  scene.background = new THREE.Color(biome.fog);
+  scene.add(new THREE.AmbientLight(biome.ambient, biome.ambientI));
+
+  // Le materiau Lambert multiplie la texture par sa couleur : un simple clone
+  // teinte suffit a donner six palettes distinctes a partir d'une texture.
+  const wall = wallMat.clone();
+  wall.color = new THREE.Color(biome.wallTint);
+  return { wall, ceiling: new THREE.Color(biome.floorTint) };
+}
+
+/** Pose le sol et le plafond, deux grands plans textures. */
+function buildFloorAndCeiling(map: CurrentFloor, biome: BiomeDef, ceilingTint: THREE.Color): void {
+  const T = CFG.TILE;
+  const spanX = map.width * T;
+  const spanZ = map.height * T;
+
+  const floorGeo = new THREE.PlaneGeometry(spanX, spanZ);
+  floorGeo.rotateX(-Math.PI / 2);
+  const floorTex = floorTexture.clone();
+  floorTex.repeat.set(map.width * 2, map.height * 2);
+  floorTex.needsUpdate = true;
+  const floor = new THREE.Mesh(
+    floorGeo,
+    new THREE.MeshLambertMaterial({ map: floorTex, color: new THREE.Color(biome.floorTint) }),
+  );
+  floor.position.set(spanX / 2, 0, spanZ / 2);
+  scene.add(floor);
+
+  const ceilGeo = new THREE.PlaneGeometry(spanX, spanZ);
+  ceilGeo.rotateX(Math.PI / 2);
+  const ceilTex = ceilingTexture.clone();
+  ceilTex.repeat.set(map.width * 2, map.height * 2);
+  ceilTex.needsUpdate = true;
+  const ceiling = new THREE.Mesh(
+    ceilGeo, new THREE.MeshLambertMaterial({ map: ceilTex, color: ceilingTint }),
+  );
+  ceiling.position.set(spanX / 2, T, spanZ / 2);
+  scene.add(ceiling);
+}
+
+/**
+ * Vrai si le mur borde au moins une case ouverte, et merite donc d'exister.
+ * Les blocs entierement entoures de murs sont invisibles depuis n'importe
+ * quelle position atteignable : les instancier coute cher pour rien.
+ */
+function isWallExposed(map: CurrentFloor, x: number, y: number): boolean {
+  for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
+    const nx = x + dx;
+    const ny = y + dy;
+    // Hors carte compte comme plein : la bordure exterieure reste enterree.
+    if (nx < 0 || nx >= map.width || ny < 0 || ny >= map.height) continue;
+    if (map.grid[ny * map.width + nx] !== CELL.WALL) return true;
+  }
+  return false;
+}
+
+/** Construit murs, portes, sortie, escaliers et passages secrets. */
+function buildGeometry(map: CurrentFloor, wallMaterial: THREE.MeshLambertMaterial): void {
+  const T = CFG.TILE;
+  const wallGeo = new THREE.BoxGeometry(T, T, T);
+
+  for (let y = 0; y < map.height; y++) {
+    for (let x = 0; x < map.width; x++) {
+      const cell = map.grid[y * map.width + x];
+      if (cell === CELL.EMPTY) continue;
+
+      const wx = x * T + T / 2;
+      const wz = y * T + T / 2;
+
+      if (cell === CELL.WALL) {
+        if (!isWallExposed(map, x, y)) continue;
+        const wall = new THREE.Mesh(wallGeo, wallMaterial);
+        wall.position.set(wx, T / 2, wz);
+        // Un mur ne bouge jamais : sa matrice est calculee une fois pour toutes.
+        wall.matrixAutoUpdate = false;
+        wall.updateMatrix();
+        scene.add(wall);
+      } else if (cell === CELL.DOOR || cell === CELL.LOCKED_DOOR) {
+        const door = new THREE.Mesh(wallGeo, doorMat);
+        door.position.set(wx, T / 2, wz);
+        scene.add(door);
+        registerDoor({
+          mesh: door, x, y, locked: cell === CELL.LOCKED_DOOR,
+          open: false, openTimer: 0, origY: T / 2,
+        }, map.width);
+      } else if (cell === CELL.EXIT) {
+        const exitGeo = new THREE.BoxGeometry(T, T, T);
+        const exit = new THREE.Mesh(exitGeo, exitMat);
+        exit.position.set(wx, T / 2, wz);
+        scene.add(exit);
+
+        const frame = new THREE.LineSegments(
+          new THREE.EdgesGeometry(exitGeo),
+          new THREE.LineBasicMaterial({ color: CFG.COLORS.burnished }),
+        );
+        frame.position.copy(exit.position);
+        scene.add(frame);
+
+        const light = new THREE.PointLight(CFG.COLORS.gold, 150, T * 5);
+        light.position.set(wx, T * 0.8, wz);
+        scene.add(light);
+      } else if (cell === CELL.STAIR_UP || cell === CELL.STAIR_DOWN) {
+        buildStairs(wx, wz, cell === CELL.STAIR_UP);
+      } else if (cell === CELL.SECRET_WALL) {
+        // Un passage secret ressemble a un mur ordinaire mais s'ouvre comme
+        // une porte : il lui faut son propre materiau, qui sera libere.
+        const secret = new THREE.Mesh(wallGeo, wallMaterial.clone());
+        secret.position.set(wx, T / 2, wz);
+        scene.add(secret);
+        registerDoor({
+          mesh: secret, x, y, locked: false,
+          open: false, openTimer: 0, origY: T / 2, secret: true,
+        }, map.width);
+      }
+    }
+  }
+}
+
+/** Plateforme lumineuse marquant un escalier. */
+function buildStairs(wx: number, wz: number, goingUp: boolean): void {
+  const T = CFG.TILE;
+  const color = goingUp ? 0x44cc88 : 0xcc8844;
+
+  const platform = new THREE.Mesh(
+    new THREE.BoxGeometry(T * 0.8, 0.15, T * 0.8),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.6 }),
+  );
+  platform.position.set(wx, 0.08, wz);
+  scene.add(platform);
+
+  const pillar = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.3, 0.3, T, 8),
+    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.15 }),
+  );
+  pillar.position.set(wx, T / 2, wz);
+  scene.add(pillar);
+
+  const arrow = new THREE.Mesh(
+    new THREE.ConeGeometry(0.3, 0.5, 4), new THREE.MeshBasicMaterial({ color }),
+  );
+  arrow.position.set(wx, goingUp ? T * 0.75 : T * 0.25, wz);
+  if (!goingUp) arrow.rotation.x = Math.PI;
+  scene.add(arrow);
+
+  const light = new THREE.PointLight(color, 60, T * 4);
+  light.position.set(wx, T * 0.5, wz);
+  scene.add(light);
+}
+
+/** Accroche des accessoires sur les faces de mur donnant sur un espace libre. */
+function buildWallProps(map: CurrentFloor, biome: BiomeDef): void {
+  const config = BIOME_DECOR_CONFIG[biome.name];
+  if (!config) {
+    console.error(`[Wolfenstom3D] Aucun decor configure pour le biome ${biome.name}.`);
+    return;
+  }
+
+  const T = CFG.TILE;
+  const target = Math.min(Math.floor(map.width * map.height * config.density), config.maxDecor);
+  // Orientation du groupe selon le mur choisi : [dx, dy, rotation].
+  const facings: [number, number, number][] = [
+    [0, -1, Math.PI], [0, 1, 0], [1, 0, Math.PI / 2], [-1, 0, -Math.PI / 2],
+  ];
+
+  let placed = 0;
+  for (let attempt = 0; attempt < target * 4 && placed < target; attempt++) {
+    const gx = randomInt(1, map.width - 2);
+    const gy = randomInt(1, map.height - 2);
+    if (map.grid[gy * map.width + gx] !== CELL.EMPTY) continue;
+
+    for (const [dx, dy, rotation] of facings) {
+      if (map.grid[(gy + dy) * map.width + (gx + dx)] !== CELL.WALL) continue;
+
+      const worldX = gx * T + T / 2 + dx * T * 0.48;
+      const worldZ = gy * T + T / 2 + dy * T * 0.48;
+
+      const group = new THREE.Group();
+      group.position.set(worldX, 0, worldZ);
+      group.rotation.y = rotation;
+
+      const type = config.decorTypes[Math.floor(Math.random() * config.decorTypes.length)];
+      const prop = WALL_PROPS[type];
+      if (prop) prop.build(group, { biome, worldX, worldZ });
+      else console.error(`[Wolfenstom3D] Accessoire mural inconnu : ${type}`);
+
+      scene.add(group);
+      placed++;
+      // Une seule decoration par case, meme si plusieurs murs la bordent.
+      break;
+    }
+  }
+}
+
+/** Meuble les salles suffisamment grandes. */
+function buildFurniture(map: CurrentFloor): void {
+  if (!map.rooms) return;
+  const T = CFG.TILE;
+
+  for (const room of map.rooms) {
+    // Les couloirs et reduits restent nus.
+    if (room.w < 4 || room.h < 4) continue;
+
+    const count = Math.min(Math.floor(room.w * room.h * 0.05), 4);
+    for (let i = 0; i < count; i++) {
+      const fx = randomInt(room.x + 1, room.x + room.w - 2);
+      const fy = randomInt(room.y + 1, room.y + room.h - 2);
+      if (map.grid[fy * map.width + fx] !== CELL.EMPTY) continue;
+      // Ne jamais bloquer le point d'apparition du joueur.
+      if (fx === map.playerStart.x && fy === map.playerStart.y) continue;
+
+      const wx = fx * T + T / 2;
+      const wz = fy * T + T / 2;
+      const crowded = furnitureObstacles.some((obstacle) => {
+        const dx = obstacle.x - wx;
+        const dz = obstacle.z - wz;
+        return Math.sqrt(dx * dx + dz * dz) < T * 1.2;
+      });
+      if (crowded) continue;
+
+      const group = new THREE.Group();
+      group.position.set(wx, 0, wz);
+      group.rotation.y = Math.random() * Math.PI * 2;
+      const radius = pickFurniture().build(group);
+      group.matrixAutoUpdate = false;
+      group.updateMatrix();
+      scene.add(group);
+
+      addFurnitureObstacle(wx, wz, radius);
+    }
+  }
+}
+
+/** Ecarte une position des meubles pour ne rien faire apparaitre dedans. */
+function nudgeFromFurniture(x: number, z: number): { x: number; z: number } {
+  let px = x;
+  let pz = z;
+  for (const obstacle of furnitureObstacles) {
+    const dx = px - obstacle.x;
+    const dz = pz - obstacle.z;
+    const dist = Math.sqrt(dx * dx + dz * dz);
+    if (dist >= obstacle.radius + 0.6) continue;
+    const clearance = obstacle.radius + 0.8;
+    if (dist < 0.01) px += clearance;
+    else {
+      const push = clearance - dist;
+      px += (dx / dist) * push;
+      pz += (dz / dist) * push;
+    }
+  }
+  return { x: px, z: pz };
+}
+
+/** Fait apparaitre les ennemis, objets et barils decrits par la carte. */
+function spawnEntities(map: CurrentFloor): void {
+  const T = CFG.TILE;
+  for (const entity of map.entities) {
+    const spot = nudgeFromFurniture(entity.x * T + T / 2, entity.y * T + T / 2);
+    switch (entity.type) {
+      case 'enemy': spawnEnemy(entity.subtype ?? 0, spot.x, spot.z); break;
+      case 'health': spawnPickup('health', spot.x, spot.z); break;
+      case 'ammo': spawnPickup('ammo', spot.x, spot.z); break;
+      case 'weapon': spawnPickup('weapon', spot.x, spot.z, entity.weaponId); break;
+      case 'key': spawnPickup('key', spot.x, spot.z); break;
+      case 'barrel': spawnBarrel(spot.x, spot.z); break;
+      default: console.error(`[Wolfenstom3D] Type d'entite inconnu : ${entity.type}`);
+    }
+  }
+}
+
+/** Sement les particules en suspension propres au biome. */
+function buildAmbientParticles(map: CurrentFloor, biome: BiomeDef): void {
+  const config = BIOME_DECOR_CONFIG[biome.name];
+  if (!config) return;
+
+  const T = CFG.TILE;
+  for (let i = 0; i < biome.particleCount; i++) {
+    const x = (Math.random() * (map.width - 2) + 1) * T;
+    const z = (Math.random() * (map.height - 2) + 1) * T;
+    const gx = Math.floor(x / T);
+    const gz = Math.floor(z / T);
+    if (map.grid[gz * map.width + gx] !== CELL.EMPTY) continue;
+    spawnBiomeParticle(x, z, config.particleType, config.particleColor);
+  }
+}
+
+/* ---------- Point d'entree ---------- */
+
+/**
+ * Construit un etage complet. La carte multi-etages est conservee entre les
+ * changements d'etage d'un meme niveau, pour qu'un aller-retour retrouve les
+ * lieux tels qu'ils ont ete generes.
+ */
+export function buildLevel(levelIdx: number, floorIdx = 0): void {
+  clearLevel();
+
+  if (!world.currentMapData || world.currentMapData._levelIdx !== levelIdx) {
+    const mapData = getMap(levelIdx);
+    mapData._levelIdx = levelIdx;
+    world.currentMapData = mapData;
+  }
+
+  world.currentFloor = floorIdx;
+  const map = world.currentMapData.floors[floorIdx] as CurrentFloor;
+  map._rooms = map.rooms ?? [];
+  world.currentMap = map;
+  resetArenaState();
+
+  const biome = getBiome(levelIdx);
+  const { wall, ceiling } = applyBiome(biome);
+
+  buildFloorAndCeiling(map, biome, ceiling);
+  buildGeometry(map, wall);
+  buildStructuralDecor(map);
+  placeLamps(map, biome);
+  buildWallProps(map, biome);
+  buildGroundDecor(map, biome, levelIdx);
+  buildFurniture(map);
+  spawnEntities(map);
+  buildAmbientParticles(map, biome);
+
+  // Mise en place du joueur au point de depart de l'etage.
+  const T = CFG.TILE;
+  player.x = map.playerStart.x * T + T / 2;
+  player.z = map.playerStart.y * T + T / 2;
+  player.angle = map.playerStart.angle || 0;
+  player.pitch = 0;
+  // Cadre la camera des la premiere image, avant meme que la boucle ne tourne.
+  camera.position.set(player.x, CFG.PLAYER_HEIGHT, player.z);
+  camera.rotation.set(0, -player.angle, 0, 'YXZ');
+
+  initMinimap();
+}

@@ -1,0 +1,131 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*   WOLFENSTOM 3D                                   gameplay/transitions.ts  */
+/*                                                                            */
+/*   Franchissement de sortie, changement d'etage et fin de niveau.           */
+/*                                                                            */
+/*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
+/*                                                                            */
+/* ************************************************************************** */
+
+import { CFG, MAX_LEVEL } from '../config/constants';
+import { DOM } from '../core/dom';
+import { clearGameTimeouts, game, gameTimeout, player, world } from '../core/state';
+import { CELL } from '../core/types';
+import { formatTime } from '../core/utils';
+import { playSound } from '../engine/audio/sfx';
+import { buildRunStats, saveHighScore } from '../ui/runStats';
+import { invalidateHUD } from '../ui/hud';
+import { showMessage } from '../ui/messages';
+import { buildWeaponModels, showOnly } from '../weapons/viewmodel';
+import { buildLevel } from '../world/level';
+import { resetArenaState } from './arena';
+
+/** Delai avant de pouvoir reprendre un escalier, pour eviter l'aller-retour. */
+const FLOOR_COOLDOWN = 1;
+
+/** Duree du fondu au noir entre deux niveaux, en millisecondes. */
+const FADE_MS = 400;
+
+/** Enchaine un fondu au noir, l'action, puis le retour a l'image. */
+export function fadeTransition(action: () => void): void {
+  DOM.levelTransition.style.opacity = '1';
+  gameTimeout(() => {
+    action();
+    gameTimeout(() => { DOM.levelTransition.style.opacity = '0'; }, 100);
+  }, FADE_MS);
+}
+
+/** Declenche sortie ou escalier selon la case foulee par le joueur. */
+export function checkExit(): void {
+  const map = world.currentMap;
+  if (!map) return;
+
+  const gx = Math.floor(player.x / CFG.TILE);
+  const gz = Math.floor(player.z / CFG.TILE);
+  if (gx < 0 || gx >= map.width || gz < 0 || gz >= map.height) return;
+
+  const cell = map.grid[gz * map.width + gx];
+  if (cell === CELL.EXIT) levelComplete();
+  else if (cell === CELL.STAIR_UP) changeFloor(1);
+  else if (cell === CELL.STAIR_DOWN) changeFloor(-1);
+}
+
+/**
+ * Change d'etage a l'interieur du niveau courant.
+ *
+ * L'inventaire du joueur traverse la transition ; seuls les etats transitoires
+ * sont remis a plat, comme lors d'un changement de niveau.
+ */
+export function changeFloor(direction: 1 | -1): void {
+  if (world.floorTransitionCooldown > 0) return;
+  const data = world.currentMapData;
+  if (!data || data.numFloors <= 1) return;
+
+  const target = world.currentFloor + direction;
+  if (target < 0 || target >= data.numFloors) return;
+
+  world.floorTransitionCooldown = FLOOR_COOLDOWN;
+
+  const carried = {
+    health: player.health,
+    weapons: [...player.weapons],
+    ammo: [...player.ammo],
+    keys: player.keys,
+    currentWeapon: player.currentWeapon,
+    stamina: player.stamina,
+  };
+
+  buildLevel(game.level, target);
+  buildWeaponModels();
+  showOnly(carried.currentWeapon);
+
+  player.health = carried.health;
+  player.weapons = carried.weapons;
+  player.ammo = carried.ammo;
+  player.keys = carried.keys;
+  player.currentWeapon = carried.currentWeapon;
+  player.stamina = carried.stamina;
+
+  // Arrivee sur l'escalier correspondant de l'etage atteint.
+  const map = data.floors[target];
+  const stair = direction > 0 ? map.stairDown : map.stairUp;
+  if (stair) {
+    player.x = stair.x * CFG.TILE + CFG.TILE / 2;
+    player.z = stair.y * CFG.TILE + CFG.TILE / 2;
+  }
+
+  invalidateHUD();
+  showMessage(direction > 0 ? 'ASCENDING...' : 'DESCENDING...');
+  playSound('door');
+}
+
+/** Fin de niveau : bilan, ou ecran de victoire si c'etait le dernier. */
+export function levelComplete(): void {
+  game.state = 'levelComplete';
+  document.body.classList.remove('in-game');
+  document.exitPointerLock();
+  DOM.hud.style.display = 'none';
+
+  game.totalKills += game.kills;
+  game.totalTimer += game.timer;
+
+  // Rien de ce qui etait programme ne doit se declencher sur l'ecran de bilan.
+  clearGameTimeouts();
+  resetArenaState();
+
+  // game.level est un indice : terminer le niveau MAX_LEVEL - 1 acheve la partie.
+  if (game.level >= MAX_LEVEL - 1) {
+    DOM.win.style.display = 'flex';
+    DOM.winStats.innerHTML = `FINAL SCORE: ${game.score}`
+      + `<br>TOTAL KILLS: ${game.totalKills}`
+      + `<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
+    DOM.winRunStats.innerHTML = buildRunStats();
+    saveHighScore();
+  } else {
+    DOM.levelComplete.style.display = 'flex';
+    DOM.levelStats.innerHTML = `SCORE: ${game.score}`
+      + `<br>KILLS: ${game.kills}`
+      + `<br>TIME: ${formatTime(game.timer)}`;
+  }
+}

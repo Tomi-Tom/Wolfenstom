@@ -1,0 +1,115 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*   WOLFENSTOM 3D                                       fx/damageNumbers.ts  */
+/*                                                                            */
+/*   Chiffres de degats flottants. Les textures de texte sont mises en cache  */
+/*   par libelle : au fusil a repetition, le meme nombre revient des dizaines */
+/*   de fois par seconde et n'a aucune raison d'etre rasterise a chaque coup. */
+/*                                                                            */
+/*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
+/*                                                                            */
+/* ************************************************************************** */
+
+import * as THREE from 'three';
+import { scene } from '../core/renderer';
+
+interface FloatingNumber {
+  sprite: THREE.Sprite;
+  vy: number;
+  life: number;
+  maxLife: number;
+}
+
+const active: FloatingNumber[] = [];
+
+/** Textures de texte deja rasterisees, indexees par libelle. */
+const textureCache = new Map<string, THREE.CanvasTexture>();
+
+/** Au-dela, on purge le cache : les valeurs de degats varient avec les upgrades. */
+const MAX_CACHED = 64;
+
+/** Canvas de travail reutilise pour toutes les rasterisations. */
+const workCanvas = document.createElement('canvas');
+workCanvas.width = 256;
+workCanvas.height = 64;
+
+function renderTexture(text: string, headshot: boolean): THREE.CanvasTexture {
+  const key = `${headshot ? 'h' : 'b'}:${text}`;
+  const cached = textureCache.get(key);
+  if (cached) return cached;
+
+  if (textureCache.size >= MAX_CACHED) {
+    for (const [k, tex] of textureCache) {
+      tex.dispose();
+      textureCache.delete(k);
+      if (textureCache.size < MAX_CACHED / 2) break;
+    }
+  }
+
+  const ctx = workCanvas.getContext('2d')!;
+  ctx.clearRect(0, 0, workCanvas.width, workCanvas.height);
+  ctx.font = headshot ? 'bold 44px "Share Tech Mono"' : 'bold 48px "Share Tech Mono"';
+  ctx.fillStyle = headshot ? '#f5d07a' : '#ff4400';
+  ctx.strokeStyle = headshot ? '#aa4400' : '#000000';
+  ctx.lineWidth = headshot ? 5 : 4;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.strokeText(text, 128, 32);
+  ctx.fillText(text, 128, 32);
+
+  // La texture doit posseder sa propre copie : le canvas de travail sera reutilise.
+  const snapshot = document.createElement('canvas');
+  snapshot.width = workCanvas.width;
+  snapshot.height = workCanvas.height;
+  snapshot.getContext('2d')!.drawImage(workCanvas, 0, 0);
+
+  const texture = new THREE.CanvasTexture(snapshot);
+  textureCache.set(key, texture);
+  return texture;
+}
+
+/** Fait apparaitre un chiffre de degats au-dessus de la cible touchee. */
+export function spawnDamageNumber(
+  x: number, y: number, z: number, amount: number, headshot: boolean,
+): void {
+  const text = headshot ? `HEADSHOT -${amount}` : `-${amount}`;
+  const material = new THREE.SpriteMaterial({
+    map: renderTexture(text, headshot),
+    transparent: true,
+    depthTest: false,
+  });
+  const sprite = new THREE.Sprite(material);
+  sprite.scale.set(headshot ? 2.4 : 1.2, headshot ? 0.8 : 0.6, 1);
+  // Leger eparpillement pour que deux touches simultanees restent lisibles.
+  sprite.position.set(x + (Math.random() - 0.5) * 0.5, y, z + (Math.random() - 0.5) * 0.5);
+  scene.add(sprite);
+
+  const life = headshot ? 1.2 : 0.8;
+  active.push({ sprite, vy: headshot ? 3.5 : 2.5, life, maxLife: life });
+}
+
+export function updateDamageNumbers(dt: number): void {
+  for (let i = active.length - 1; i >= 0; i--) {
+    const d = active[i];
+    d.life -= dt;
+    d.sprite.position.y += d.vy * dt;
+    // Le chiffre ralentit en montant, comme s'il perdait son elan.
+    d.vy *= Math.pow(0.95, dt * 60);
+    d.sprite.material.opacity = d.life / d.maxLife;
+    if (d.life <= 0) {
+      scene.remove(d.sprite);
+      // La texture vient du cache et reste partagee : seul le materiau est libere.
+      d.sprite.material.dispose();
+      active.splice(i, 1);
+    }
+  }
+}
+
+/** Retire tous les chiffres en vol, au changement de niveau. */
+export function clearDamageNumbers(): void {
+  for (const d of active) {
+    scene.remove(d.sprite);
+    d.sprite.material.dispose();
+  }
+  active.length = 0;
+}

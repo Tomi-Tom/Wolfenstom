@@ -1,0 +1,144 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*   WOLFENSTOM 3D                                   world/decor/structure.ts */
+/*                                                                            */
+/*   Relief architectural : colonnes de tuyauterie dans les angles, poutrelles */
+/*   au centre des grandes salles et bouches d'aeration au plafond. De quoi   */
+/*   donner du volume a des couloirs autrement parfaitement lisses.           */
+/*                                                                            */
+/*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
+/*                                                                            */
+/* ************************************************************************** */
+
+import * as THREE from 'three';
+import { CFG } from '../../config/constants';
+import { scene } from '../../core/renderer';
+import { CELL, type CurrentFloor } from '../../core/types';
+import { addAmbientParticle } from '../../fx/particles';
+
+/** Proportion d'angles interieurs recevant une colonne. */
+const CORNER_FILL_RATIO = 0.33;
+
+/** Ecart de la colonne par rapport au centre de la case, vers l'angle. */
+const CORNER_OFFSET = 0.42;
+
+/** Une salle merite une poutrelle centrale au-dela de cette taille. */
+const PILLAR_MIN_SIZE = 5;
+
+/** Nombre de bouches d'aeration par niveau. */
+const VENT_MIN = 3;
+const VENT_MAX = 5;
+
+/**
+ * Ajoute le relief structurel du niveau.
+ *
+ * Les geometries et materiaux sont crees une fois et partages par toutes les
+ * instances : un niveau profond compte plusieurs centaines de ces elements.
+ */
+export function buildStructuralDecor(map: CurrentFloor): void {
+  const T = CFG.TILE;
+  const { width, height } = map;
+  const group = new THREE.Group();
+
+  const pipeMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass });
+  const jointMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper });
+  const beamMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
+  const pipeGeo = new THREE.CylinderGeometry(0.06, 0.06, T, 8);
+  const jointGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.06, 6);
+  const beamGeo = new THREE.BoxGeometry(0.15, T, 0.15);
+
+  /* -- Colonnes dans les angles interieurs -- */
+  for (let y = 1; y < height - 1; y++) {
+    for (let x = 1; x < width - 1; x++) {
+      if (map.grid[y * width + x] !== CELL.EMPTY) continue;
+
+      const north = map.grid[(y - 1) * width + x] === CELL.WALL;
+      const south = map.grid[(y + 1) * width + x] === CELL.WALL;
+      const east = map.grid[y * width + (x + 1)] === CELL.WALL;
+      const west = map.grid[y * width + (x - 1)] === CELL.WALL;
+
+      // Un angle se forme quand deux murs perpendiculaires se rencontrent.
+      let offsetX = 0;
+      let offsetZ = 0;
+      if (north && east) { offsetX = CORNER_OFFSET; offsetZ = -CORNER_OFFSET; }
+      else if (north && west) { offsetX = -CORNER_OFFSET; offsetZ = -CORNER_OFFSET; }
+      else if (south && east) { offsetX = CORNER_OFFSET; offsetZ = CORNER_OFFSET; }
+      else if (south && west) { offsetX = -CORNER_OFFSET; offsetZ = CORNER_OFFSET; }
+      else continue;
+
+      if (Math.random() > CORNER_FILL_RATIO) continue;
+
+      const px = x * T + T / 2 + offsetX * T;
+      const pz = y * T + T / 2 + offsetZ * T;
+
+      const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+      pipe.position.set(px, T / 2, pz);
+      group.add(pipe);
+
+      // Colliers repartis sur toute la hauteur.
+      for (let jointY = 0.25; jointY < T; jointY += 0.5) {
+        const joint = new THREE.Mesh(jointGeo, jointMat);
+        joint.position.set(px, jointY, pz);
+        group.add(joint);
+      }
+    }
+  }
+
+  /* -- Poutrelle centrale des grandes salles -- */
+  for (const room of map._rooms ?? []) {
+    if (room.w <= PILLAR_MIN_SIZE || room.h <= PILLAR_MIN_SIZE) continue;
+    const beam = new THREE.Mesh(beamGeo, beamMat);
+    beam.position.set((room.x + room.w * 0.5) * T, T / 2, (room.y + room.h * 0.5) * T);
+    group.add(beam);
+  }
+
+  // Tout ce relief est immobile : inutile de recalculer ses matrices.
+  group.matrixAutoUpdate = false;
+  group.updateMatrix();
+  scene.add(group);
+
+  buildCeilingVents(map);
+}
+
+/** Bouches d'aeration au plafond, crachant un filet de vapeur vers le bas. */
+function buildCeilingVents(map: CurrentFloor): void {
+  const T = CFG.TILE;
+  const target = VENT_MIN + Math.floor(Math.random() * (VENT_MAX - VENT_MIN + 1));
+
+  const ventGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 8);
+  const ventMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+  const steamGeo = new THREE.SphereGeometry(0.07, 4, 4);
+
+  let placed = 0;
+  // Nombre d'essais borne : sur une carte tres cloisonnee, les cases vides
+  // tirees au hasard peuvent manquer.
+  for (let attempt = 0; attempt < 40 && placed < target; attempt++) {
+    const x = 1 + Math.floor(Math.random() * (map.width - 2));
+    const y = 1 + Math.floor(Math.random() * (map.height - 2));
+    if (map.grid[y * map.width + x] !== CELL.EMPTY) continue;
+
+    const px = x * T + T / 2;
+    const pz = y * T + T / 2;
+
+    const vent = new THREE.Mesh(ventGeo, ventMat);
+    vent.position.set(px, T - 0.05, pz);
+    vent.matrixAutoUpdate = false;
+    vent.updateMatrix();
+    scene.add(vent);
+
+    const wisp = new THREE.Mesh(
+      steamGeo,
+      new THREE.MeshBasicMaterial({ color: 0xeeddcc, transparent: true, opacity: 0.18 }),
+    );
+    wisp.position.set(px, T - 0.1, pz);
+    scene.add(wisp);
+
+    addAmbientParticle({
+      mesh: wisp, type: 'ambient', subtype: 'vent_steam',
+      vx: (Math.random() - 0.5) * 0.02, vy: -0.05, vz: (Math.random() - 0.5) * 0.02,
+      life: Infinity, baseY: T - 0.1,
+    });
+
+    placed++;
+  }
+}

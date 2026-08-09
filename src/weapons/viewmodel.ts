@@ -1,0 +1,121 @@
+/* ************************************************************************** */
+/*                                                                            */
+/*   WOLFENSTOM 3D                                     weapons/viewmodel.ts   */
+/*                                                                            */
+/*   Arme vue a la premiere personne : modele accroche a la camera, recul,    */
+/*   balancement de la marche et lueur de bouche de canon.                    */
+/*                                                                            */
+/*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
+/*                                                                            */
+/* ************************************************************************** */
+
+import * as THREE from 'three';
+import { CFG, WEAPONS } from '../config/constants';
+import { camera, scene } from '../core/renderer';
+import { input, player } from '../core/state';
+import { disposeObject3D } from '../core/utils';
+import { DOM } from '../core/dom';
+import { WEAPON_MODELS } from './models';
+
+/** Position de repos de l'arme dans le repere de la camera. */
+const REST_POSITION = { x: 0.35, y: -0.3, z: -0.5 };
+
+/** Recul applique au tir, puis vitesse de retour a la position de repos. */
+const RECOIL_KICK = 0.08;
+const RECOIL_RECOVERY = 0.5;
+
+/** Vitesse d'extinction du flash de bouche. */
+const MUZZLE_FADE = 12;
+
+let weaponGroup = new THREE.Group();
+let weaponMeshes: THREE.Group[] = [];
+let muzzleFlash: THREE.Mesh | null = null;
+let recoil = 0;
+
+/**
+ * (Re)construit les modeles d'armes et les rattache a la camera.
+ *
+ * A appeler apres chaque construction de niveau : clearLevel vide la scene,
+ * camera comprise, et emporte donc l'arme avec elle.
+ */
+export function buildWeaponModels(): void {
+  if (weaponGroup.parent) weaponGroup.parent.remove(weaponGroup);
+  for (const mesh of weaponMeshes) disposeObject3D(mesh, false);
+
+  weaponGroup = new THREE.Group();
+  weaponMeshes = WEAPON_MODELS.map((model) => model.build());
+
+  muzzleFlash = new THREE.Mesh(
+    new THREE.SphereGeometry(0.15, 8, 8),
+    new THREE.MeshBasicMaterial({
+      color: CFG.COLORS.burnished, transparent: true, opacity: 0,
+    }),
+  );
+  muzzleFlash.position.z = -0.5;
+
+  weaponMeshes.forEach((mesh, i) => {
+    mesh.visible = i === player.currentWeapon;
+    weaponGroup.add(mesh);
+  });
+  weaponGroup.add(muzzleFlash);
+  weaponGroup.position.set(REST_POSITION.x, REST_POSITION.y, REST_POSITION.z);
+
+  camera.add(weaponGroup);
+  // La camera doit appartenir a la scene pour que ses enfants soient rendus.
+  scene.add(camera);
+}
+
+/** Change d'arme si le joueur la possede deja. */
+export function switchWeapon(index: number): void {
+  if (!player.weapons[index] || index === player.currentWeapon) return;
+  player.currentWeapon = index;
+  showOnly(index);
+  DOM.weaponName.textContent = WEAPONS[index].name;
+  // Court delai avant de pouvoir tirer : on ne degaine pas instantanement.
+  player.shootTimer = 0.3;
+}
+
+/** Force l'affichage d'une arme sans passer par les regles de changement. */
+export function showOnly(index: number): void {
+  weaponMeshes.forEach((mesh, i) => { mesh.visible = i === index; });
+}
+
+/** Declenche le retour visuel du tir : recul, flash et animation propre a l'arme. */
+export function playFireAnimation(): void {
+  recoil = RECOIL_KICK;
+  if (muzzleFlash) (muzzleFlash.material as THREE.MeshBasicMaterial).opacity = 0.9;
+  WEAPON_MODELS[player.currentWeapon]?.onFire?.(weaponMeshes[player.currentWeapon]);
+}
+
+export function resetWeaponView(): void {
+  recoil = 0;
+  if (muzzleFlash) (muzzleFlash.material as THREE.MeshBasicMaterial).opacity = 0;
+}
+
+/** Anime l'arme : recul, balancement de la marche et pieces mobiles. */
+export function updateWeaponView(dt: number): void {
+  if (recoil > 0) recoil = Math.max(0, recoil - dt * RECOIL_RECOVERY);
+
+  if (muzzleFlash) {
+    const material = muzzleFlash.material as THREE.MeshBasicMaterial;
+    if (material.opacity > 0) material.opacity = Math.max(0, material.opacity - dt * MUZZLE_FADE);
+  }
+
+  // Balancement lateral et vertical, cale sur le rythme des pas.
+  const bobX = player.bobActive ? Math.sin(player.bobPhase) * 0.015 : 0;
+  const bobY = player.bobActive ? Math.abs(Math.cos(player.bobPhase)) * 0.01 : 0;
+  weaponGroup.position.set(
+    REST_POSITION.x + bobX,
+    REST_POSITION.y + bobY - recoil,
+    REST_POSITION.z + recoil * 0.5,
+  );
+
+  const context = { firing: input.mouseDown };
+  for (let i = 0; i < weaponMeshes.length; i++) {
+    const model = WEAPON_MODELS[i];
+    if (!model.onFrame) continue;
+    // Le barillet du repeteur continue de tourner meme rengaine : on anime
+    // toutes les armes, pas seulement celle en main.
+    model.onFrame(weaponMeshes[i], dt, i === player.currentWeapon ? context : { firing: false });
+  }
+}

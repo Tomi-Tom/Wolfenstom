@@ -44,30 +44,6 @@ body.in-game #game-canvas {
   cursor: pointer;
 }
 
-.gears-bg { display: none; }
-
-.gear {
-  position: absolute;
-  border: 3px solid var(--brass);
-  border-radius: 50%;
-  animation: spin linear infinite;
-}
-.gear::after {
-  content: '';
-  position: absolute;
-  top: 50%; left: 50%;
-  width: 30%; height: 30%;
-  transform: translate(-50%,-50%);
-  border: 2px solid var(--copper);
-  border-radius: 50%;
-}
-.gear:nth-child(1) { width:200px;height:200px;top:10%;left:5%;animation-duration:20s; }
-.gear:nth-child(2) { width:150px;height:150px;top:60%;left:80%;animation-duration:15s;animation-direction:reverse; }
-.gear:nth-child(3) { width:300px;height:300px;top:30%;left:60%;animation-duration:25s; }
-.gear:nth-child(4) { width:120px;height:120px;top:70%;left:20%;animation-duration:12s;animation-direction:reverse; }
-.gear:nth-child(5) { width:180px;height:180px;top:5%;left:75%;animation-duration:18s; }
-
-@keyframes spin { to { transform: rotate(360deg); } }
 
 #splash-screen h1 {
   font-family: 'Cinzel Decorative', cursive;
@@ -251,6 +227,14 @@ body.in-game #game-canvas {
 /* Keys */
 #hud-keys {
   display: flex; gap: 4px;
+}
+.hud-key {
+  width: 20px; height: 20px;
+  background: var(--gold);
+  border: 2px solid var(--brass);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; color: var(--void); font-weight: bold;
 }
 
 /* Dash indicator */
@@ -660,17 +644,14 @@ body.reduce-motion #death-screen h1 { animation: none; }
   position: fixed; inset: 0;
   pointer-events: none; z-index: 95;
 }
-.dmg-arrow {
+.dmg-indicator {
   position: absolute;
-  width: 60px; height: 8px;
-  background: linear-gradient(90deg, transparent, rgba(255,40,20,0.7));
-  opacity: 0; transition: opacity 0.1s;
+  width: 80px; height: 10px;
+  background: linear-gradient(90deg, transparent, rgba(255,40,20,0.8));
+  opacity: 0.9; transition: opacity 0.3s;
+  pointer-events: none;
   transform-origin: center center;
 }
-.dmg-arrow.top { top: 15%; left: 50%; transform: translateX(-50%) rotate(0deg); }
-.dmg-arrow.bottom { bottom: 15%; left: 50%; transform: translateX(-50%) rotate(180deg); }
-.dmg-arrow.left { left: 10%; top: 50%; transform: translateY(-50%) rotate(-90deg); }
-.dmg-arrow.right { right: 10%; top: 50%; transform: translateY(-50%) rotate(90deg); }
 
 /* Level transition */
 #level-transition {
@@ -800,4 +781,14 @@ body.reduce-motion #death-screen h1 { animation: none; }
 #btn-briefing-start:hover {
   background: var(--brass);
   color: var(--void);
+}
+
+/* Erreur bloquante affichee sur l'ecran titre (WebGL indisponible, ...) */
+.fatal-error {
+  color: var(--ember);
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 18px;
+  margin-top: 24px;
+  text-align: center;
+  max-width: 90%;
 }
