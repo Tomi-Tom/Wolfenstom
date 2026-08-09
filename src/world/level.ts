@@ -35,6 +35,7 @@ import { clearDamageIndicators } from '../ui/damageIndicators';
 import { clearKillFeed } from '../ui/killFeed';
 import { initMinimap } from '../ui/minimap';
 import { clearAnimatedDecor } from './animatedDecor';
+import { absorbBatched, flushBatches, resetBatches } from './decor/batcher';
 import { pickFurniture } from './decor/furniture';
 import { buildGroundDecor } from './decor/groundFx';
 import { clearLamps, placeLamps, resetBlackout } from './decor/lamps';
@@ -50,6 +51,10 @@ import { WALL_PROPS } from './decor/wallProps';
  * liberer rendrait murs et portes invisibles au niveau suivant.
  */
 export function clearLevel(): void {
+  // Un lot commence n'a plus de niveau ou aller : le garder retiendrait les
+  // matrices d'un etage detruit jusqu'au prochain flush.
+  resetBatches();
+
   scene.traverse((child) => {
     const mesh = child as THREE.Mesh;
     if (!mesh.isMesh) return;
@@ -152,9 +157,15 @@ function buildGeometry(map: CurrentFloor, wallMaterial: THREE.MeshLambertMateria
   // leur position change. Un maillage instancie les rend en un seul appel au
   // lieu de plusieurs milliers.
   const wallPositions: [number, number][] = [];
+  const doorCells: { x: number; y: number; locked: boolean }[] = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
-      if (map.grid[y * map.width + x] !== CELL.WALL) continue;
+      const cell = map.grid[y * map.width + x];
+      if (cell === CELL.DOOR || cell === CELL.LOCKED_DOOR) {
+        doorCells.push({ x, y, locked: cell === CELL.LOCKED_DOOR });
+        continue;
+      }
+      if (cell !== CELL.WALL) continue;
       if (!isWallExposed(map, x, y)) continue;
       wallPositions.push([x * T + T / 2, y * T + T / 2]);
     }
@@ -173,23 +184,38 @@ function buildGeometry(map: CurrentFloor, wallMaterial: THREE.MeshLambertMateria
     scene.add(walls);
   }
 
+  // Les portes partagent le cube et la texture des murs : un seul lot suffit,
+  // chacune n'y occupant qu'une matrice que updateDoors fera monter.
+  if (doorCells.length > 0) {
+    const doorBatch = new THREE.InstancedMesh(wallGeo, doorMat, doorCells.length);
+    // La sphere englobante est calculee une fois, avant que les portes ne
+    // montent de quatre unites : couper l'elagage evite qu'elles disparaissent.
+    doorBatch.frustumCulled = false;
+    doorCells.forEach((cell, index) => {
+      wallMatrix.makeTranslation(cell.x * T + T / 2, T / 2, cell.y * T + T / 2);
+      doorBatch.setMatrixAt(index, wallMatrix);
+      registerDoor({
+        slab: { kind: 'instance', batch: doorBatch, index },
+        x: cell.x, y: cell.y, locked: cell.locked,
+        open: false, openTimer: 0, origY: T / 2,
+      }, map.width);
+    });
+    doorBatch.instanceMatrix.needsUpdate = true;
+    doorBatch.matrixAutoUpdate = false;
+    doorBatch.updateMatrix();
+    scene.add(doorBatch);
+  }
+
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       const cell = map.grid[y * map.width + x];
       if (cell === CELL.EMPTY || cell === CELL.WALL) continue;
+      if (cell === CELL.DOOR || cell === CELL.LOCKED_DOOR) continue;
 
       const wx = x * T + T / 2;
       const wz = y * T + T / 2;
 
-      if (cell === CELL.DOOR || cell === CELL.LOCKED_DOOR) {
-        const door = new THREE.Mesh(wallGeo, doorMat);
-        door.position.set(wx, T / 2, wz);
-        scene.add(door);
-        registerDoor({
-          mesh: door, x, y, locked: cell === CELL.LOCKED_DOOR,
-          open: false, openTimer: 0, origY: T / 2,
-        }, map.width);
-      } else if (cell === CELL.EXIT) {
+      if (cell === CELL.EXIT) {
         const exitGeo = new THREE.BoxGeometry(T, T, T);
         const exit = new THREE.Mesh(exitGeo, exitMat);
         exit.position.set(wx, T / 2, wz);
@@ -214,7 +240,7 @@ function buildGeometry(map: CurrentFloor, wallMaterial: THREE.MeshLambertMateria
         secret.position.set(wx, T / 2, wz);
         scene.add(secret);
         registerDoor({
-          mesh: secret, x, y, locked: false,
+          slab: { kind: 'mesh', mesh: secret }, x, y, locked: false,
           open: false, openTimer: 0, origY: T / 2, secret: true,
         }, map.width);
       }
@@ -421,6 +447,13 @@ export function buildLevel(levelIdx: number, floorIdx = 0): void {
   buildWallProps(map, biome);
   buildGroundDecor(map, biome, levelIdx);
   buildFurniture(map);
+
+  // Une seule traversee couvre les groupes de props muraux, ceux du mobilier,
+  // celui de la structure et les meshes poses directement au monde. Entites et
+  // particules ne portent pas de cle : elles sont ignorees sans liste noire.
+  absorbBatched(scene);
+  flushBatches(scene);
+
   spawnEntities(map);
   buildAmbientParticles(map, biome);
 

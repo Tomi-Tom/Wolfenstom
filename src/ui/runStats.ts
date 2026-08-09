@@ -9,6 +9,7 @@
 /* ************************************************************************** */
 
 import { DOM } from '../core/dom';
+import { decodeSeed, encodeSeed, getRunSeed } from '../core/seed';
 import { game } from '../core/state';
 import { loadHighScores, saveHighScores } from '../core/storage';
 
@@ -23,7 +24,10 @@ export function buildRunStats(): string {
   return `<br>ACCURACY: ${accuracy}%`
     + `<br>HEADSHOT RATE: ${headshotRate}%`
     + `<br>BEST COMBO: x${Math.max(1, game.bestCombo)}`
-    + `<br>SECRETS: ${game.secretsFound}`;
+    + `<br>SECRETS: ${game.secretsFound}`
+    // Injecte en innerHTML par les deux ecrans de fin : la graine vient donc
+    // de encodeSeed (chiffres et majuscules), jamais d'une saisie relayee.
+    + `<br>SEED: ${encodeSeed(getRunSeed())}`;
 }
 
 /** Enregistre la partie courante dans le tableau des scores. */
@@ -34,6 +38,7 @@ export function saveHighScore(): void {
     level: game.level + 1,
     kills: game.totalKills,
     date: Date.now(),
+    seed: encodeSeed(getRunSeed()),
   });
   saveHighScores(scores);
 }
@@ -57,6 +62,12 @@ export function renderLeaderboard(): void {
       ? '—'
       : `${date.getDate()}/${date.getMonth() + 1}`;
 
+    // La graine vient du stockage local : elle est relue par decodeSeed avant
+    // affichage, pour ne jamais montrer un code qui ne redonnerait pas la
+    // carte annoncee.
+    const decoded = entry.seed ? decodeSeed(entry.seed) : null;
+    const seedLabel = decoded === null ? '—' : encodeSeed(decoded);
+
     const row = document.createElement('div');
     const rank = document.createElement('span');
     rank.style.color = '#fff';
@@ -65,7 +76,7 @@ export function renderLeaderboard(): void {
     // Construit en noeuds de texte plutot qu'en HTML : les valeurs viennent du
     // stockage local et ne doivent jamais etre interpretees comme du markup.
     row.appendChild(document.createTextNode(
-      ` ${entry.score} pts — LVL ${entry.level} — ${entry.kills} kills — ${label}`,
+      ` ${entry.score} pts — LVL ${entry.level} — ${entry.kills} kills — ${seedLabel} — ${label}`,
     ));
     DOM.leaderboardEntries.appendChild(row);
   });

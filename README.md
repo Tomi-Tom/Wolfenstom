@@ -47,7 +47,8 @@
 
 ### 🗡️ Combat intense
 - **3 armes uniques** — Aether Pistol, Steam Repeater & Void Cannon (hitscan + projectiles)
-- **3 types d'ennemis** — Clockwork Grunt, Steam Hussar & Aether Sniper, chacun avec son IA propre
+- **3 types d'ennemis** — Clockwork Grunt, Steam Hussar & Aether Sniper, chacun avec son cône de vision et sa portée d'acquisition
+- **Détection orientée** — les automates ne voient que devant eux, mais le bruit des tirs et les cris d'alerte propagent l'alarme
 - **Système de combo** avec score multiplicateur pour les chaînes de kills
 - **Headshots** avec zone de précision améliorable
 - **Indicateurs directionnels** de dégâts et hit markers
@@ -58,6 +59,7 @@
 - **Système multi-étages** avec escaliers montants et descendants
 - **Portes normales & verrouillées** nécessitant des clés
 - **Arènes verrouillées** avec système de vagues d'ennemis
+- **Graine de partie** — un code de six caractères rejoue le même plan de descente, saisissable au menu et rappelé à la fin de la partie (le décor, lui, reste tiré au hasard)
 
 ### ⚡ Système de progression roguelite
 - **10 améliorations** entre les niveaux : Brass Rounds, Iron Plating, Steam Pistons, Aether Siphon, Deep Magazines, Gear Overclock, Pressure Tank, Flash Step, Precision Gears, Chain Reaction
@@ -164,7 +166,8 @@ Wolfenstom3D/
 │   ├── fx/                 # Particules, secousses, dégâts flottants, impacts
 │   ├── ui/                 # HUD, minicarte, journal de kills, bilans
 │   └── game/               # Boucle, états, entrées, boutons
-├── scripts/                # Outillage (vérification des en-têtes)
+├── scripts/                # Outillage de vérification (en-têtes, génération,
+│                           lots de décor, perception)
 ├── docs/
 │   ├── ARCHITECTURE.md     # Organisation du code et points d'extension
 │   └── superpowers/        # Notes de conception et spécifications
@@ -203,8 +206,10 @@ testable.
 ```bash
 npm run typecheck       # Vérification des types (mode strict)
 npm run check:headers   # En-tête de chaque source
-npm run check:mapgen    # Génération de niveaux, hors navigateur
-npm run check           # Les trois, puis le build
+npm run check:mapgen    # Génération de niveaux, graine de partie, hors navigateur
+npm run check:batches   # Équivalence géométrique et conservation des lots
+npm run check:vision    # Cône, portées, invariants de bestiaire
+npm run check           # Toute la chaîne, puis le build
 ```
 
 <br>

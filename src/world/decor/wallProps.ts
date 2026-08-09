@@ -18,6 +18,7 @@ import type { BiomeDef } from '../../core/types';
 import { randomRange } from '../../core/utils';
 import { addAmbientParticle } from '../../fx/particles';
 import { registerAnimatedDecor } from '../animatedDecor';
+import { batched, batchedTinted } from './batcher';
 
 /** Contexte fourni a la construction d'un accessoire. */
 export interface WallPropContext {
@@ -40,17 +41,19 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   pipe: {
     build: (group) => {
       const height = randomRange(0.8, 2.3);
-      const pipe = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.04, 0.04, T() * 0.6, 6), lambert(CFG.COLORS.copper),
-      );
+      const pipe = batched('prop_pipe_body', () => ({
+        geometry: new THREE.CylinderGeometry(0.04, 0.04, T() * 0.6, 6),
+        material: lambert(CFG.COLORS.copper),
+      }));
       pipe.rotation.z = Math.PI / 2;
       pipe.position.y = height;
       group.add(pipe);
 
       for (const offset of [-0.3, 0.3]) {
-        const joint = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6), lambert(CFG.COLORS.brass),
-        );
+        const joint = batched('prop_pipe_joint', () => ({
+          geometry: new THREE.CylinderGeometry(0.06, 0.06, 0.08, 6),
+          material: lambert(CFG.COLORS.brass),
+        }));
         joint.rotation.z = Math.PI / 2;
         joint.position.set(offset * T() * 0.5, height, 0);
         group.add(joint);
@@ -81,9 +84,10 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       group.add(gear);
       registerAnimatedDecor({ kind: 'gear', mesh: gear, speed: (Math.random() - 0.5) * 0.5 });
 
-      const axle = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6), lambert(0x444444),
-      );
+      const axle = batched('prop_gear_axle', () => ({
+        geometry: new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6),
+        material: lambert(0x444444),
+      }));
       axle.rotation.x = Math.PI / 2;
       axle.position.y = gear.position.y;
       group.add(axle);
@@ -93,16 +97,19 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Plaque rivetee. -- */
   plate: {
     build: (group) => {
-      const plate = new THREE.Mesh(
-        new THREE.BoxGeometry(randomRange(0.6, 1), randomRange(0.4, 0.7), 0.03), lambert(0x2a2018),
-      );
+      const plate = batched('prop_plate', () => ({
+        geometry: new THREE.BoxGeometry(1, 1, 1),
+        material: lambert(0x2a2018),
+      }));
+      plate.scale.set(randomRange(0.6, 1), randomRange(0.4, 0.7), 0.03);
       plate.position.y = randomRange(0.8, 2.3);
       group.add(plate);
 
       for (const [rx, ry] of [[-0.25, -0.15], [0.25, -0.15], [-0.25, 0.15], [0.25, 0.15]]) {
-        const rivet = new THREE.Mesh(
-          new THREE.SphereGeometry(0.02, 4, 4), lambert(CFG.COLORS.brass),
-        );
+        const rivet = batched('prop_rivet', () => ({
+          geometry: new THREE.SphereGeometry(0.02, 4, 4),
+          material: lambert(CFG.COLORS.brass),
+        }));
         rivet.position.set(rx, plate.position.y + ry, 0.02);
         group.add(rivet);
       }
@@ -112,12 +119,18 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Grille d'aeration, parfois retroeclairee. -- */
   vent: {
     build: (group, ctx) => {
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.35, 0.02), lambert(0x333333));
+      const frame = batched('prop_vent_frame', () => ({
+        geometry: new THREE.BoxGeometry(0.5, 0.35, 0.02),
+        material: lambert(0x333333),
+      }));
       frame.position.y = randomRange(1.2, 2.2);
       group.add(frame);
 
       for (let s = -2; s <= 2; s++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.015, 0.03), lambert(0x222222));
+        const slat = batched('prop_vent_slat', () => ({
+          geometry: new THREE.BoxGeometry(0.45, 0.015, 0.03),
+          material: lambert(0x222222),
+        }));
         slat.position.set(0, frame.position.y + s * 0.06, 0.01);
         group.add(slat);
       }
@@ -151,10 +164,12 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Affiche encadree de laiton. -- */
   poster: {
     build: (group) => {
-      const poster = new THREE.Mesh(
-        new THREE.BoxGeometry(0.4, 0.5, 0.01),
-        // Teintes sepia : le nuancier du jeu, jamais de couleur franche.
-        basic(new THREE.Color().setHSL(Math.random() * 0.12 + 0.06, 0.5, 0.2).getHex()),
+      // Teintes sepia : le nuancier du jeu, jamais de couleur franche. Elles
+      // sont trop nombreuses pour une cle chacune, d'ou la teinte par instance.
+      const poster = batchedTinted(
+        'prop_poster',
+        () => ({ geometry: new THREE.BoxGeometry(0.4, 0.5, 0.01), material: basic(0xffffff) }),
+        new THREE.Color().setHSL(Math.random() * 0.12 + 0.06, 0.5, 0.2),
       );
       poster.position.y = randomRange(1.3, 1.8);
       group.add(poster);
@@ -172,10 +187,15 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   gauge: {
     build: (group) => {
       const radius = randomRange(0.18, 0.26);
-      const face = new THREE.Mesh(new THREE.CircleGeometry(radius, 16), lambert(0x1a1208));
+      const face = batched('prop_gauge_face', () => ({
+        geometry: new THREE.CircleGeometry(1, 16),
+        material: lambert(0x1a1208),
+      }));
+      face.scale.set(radius, radius, 1);
       face.position.set(0, randomRange(1, 2.5), 0.02);
       group.add(face);
 
+      // Lunette : tore a rayon tire au hasard, il ne peut pas rejoindre un lot.
       const rim = new THREE.Mesh(
         new THREE.TorusGeometry(radius, 0.02, 8, 16), lambert(CFG.COLORS.brass),
       );
@@ -202,6 +222,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       const radius = randomRange(0.12, 0.18);
       const height = randomRange(0.9, 2.1);
 
+      // Le cerclage du volant a un rayon tire au hasard : il reste seul.
       const rim = new THREE.Mesh(
         new THREE.TorusGeometry(radius, 0.015, 6, 12), lambert(0x993322),
       );
@@ -209,17 +230,20 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       group.add(rim);
 
       for (let s = 0; s < 4; s++) {
-        const spoke = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.008, 0.008, radius * 2, 4), lambert(0x993322),
-        );
+        const spoke = batched('prop_valve_spoke', () => ({
+          geometry: new THREE.CylinderGeometry(1, 1, 1, 4),
+          material: lambert(0x993322),
+        }));
+        spoke.scale.set(0.008, radius * 2, 0.008);
         spoke.rotation.z = (s * Math.PI) / 4;
         spoke.position.copy(rim.position);
         group.add(spoke);
       }
 
-      const hub = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8), lambert(0x444444),
-      );
+      const hub = batched('prop_valve_hub', () => ({
+        geometry: new THREE.CylinderGeometry(0.03, 0.03, 0.06, 8),
+        material: lambert(0x444444),
+      }));
       hub.rotation.x = Math.PI / 2;
       hub.position.set(0, height, 0.04);
       group.add(hub);
@@ -233,9 +257,11 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       const height = randomRange(0.25, 0.35);
       const y = randomRange(1.2, 2.2);
 
-      const frame = new THREE.Mesh(
-        new THREE.BoxGeometry(width + 0.04, height + 0.04, 0.04), lambert(0x222222),
-      );
+      const frame = batched('prop_screen_frame', () => ({
+        geometry: new THREE.BoxGeometry(1, 1, 1),
+        material: lambert(0x222222),
+      }));
+      frame.scale.set(width + 0.04, height + 0.04, 0.04);
       frame.position.set(0, y, 0.02);
       group.add(frame);
 
@@ -265,9 +291,10 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       const sag = randomRange(0.15, 0.35);
       for (let i = 0; i < segments; i++) {
         const t = i / (segments - 1);
-        const segment = new THREE.Mesh(
-          new THREE.SphereGeometry(0.015, 4, 4), lambert(0x333333),
-        );
+        const segment = batched('prop_cable_segment', () => ({
+          geometry: new THREE.SphereGeometry(0.015, 4, 4),
+          material: lambert(0x333333),
+        }));
         // Le ventre du cable suit un demi-sinus entre ses deux points d'ancrage.
         segment.position.set(
           offsetX + Math.sin(t * Math.PI) * sag,
@@ -282,18 +309,27 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Crane fiche au mur. -- */
   skull: {
     build: (group) => {
-      const cranium = new THREE.Mesh(new THREE.SphereGeometry(0.12, 6, 6), lambert(0xd4c8a0));
+      const cranium = batched('prop_skull_cranium', () => ({
+        geometry: new THREE.SphereGeometry(0.12, 6, 6),
+        material: lambert(0xd4c8a0),
+      }));
       cranium.scale.set(1, 1.1, 0.9);
       cranium.position.y = randomRange(1.2, 2.2);
       group.add(cranium);
 
       for (const ex of [-0.04, 0.04]) {
-        const socket = new THREE.Mesh(new THREE.SphereGeometry(0.03, 4, 4), basic(0x111111));
+        const socket = batched('prop_skull_socket', () => ({
+          geometry: new THREE.SphereGeometry(0.03, 4, 4),
+          material: basic(0x111111),
+        }));
         socket.position.set(ex, cranium.position.y + 0.02, 0.08);
         group.add(socket);
       }
 
-      const jaw = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.04, 0.06), lambert(0xc4b890));
+      const jaw = batched('prop_skull_jaw', () => ({
+        geometry: new THREE.BoxGeometry(0.1, 0.04, 0.06),
+        material: lambert(0xc4b890),
+      }));
       jaw.position.set(0, cranium.position.y - 0.1, 0.06);
       group.add(jaw);
     },
@@ -307,10 +343,12 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       const color = new THREE.Color(ctx.biome.lamp);
 
       for (let i = 0; i < count; i++) {
-        const crystal = new THREE.Mesh(
-          new THREE.ConeGeometry(randomRange(0.04, 0.07), randomRange(0.15, 0.4), 5),
-          new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 }),
-        );
+        const crystal = batched('prop_crystal', () => ({
+          geometry: new THREE.ConeGeometry(1, 1, 5),
+          material: new THREE.MeshBasicMaterial({ color, transparent: true, opacity: 0.7 }),
+        }));
+        const width = randomRange(0.04, 0.07);
+        crystal.scale.set(width, randomRange(0.15, 0.4), width);
         crystal.position.set((Math.random() - 0.5) * 0.2, baseY + i * 0.08, 0.03);
         crystal.rotation.z = (Math.random() - 0.5) * 0.6;
         crystal.rotation.x = (Math.random() - 0.5) * 0.3;
@@ -328,24 +366,28 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
     build: (group) => {
       const length = 4 + Math.floor(Math.random() * 3);
       for (let i = 0; i < length; i++) {
-        const link = new THREE.Mesh(
-          new THREE.TorusGeometry(0.04, 0.012, 4, 6), lambert(0x555555),
-        );
+        // Contrairement a la chaine, ces maillons ne bougent jamais.
+        const link = batched('prop_hook_link', () => ({
+          geometry: new THREE.TorusGeometry(0.04, 0.012, 4, 6),
+          material: lambert(0x555555),
+        }));
         link.position.y = T() - 0.1 - i * 0.1;
         link.rotation.x = i % 2 === 0 ? 0 : Math.PI / 2;
         group.add(link);
       }
 
-      const curve = new THREE.Mesh(
-        new THREE.TorusGeometry(0.06, 0.015, 6, 8, Math.PI), lambert(0x888888),
-      );
+      const curve = batched('prop_hook_curve', () => ({
+        geometry: new THREE.TorusGeometry(0.06, 0.015, 6, 8, Math.PI),
+        material: lambert(0x888888),
+      }));
       curve.position.y = T() - 0.1 - length * 0.1;
       curve.rotation.z = Math.PI;
       group.add(curve);
 
-      const stem = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.015, 0.015, 0.12, 4), lambert(0x888888),
-      );
+      const stem = batched('prop_hook_stem', () => ({
+        geometry: new THREE.CylinderGeometry(0.015, 0.015, 0.12, 4),
+        material: lambert(0x888888),
+      }));
       stem.position.y = curve.position.y + 0.1;
       group.add(stem);
     },

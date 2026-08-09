@@ -109,6 +109,30 @@ body.in-game #game-canvas {
 #splash-screen .menu-btn::before { left: 8px; }
 #splash-screen .menu-btn::after { right: 8px; }
 
+/* ── SAISIE DE GRAINE ──
+   text-transform n'agit que sur l'affichage : la normalisation reelle de la
+   saisie se fait dans decodeSeed. */
+#seed-input {
+  font-family: 'Share Tech Mono';
+  background: rgba(10, 7, 5, 0.5);
+  border: 1px solid var(--brass);
+  color: var(--gold);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  text-align: center;
+  padding: 0.5rem 0.75rem;
+  width: 9rem;
+  outline: none;
+}
+#seed-input:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 10px rgba(200, 146, 42, 0.25);
+}
+#seed-input.seed-invalid {
+  border-color: var(--ember);
+  color: var(--ember);
+}
+
 /* ═══════════════════════════════
    SECTION: HUD OVERLAY
    ═══════════════════════════════ */

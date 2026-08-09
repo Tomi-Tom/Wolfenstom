@@ -52,8 +52,18 @@ export const CFG = {
   HEADSHOT_MULT: 3,
   /** Distance a laquelle un tir alerte les ennemis alentour. */
   SHOT_ALERT_RANGE: 20,
+  /**
+   * Distance d'OUBLI : au-dela, un automate dont l'alerte a expire decroche.
+   * L'acquisition, elle, passe par le `sightRange` de chaque archetype.
+   */
   ENEMY_SIGHT_RANGE: 15,
   ENEMY_ATTACK_RANGE: 12,
+  /** Perception a bout portant : on repere ce qui est colle a soi, meme de dos. */
+  ENEMY_PROXIMITY_RANGE: 4,
+  /** Portee du cri d'un automate qui vient de reperer le joueur. */
+  ENEMY_SHOUT_RANGE: 14,
+  /** Duree pendant laquelle un automate fouille la derniere position connue. */
+  ENEMY_INVESTIGATE_TIME: 6,
   /** Progression des statistiques ennemies par niveau. */
   ENEMY_LEVEL_SCALE: 0.05,
   /** Recul inflige a un ennemi touche, corps puis tete. */
@@ -81,6 +91,8 @@ export const CFG = {
   BARREL_PLAYER_DAMAGE: 80,
   /** Portee de propagation d'une explosion aux barils voisins. */
   BARREL_CHAIN_RADIUS: 7,
+  /** Portee sonore d'une explosion : elle s'entend bien au-dela de son souffle. */
+  BARREL_NOISE_RANGE: 30,
 
   /* -- Arenes -- */
   ARENA_BASE_WAVES: 2,

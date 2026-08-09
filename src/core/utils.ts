@@ -2,8 +2,9 @@
 /*                                                                            */
 /*   WOLFENSTOM 3D                                             core/utils.ts  */
 /*                                                                            */
-/*   Petites fonctions partagees : aleatoire, angles, formatage et liberation */
-/*   des ressources GPU.                                                      */
+/*   Petites fonctions partagees : aleatoire, formatage, amortissement et     */
+/*   liberation des ressources GPU. Les angles vivent dans core/angles.ts,    */
+/*   qui n'entraine pas le renderer avec lui.                                 */
 /*                                                                            */
 /*   By: Tomi-Tom <bariteaupeter.tom@gmail.com>                               */
 /*                                                                            */
@@ -25,14 +26,6 @@ export function randomRange(min: number, max: number): number {
 /** Element tire au hasard dans une liste non vide. */
 export function pick<T>(items: readonly T[]): T {
   return items[Math.floor(Math.random() * items.length)];
-}
-
-/** Ramene un ecart d'angle dans ]-PI, PI] pour tourner par le plus court chemin. */
-export function shortestAngle(delta: number): number {
-  let d = delta;
-  while (d > Math.PI) d -= Math.PI * 2;
-  while (d < -Math.PI) d += Math.PI * 2;
-  return d;
 }
 
 /** Chrono au format mm:ss. */

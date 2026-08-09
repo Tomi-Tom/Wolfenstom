@@ -15,6 +15,7 @@ import { CFG } from '../../config/constants';
 import { scene } from '../../core/renderer';
 import { CELL, type CurrentFloor } from '../../core/types';
 import { addAmbientParticle } from '../../fx/particles';
+import { batched } from './batcher';
 
 /** Proportion d'angles interieurs recevant une colonne. */
 const CORNER_FILL_RATIO = 0.33;
@@ -32,20 +33,26 @@ const VENT_MAX = 5;
 /**
  * Ajoute le relief structurel du niveau.
  *
- * Les geometries et materiaux sont crees une fois et partages par toutes les
- * instances : un niveau profond compte plusieurs centaines de ces elements.
+ * Tout part au lot : un niveau profond compte plusieurs centaines de colliers,
+ * qui se rendent alors en un seul appel.
  */
 export function buildStructuralDecor(map: CurrentFloor): void {
   const T = CFG.TILE;
   const { width, height } = map;
   const group = new THREE.Group();
 
-  const pipeMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass });
-  const jointMat = new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper });
-  const beamMat = new THREE.MeshLambertMaterial({ color: 0x333333 });
-  const pipeGeo = new THREE.CylinderGeometry(0.06, 0.06, T, 8);
-  const jointGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.06, 6);
-  const beamGeo = new THREE.BoxGeometry(0.15, T, 0.15);
+  const pipeRecipe = () => ({
+    geometry: new THREE.CylinderGeometry(0.06, 0.06, T, 8),
+    material: new THREE.MeshLambertMaterial({ color: CFG.COLORS.brass }),
+  });
+  const jointRecipe = () => ({
+    geometry: new THREE.CylinderGeometry(0.08, 0.08, 0.06, 6),
+    material: new THREE.MeshLambertMaterial({ color: CFG.COLORS.copper }),
+  });
+  const beamRecipe = () => ({
+    geometry: new THREE.BoxGeometry(0.15, T, 0.15),
+    material: new THREE.MeshLambertMaterial({ color: 0x333333 }),
+  });
 
   /* -- Colonnes dans les angles interieurs -- */
   for (let y = 1; y < height - 1; y++) {
@@ -71,13 +78,13 @@ export function buildStructuralDecor(map: CurrentFloor): void {
       const px = x * T + T / 2 + offsetX * T;
       const pz = y * T + T / 2 + offsetZ * T;
 
-      const pipe = new THREE.Mesh(pipeGeo, pipeMat);
+      const pipe = batched('struct_pipe', pipeRecipe);
       pipe.position.set(px, T / 2, pz);
       group.add(pipe);
 
       // Colliers repartis sur toute la hauteur.
       for (let jointY = 0.25; jointY < T; jointY += 0.5) {
-        const joint = new THREE.Mesh(jointGeo, jointMat);
+        const joint = batched('struct_joint', jointRecipe);
         joint.position.set(px, jointY, pz);
         group.add(joint);
       }
@@ -87,7 +94,7 @@ export function buildStructuralDecor(map: CurrentFloor): void {
   /* -- Poutrelle centrale des grandes salles -- */
   for (const room of map._rooms ?? []) {
     if (room.w <= PILLAR_MIN_SIZE || room.h <= PILLAR_MIN_SIZE) continue;
-    const beam = new THREE.Mesh(beamGeo, beamMat);
+    const beam = batched('struct_beam', beamRecipe);
     beam.position.set((room.x + room.w * 0.5) * T, T / 2, (room.y + room.h * 0.5) * T);
     group.add(beam);
   }
@@ -105,8 +112,10 @@ function buildCeilingVents(map: CurrentFloor): void {
   const T = CFG.TILE;
   const target = VENT_MIN + Math.floor(Math.random() * (VENT_MAX - VENT_MIN + 1));
 
-  const ventGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.1, 8);
-  const ventMat = new THREE.MeshLambertMaterial({ color: 0x444444 });
+  const ventRecipe = () => ({
+    geometry: new THREE.CylinderGeometry(0.15, 0.15, 0.1, 8),
+    material: new THREE.MeshLambertMaterial({ color: 0x444444 }),
+  });
   const steamGeo = new THREE.SphereGeometry(0.07, 4, 4);
 
   let placed = 0;
@@ -120,10 +129,8 @@ function buildCeilingVents(map: CurrentFloor): void {
     const px = x * T + T / 2;
     const pz = y * T + T / 2;
 
-    const vent = new THREE.Mesh(ventGeo, ventMat);
+    const vent = batched('struct_vent', ventRecipe);
     vent.position.set(px, T - 0.05, pz);
-    vent.matrixAutoUpdate = false;
-    vent.updateMatrix();
     scene.add(vent);
 
     const wisp = new THREE.Mesh(

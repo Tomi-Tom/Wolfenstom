@@ -18,6 +18,7 @@ import {
   clearGameTimeouts, game, player, resetArenaState, resetCombo, resetGame, resetInputState,
   resetPlayer, world,
 } from '../core/state';
+import { encodeSeed, getRunSeed, randomRunSeed, setRunSeed } from '../core/seed';
 import { startAmbient, stopAmbient } from '../engine/audio/ambient';
 import { resumeAudio } from '../engine/audio/engine';
 import { fadeTransition } from '../gameplay/transitions';
@@ -38,7 +39,7 @@ function grabPointer(): void {
 }
 
 /** Prepare une partie neuve. */
-function initGameState(): void {
+function initGameState(requestedSeed: number | null): void {
   // Les ameliorations modifient WEAPONS et CFG en place : sans cette
   // restauration, une nouvelle partie heriterait des bonus de la precedente.
   WEAPONS.forEach((weapon, i) => Object.assign(weapon, ORIG_WEAPONS[i]));
@@ -51,13 +52,22 @@ function initGameState(): void {
   world.currentMapData = null;
   resetTransients();
 
+  // Apres resetGame (qui ne touche pas la graine) et avant le premier
+  // buildLevel, seul moment ou la poser a un sens. Une graine existe toujours,
+  // meme sans saisie : c'est ce qui permet d'afficher un code rejouable a la
+  // fin de chaque partie.
+  setRunSeed(requestedSeed ?? randomRunSeed());
+
   buildLevel(0);
   buildWeaponModels();
 }
 
-/** Quitte le menu pour l'ecran de briefing. */
-export function startGame(): void {
-  initGameState();
+/**
+ * Quitte le menu pour l'ecran de briefing. La graine est deja decodee par
+ * menuEvents : ce module ne lit jamais le DOM du menu.
+ */
+export function startGame(requestedSeed: number | null): void {
+  initGameState(requestedSeed);
   game.state = 'briefing';
   document.body.classList.add('in-game');
   hideAllScreens();
@@ -137,6 +147,7 @@ export function pauseGame(): void {
   document.exitPointerLock();
   DOM.pause.style.display = 'flex';
   DOM.pauseLevel.textContent = String(game.level + 1);
+  DOM.pauseSeed.textContent = encodeSeed(getRunSeed());
   DOM.hud.style.display = 'none';
 }
 

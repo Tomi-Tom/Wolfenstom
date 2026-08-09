@@ -113,12 +113,16 @@ export interface EnemyType {
   scale: number;
   /** Points gagnes au kill — explicite plutot que derive de l'index. */
   score: number;
+  /** Ouverture totale du cone de vision, en degres. */
+  fovDeg: number;
+  /** Distance d'acquisition. La distance d'oubli reste CFG.ENEMY_SIGHT_RANGE. */
+  sightRange: number;
 }
 
 /* ---------- Entites vivantes ---------- */
 
 /** Etat de l'automate d'intelligence artificielle d'un ennemi. */
-export type EnemyState = 'patrol' | 'chase' | 'attack' | 'dead';
+export type EnemyState = 'patrol' | 'investigate' | 'chase' | 'attack' | 'dead';
 
 export interface Enemy {
   mesh: THREE.Group;
@@ -133,9 +137,19 @@ export interface Enemy {
   attackRate: number;
   attackTimer: number;
   state: EnemyState;
+  /**
+   * Cap logique, dans la convention (sin, -cos) du jeu : c'est lui qui oriente
+   * le cone de vision. Le rendu en derive via `facingToRotationY` — ne jamais
+   * relire `mesh.rotation.y` a sa place, le modele y est miroite en Z.
+   */
+  facing: number;
   patrolAngle: number;
   patrolTimer: number;
   alertTimer: number;
+  /** Derniere position connue du joueur, cible de l'etat investigate. */
+  lastKnownX: number;
+  lastKnownZ: number;
+  investigateTimer: number;
   deathTimer: number;
   hitTimer: number;
   /** Hauteur du centre de la tete, figee au spawn pour le calcul de headshot. */
@@ -144,6 +158,10 @@ export interface Enemy {
   hbFill: THREE.Mesh;
   hbShowTimer: number;
   stepTimer: number;
+  /** Materiau de l'oeil, garde pour signaler l'etat sans creer de mesh. */
+  eyeMat: THREE.MeshBasicMaterial;
+  /** Teinte d'archetype de l'oeil, dont on ne fait varier que l'intensite. */
+  eyeBase: THREE.Color;
   lastHitWasHeadshot: boolean;
   /** Empeche de liberer deux fois les ressources GPU du cadavre. */
   disposed: boolean;
@@ -200,7 +218,11 @@ export interface Particle {
 }
 
 export interface Door {
-  mesh: THREE.Mesh;
+  /** Panneau coulissant : instance d'un lot pour les portes ordinaires, mesh
+   *  individuel pour les passages secrets, qui portent leur propre materiau. */
+  slab:
+    | { kind: 'instance'; batch: THREE.InstancedMesh; index: number }
+    | { kind: 'mesh'; mesh: THREE.Mesh };
   /** Coordonnees en cases de grille, pas en unites monde. */
   x: number;
   y: number;

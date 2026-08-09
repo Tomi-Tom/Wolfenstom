@@ -12,6 +12,11 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+// Seul import du module, et sans dependance graphique : la convention d'angle
+// doit rester ecrite a un seul endroit, sans quoi le cap de depart du joueur
+// pourrait deriver de celui du reste du jeu.
+import { angleTo } from './core/angles';
+
 /* ---------- Interfaces ---------- */
 export interface Room {
   x: number; y: number; w: number; h: number;
@@ -476,12 +481,16 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
       entities.push({ type: 'health', ...findSpot(room, 1) });
       entities.push({ type: 'ammo', ...findSpot(room, 1) });
       if (rng() < 0.5) {
-        if (!weaponSet.has(1)) {
-          entities.push({ type: 'weapon', weaponId: 1, ...findSpot(room, 1) });
-          weaponSet.add(1);
-        } else if (!weaponSet.has(2)) {
-          entities.push({ type: 'weapon', weaponId: 2, ...findSpot(room, 1) });
-          weaponSet.add(2);
+        // findSpot consomme du rng ET remplit `placed` : le tirage doit avoir
+        // lieu meme quand aucune arme n'est a poser, sinon l'inventaire du
+        // joueur decale tout le flux aval — jusqu'a la boucle de salles
+        // secretes, qui ecrit dans la grille. A graine egale, le plan serait
+        // alors different d'une partie a l'autre.
+        const spot = findSpot(room, 1);
+        const weaponId = !weaponSet.has(1) ? 1 : !weaponSet.has(2) ? 2 : 0;
+        if (weaponId !== 0) {
+          entities.push({ type: 'weapon', weaponId, ...spot });
+          weaponSet.add(weaponId);
         }
       }
     } else if (t === 'key_room') {
@@ -629,7 +638,7 @@ function computePlayerAngle(grid: number[], W: number, H: number, room: Room): n
   for (const c of checks) {
     const v: number = grid[idx(c.px, c.py, W)];
     if (v === 0 || v === 2) {
-      return Math.atan2(c.px - cx, -(c.py - cy));
+      return angleTo(c.px - cx, c.py - cy);
     }
   }
   return 0;

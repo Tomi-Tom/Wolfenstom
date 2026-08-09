@@ -8,9 +8,11 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { playSound } from '../engine/audio/sfx';
 import { doors, game, player } from '../core/state';
+import type { Door } from '../core/types';
 import { showMessage } from '../ui/messages';
 
 /** Portee d'interaction avec une porte, en cases. */
@@ -56,13 +58,39 @@ export function interactDoor(): void {
   }
 }
 
+/** Matrice de travail, reutilisee pour repositionner une instance de porte. */
+const doorMatrix = new THREE.Matrix4();
+
+/**
+ * Porte le panneau a l'altitude demandee. Les portes ordinaires vivent dans
+ * un maillage instancie : leur position est une matrice, pas un Object3D.
+ */
+function setDoorHeight(door: Door, y: number): void {
+  if (door.slab.kind === 'mesh') {
+    door.slab.mesh.position.y = y;
+    return;
+  }
+  const { batch, index } = door.slab;
+  doorMatrix.makeTranslation(
+    door.x * CFG.TILE + CFG.TILE / 2, y, door.y * CFG.TILE + CFG.TILE / 2,
+  );
+  batch.setMatrixAt(index, doorMatrix);
+  batch.instanceMatrix.needsUpdate = true;
+}
+
 /** Fait coulisser vers le haut les portes ouvertes. */
 export function updateDoors(dt: number): void {
   for (const door of doors) {
-    if (!door.open) continue;
+    // Une porte ne se referme jamais : sans la seconde garde, chacune de
+    // celles deja ouvertes reecrirait sa matrice et redemanderait le
+    // televersement de tout le tampon d'instances a chaque image, pour une
+    // hauteur qui ne bouge plus. C'est cette garde qui borne le cout, pas le
+    // nombre de portes en mouvement. L'image ou le seuil est franchi ecrit
+    // encore la hauteur pleine, `Math.min` s'en charge.
+    if (!door.open || door.openTimer * OPEN_SPEED >= 1) continue;
     door.openTimer += dt;
     const rise = Math.min(door.openTimer * OPEN_SPEED, 1) * CFG.TILE;
-    door.mesh.position.y = door.origY + rise;
+    setDoorHeight(door, door.origY + rise);
   }
 }
 

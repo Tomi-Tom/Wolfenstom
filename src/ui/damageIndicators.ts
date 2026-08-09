@@ -11,7 +11,7 @@
 
 import { DOM } from '../core/dom';
 import { player } from '../core/state';
-import { shortestAngle } from '../core/utils';
+import { angleTo, shortestAngle } from '../core/angles';
 
 interface Indicator {
   el: HTMLElement;
@@ -30,7 +30,7 @@ const RING_RATIO = 0.7;
 /** Affiche une fleche pointant vers l'agresseur. */
 export function showDamageDirection(sourceX: number, sourceZ: number): void {
   const relAngle = shortestAngle(
-    Math.atan2(sourceX - player.x, -(sourceZ - player.z)) - player.angle,
+    angleTo(sourceX - player.x, sourceZ - player.z) - player.angle,
   );
 
   const el = document.createElement('div');

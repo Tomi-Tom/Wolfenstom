@@ -27,6 +27,11 @@ export interface HighScore {
   kills: number;
   /** Horodatage de fin de partie, en millisecondes epoch. */
   date: number;
+  /**
+   * Forme encodee, directement affichable et stable en JSON. Champ optionnel :
+   * les entrees v1 restent valides.
+   */
+  seed?: string;
 }
 
 interface ScoresFile {

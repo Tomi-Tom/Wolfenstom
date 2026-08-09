@@ -26,6 +26,7 @@ import { gameTimeout, player, world } from '../../core/state';
 import { CELL, type BiomeDef, type BlackoutStyle, type CurrentFloor } from '../../core/types';
 import { playSound } from '../../engine/audio/sfx';
 import { muzzleIntensity } from '../../fx/decals';
+import { batched } from './batcher';
 
 type LampBehavior = 'normal' | 'flicker' | 'pulse' | 'dying' | 'dead';
 
@@ -150,39 +151,45 @@ export function placeLamps(map: CurrentFloor, biome: BiomeDef): void {
     positions.splice(Math.floor(Math.random() * positions.length), 1);
   }
 
+  // Un globe eteint ne differe que par sa couleur : deux cles valent mieux
+  // qu'une teinte par instance, qui imposerait une variante de shader.
+  const bulbRecipe = (color: number) => () => ({
+    geometry: new THREE.SphereGeometry(0.12, 6, 6),
+    material: new THREE.MeshBasicMaterial({ color }),
+  });
+  const bracketRecipe = () => ({
+    geometry: new THREE.BoxGeometry(0.06, 0.06, 0.2),
+    material: new THREE.MeshLambertMaterial({ color: 0x444444 }),
+  });
+  // Le verre prend la couleur du biome : cette recette ne doit jamais etre
+  // hissee hors de la fonction, un violet de Void finirait dans une Foundry.
+  const housingRecipe = () => ({
+    geometry: new THREE.CylinderGeometry(0.08, 0.1, 0.2, 6),
+    material: new THREE.MeshLambertMaterial({
+      color: biome.lamp, transparent: true, opacity: 0.2,
+    }),
+  });
+
   positions.forEach((position, index) => {
     const behavior = rollBehavior();
     lamps.push({ x: position.x, z: position.z, behavior, phase: index, intensity: 0 });
 
     // Le globe est un simple mesh non eclaire : il brille sans rien coûter.
-    const bulb = new THREE.Mesh(
-      new THREE.SphereGeometry(0.12, 6, 6),
-      new THREE.MeshBasicMaterial({
-        color: behavior === 'dead' ? 0x1a1208 : CFG.COLORS.burnished,
-      }),
-    );
+    const bulb = behavior === 'dead'
+      ? batched('lamp_bulb_dead', bulbRecipe(0x1a1208))
+      : batched('lamp_bulb_lit', bulbRecipe(CFG.COLORS.burnished));
     bulb.position.set(position.x, CFG.TILE * 0.75, position.z);
     scene.add(bulb);
 
     // Une lampe saine sur trois recoit une potence et son verre teinte.
     if (behavior !== 'normal' || Math.random() >= 0.3) return;
 
-    const bracket = new THREE.Mesh(
-      new THREE.BoxGeometry(0.06, 0.06, 0.2),
-      new THREE.MeshLambertMaterial({ color: 0x444444 }),
-    );
+    const bracket = batched('lamp_bracket', bracketRecipe);
     bracket.position.set(position.x, CFG.TILE * 0.7, position.z);
-    bracket.matrixAutoUpdate = false;
-    bracket.updateMatrix();
     scene.add(bracket);
 
-    const housing = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.1, 0.2, 6),
-      new THREE.MeshLambertMaterial({ color: biome.lamp, transparent: true, opacity: 0.2 }),
-    );
+    const housing = batched('lamp_housing', housingRecipe);
     housing.position.set(position.x, CFG.TILE * 0.75, position.z);
-    housing.matrixAutoUpdate = false;
-    housing.updateMatrix();
     scene.add(housing);
   });
 

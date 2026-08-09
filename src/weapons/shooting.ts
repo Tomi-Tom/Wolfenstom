@@ -11,30 +11,14 @@
 
 import { CFG, WEAPONS } from '../config/constants';
 import { playSound } from '../engine/audio/sfx';
-import { enemies, game, input, player } from '../core/state';
+import { game, input, player } from '../core/state';
 import { flashMuzzleLight, spawnImpactDecal } from '../fx/decals';
 import { spawnImpactSparks } from '../fx/particles';
 import { explodeBarrel } from '../gameplay/barrels';
-import { hitEnemy } from '../gameplay/enemies';
+import { alertEnemiesToNoise, hitEnemy } from '../gameplay/enemies';
 import { spawnProjectile } from '../gameplay/projectiles';
 import { raycast } from '../world/collision';
 import { playFireAnimation } from './viewmodel';
-
-/** Duree pendant laquelle un ennemi alerte par un tir poursuit le joueur. */
-const SHOT_ALERT_DURATION = 8;
-
-/** Alerte les automates alentour : un coup de feu ne passe pas inapercu. */
-function alertNearbyEnemies(): void {
-  const rangeSq = CFG.SHOT_ALERT_RANGE * CFG.SHOT_ALERT_RANGE;
-  for (const enemy of enemies) {
-    if (enemy.state === 'dead') continue;
-    const dx = enemy.x - player.x;
-    const dz = enemy.z - player.z;
-    if (dx * dx + dz * dz >= rangeSq) continue;
-    enemy.state = 'chase';
-    enemy.alertTimer = SHOT_ALERT_DURATION;
-  }
-}
 
 /** Tire avec l'arme en main, si la cadence et les munitions le permettent. */
 export function shoot(): void {
@@ -70,7 +54,8 @@ export function shoot(): void {
     spawnProjectile(player.x, player.z, angle, weapon);
   }
 
-  alertNearbyEnemies();
+  // Un coup de feu ne passe pas inapercu : tout le voisinage vient voir.
+  alertEnemiesToNoise(player.x, player.z, CFG.SHOT_ALERT_RANGE, 'investigate');
 }
 
 /**

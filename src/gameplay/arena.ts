@@ -99,7 +99,10 @@ function spawnArenaWave(room: Room): void {
     );
     // Majorite de fantassins, quelques hussards, rares tireurs d'elite.
     const subtype = Math.random() < 0.5 ? 0 : (Math.random() < 0.7 ? 1 : 2);
-    spawnEnemy(subtype, spot.x, spot.z);
+    // Deja alertes : une arene est un affrontement annonce, et un automate
+    // parti en patrouille sortirait du rectangle compte par updateArena, qui
+    // declencherait alors la vague suivante par-dessus la precedente.
+    spawnEnemy(subtype, spot.x, spot.z, true);
   }
 }
 

@@ -140,16 +140,25 @@ export function updateMinimap(dt: number): void {
   const insideDisc = (x: number, y: number) => (x - HALF) ** 2 + (y - HALF) ** 2 <= (HALF - 5) ** 2;
   const pulse = 0.6 + Math.sin(world.frameNow * 0.005) * 0.4;
 
-  ctx.fillStyle = `rgba(255,68,68,${pulse})`;
-  for (const enemy of enemies) {
-    if (enemy.state === 'dead') continue;
-    const ex = HALF + (enemy.x / CFG.TILE - playerTileX) * TILE_PX;
-    const ez = HALF + (enemy.z / CFG.TILE - playerTileY) * TILE_PX;
-    if (!insideDisc(ex, ez)) continue;
-    ctx.beginPath();
-    ctx.arc(ex, ez, 3, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  // Deux passes plutot qu'une : la minimap est le seul endroit ou l'on voit
+  // qu'un automate ne nous a pas encore reperes — son oeil est monte a
+  // l'avant de la tete, donc invisible precisement quand il tourne le dos.
+  // Terne et fixe tant qu'il ignore le joueur, vif et pulsant une fois lance.
+  const drawEnemyDots = (engaged: boolean) => {
+    ctx.fillStyle = engaged ? `rgba(255,68,68,${pulse})` : 'rgba(160,60,60,0.5)';
+    for (const enemy of enemies) {
+      if (enemy.state === 'dead') continue;
+      if ((enemy.state === 'chase' || enemy.state === 'attack') !== engaged) continue;
+      const ex = HALF + (enemy.x / CFG.TILE - playerTileX) * TILE_PX;
+      const ez = HALF + (enemy.z / CFG.TILE - playerTileY) * TILE_PX;
+      if (!insideDisc(ex, ez)) continue;
+      ctx.beginPath();
+      ctx.arc(ex, ez, 3, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  };
+  drawEnemyDots(false);
+  drawEnemyDots(true);
 
   ctx.fillStyle = 'rgba(200,80,20,0.6)';
   for (const barrel of barrels) {

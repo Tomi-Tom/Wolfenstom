@@ -18,7 +18,7 @@ import { disposeObject3D } from '../core/utils';
 import type { Barrel } from '../core/types';
 import { spawnParticles, spawnPuff } from '../fx/particles';
 import { triggerShake } from '../fx/shake';
-import { hitEnemy } from './enemies';
+import { alertEnemiesToNoise, hitEnemy } from './enemies';
 import { damagePlayer } from './player';
 
 /** Fait apparaitre un baril explosif. */
@@ -85,6 +85,10 @@ export function explodeBarrel(barrel: Barrel): void {
     if (dist >= CFG.BARREL_BLAST_RADIUS) continue;
     hitEnemy(enemy, Math.floor(CFG.BARREL_BLAST_DAMAGE * (1 - dist / CFG.BARREL_BLAST_RADIUS)));
   }
+
+  // Les touches sont deja parties en poursuite via hitEnemy ; c'est le
+  // voisinage indemne, bien au-dela du souffle, qui doit venir voir.
+  alertEnemiesToNoise(barrel.x, barrel.z, CFG.BARREL_NOISE_RANGE, 'investigate');
 
   const pdx = player.x - barrel.x;
   const pdz = player.z - barrel.z;

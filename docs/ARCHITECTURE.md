@@ -96,8 +96,17 @@ Une entrée dans `ENEMY_TYPES` (`config/enemies.ts`) : statistiques, couleurs,
 pièces de silhouette (`hat`, `cloak`), arme en main, score. Là encore, ajouter
 en fin de liste.
 
-L'intelligence est commune à tous les types (`gameplay/enemies.ts`) : un
-comportement radicalement différent demanderait d'y introduire un aiguillage.
+L'automate de comportement est commun à tous les types (`gameplay/enemies.ts`),
+mais deux statistiques le paramètrent par archétype : `fovDeg` (ouverture du
+cône de vision) et `sightRange` (distance d'acquisition). La distance d'oubli,
+elle, reste globale (`CFG.ENEMY_SIGHT_RANGE`). Un comportement radicalement
+différent demanderait d'y introduire un aiguillage.
+
+Un ennemi ne voit que devant lui, mais il entend tout : chaque tir du joueur
+déclenche `alertEnemiesToNoise` dans `CFG.SHOT_ALERT_RANGE`, et le premier
+automate qui acquiert le joueur fait charger son escouade dans
+`CFG.ENEMY_SHOUT_RANGE`. Le jeu reste nerveux : le cône retire la fenêtre de
+dos, il ne transforme pas la descente en infiltration.
 
 ### Un biome
 Une entrée dans `BIOMES` et une dans `BIOME_DECOR_CONFIG`, **indexée par le
@@ -126,6 +135,24 @@ Une entrée dans `SFX` (`engine/audio/sfx.ts`), décrite en couches
 - Sol : une entrée dans `GROUND_FX` (`world/decor/groundFx.ts`) et le champ
   `groundFx` du biome.
 
+Tout élément **statique** se construit via `batched('clé', () => ({ geometry,
+material }))` (`world/decor/batcher.ts`) : il vit normalement dans son groupe,
+puis `buildLevel` le fond dans un `InstancedMesh` par clé. Les dimensions
+aléatoires passent par `mesh.scale` sur une géométrie unité, jamais par le
+constructeur. Un élément animé, une particule, un `LineSegments` ou un
+`TorusGeometry` à rayon aléatoire ne porte pas de clé et reste un `Mesh`
+individuel. Le cache de lots est **par niveau** : ne jamais hisser une
+géométrie de recette en constante de module, `clearLevel` la libérerait et le
+niveau suivant perdrait son décor.
+
+Une couleur **tirée au hasard** passe par `batchedTinted('clé', recette,
+teinte)`, avec un matériau blanc dans la recette : la teinte voyage par
+instance. Jamais une clé dérivée de la couleur — chaque élément obtiendrait son
+propre `InstancedMesh` d'une seule instance, ce qui annule tout le gain. Jamais
+non plus un matériau teinté sur une clé partagée : tous les éléments hériteraient
+en silence de la couleur du premier. L'**opacité**, elle, impose bien une clé
+distincte : `instanceColor` porte la couleur, jamais la transparence.
+
 ### Une amélioration
 Une entrée dans `ALL_UPGRADES` (`gameplay/upgrades.ts`). Si elle pose un
 multiplicateur sur `game`, penser à sa valeur neutre dans `GAME_DEFAULTS`
@@ -146,9 +173,11 @@ ni arène, et il est forcément mono-étage.
 ```bash
 npm run typecheck     # tsc --noEmit, en mode strict
 npm run check:headers # bandeau d'en-tête de chaque source
-npm run check:mapgen  # génération de niveaux, hors navigateur
+npm run check:mapgen  # génération de niveaux, graine de partie, hors navigateur
+npm run check:batches # équivalence géométrique et conservation des lots
+npm run check:vision  # cône, portées, invariants de bestiaire
 npm run build         # build de production
-npm run check         # les quatre
+npm run check         # toute la chaîne
 ```
 
 ### Tester la génération
@@ -156,7 +185,9 @@ npm run check         # les quatre
 `src/mapgen.ts` ne dépend ni du DOM ni de Three.js : il s'exécute hors
 navigateur. C'est la seule partie du jeu où un bug peut rendre une partie
 entière injouable sans qu'aucune erreur ne s'affiche — d'où `check:mapgen`,
-qui vérifie notamment qu'un étage non final porte toujours son escalier.
+qui vérifie notamment qu'un étage non final porte toujours son escalier. Il
+couvre également l'encodage de graine, la dérivation par niveau et
+l'indépendance de la carte à l'ordre des appels comme à l'inventaire du joueur.
 
 La génération est **reproductible** :
 
@@ -170,6 +201,26 @@ setMapSeed(null);             // retour à l'aléatoire du système
 
 Fixer une graine permet de rejouer un bug de génération autant de fois que
 nécessaire, et d'écrire des vérifications stables.
+
+### La graine de partie
+
+Chaque partie tire une graine de six caractères (`0-9A-Z`, base 36), saisissable
+depuis l'écran titre et rappelée à la pause ainsi qu'aux écrans de fin. La carte
+d'un niveau vient de `deriveSeed(runSeed, level)` (fmix32 de murmur3) : deux
+graines voisines donnent des niveaux sans parenté, et un aller-retour sur un
+niveau déjà visité retombe sur la même carte.
+
+`getMap` pose la graine juste avant `generateMap` et la relâche dans un `finally` :
+aucun état global ne survit à l'appel, donc l'ordre dans lequel les niveaux sont
+demandés n'a aucune influence.
+
+**Ce qui est reproductible : le plan.** Grille, salles, portes, escaliers,
+secrets et placement des entités. **Ce qui ne l'est pas :** le décor, le mobilier,
+les lampes, les textures et les particules, qui appellent `Math.random` dans une
+vingtaine de modules. Comme le mobilier pose de vraies collisions
+(`addFurnitureObstacle`), deux parties de même graine ont le même plan mais pas
+exactement les mêmes obstacles. C'est un écart assumé : rendre le décor
+déterministe figerait aussi les animations de lampes en boucles identiques.
 
 ### Inspecter une partie en cours
 
@@ -189,13 +240,22 @@ depuis un navigateur piloté. Le bloc est retiré du build de production.
 
 ## Pistes non traitées
 
-Relevées pendant l'audit, volontairement laissées de côté :
+Relevées pendant les trois derniers chantiers, volontairement laissées de côté :
 
-- **Décor non instancié.** Les murs tiennent en un appel de rendu, mais le
-  décor mural et le mobilier gardent une géométrie par objet — l'essentiel des
-  appels restants. Les répétitions internes (rivets, lamelles, maillons) sont
-  les meilleures candidates.
-- **Champ de vision des ennemis.** La détection est à 360°, y compris dans le
-  dos. Un cône rendrait l'infiltration possible — c'est un choix de jeu.
-- **Graine de partie.** Le générateur accepte une graine, mais le jeu n'en
-  expose pas : une partie n'est pas encore rejouable de bout en bout.
+- **Ennemis non instanciés.** Depuis l'instanciation du décor, les automates sont
+  le premier poste d'appels de rendu : dix maillages chacun, 57 à 80 automates aux
+  niveaux profonds. Un lot par archétype avec une matrice par instance est faisable,
+  mais la barre de vie orientée caméra et le flash de dégâts par matériau demandent
+  d'abord une refonte.
+- **Décor animé hors lot.** Maillons de chaîne, dalles d'écran et filets de vapeur
+  animent une opacité ou une position par instance, ce qu'`InstancedMesh` ne sait pas
+  faire sans shader maison. La bonne réponse pour les vapeurs et les particules
+  d'ambiance est un passage à `THREE.Points`.
+- **Décor non reproductible.** La graine fixe le plan, pas l'habillage : une vingtaine
+  de modules appellent `Math.random` en direct, et le mobilier pose de vraies
+  collisions. Exporter un `createRng(seed)` depuis `mapgen` et dériver une graine
+  « décor » par niveau fermerait l'écart.
+- **Pas de recherche de chemin.** L'état `investigate` ne dispose que d'`isWalkable`
+  pas à pas : un automate se coince dans un angle de mur et n'en sort que par son
+  minuteur. Un A* sur la grille de niveau rendrait la poursuite lisible autour des
+  obstacles.

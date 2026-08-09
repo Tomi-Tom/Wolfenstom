@@ -19,6 +19,14 @@
   <button class="menu-btn" id="btn-play" style="margin-top:3rem">BEGIN DESCENT</button>
   <button class="menu-btn" id="btn-controls">CONTROLS</button>
   <button class="menu-btn" id="btn-leaderboard">LEADERBOARD</button>
+  <button class="menu-btn" id="btn-seed">SEED</button>
+  <div id="seed-panel" style="display:none;margin-top:1rem;text-align:center">
+    <!-- Six caracteres utiles, mais decodeSeed tolere espaces et tirets : un
+         maxlength de 6 tronquerait « K3F-81Z » en une graine valide et
+         differente, sans le moindre signal. -->
+    <input id="seed-input" maxlength="12" inputmode="text" autocomplete="off" spellcheck="false" placeholder="RANDOM">
+    <div style="font-family:'Share Tech Mono';font-size:0.75rem;color:var(--copper);margin-top:0.5rem">LEAVE EMPTY FOR A RANDOM DESCENT</div>
+  </div>
   <div class="click-prompt" id="controls-info" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1rem;line-height:1.8">
     WASD — Move &nbsp;|&nbsp; Mouse — Look<br>
     Left Click — Fire &nbsp;|&nbsp; 1/2/3 — Weapons<br>
@@ -161,6 +169,7 @@
 <div id="pause-screen">
   <h1>PAUSED</h1>
   <div class="pause-info">LEVEL <span id="pause-level"></span></div>
+  <div class="pause-info">SEED <span id="pause-seed"></span></div>
   <button class="screen-btn" id="btn-resume">RESUME</button>
   <button class="screen-btn" id="btn-pause-restart">RESTART</button>
   <button class="screen-btn" id="btn-reduce-motion">REDUCE MOTION: <span id="reduce-motion-state">ON</span></button>

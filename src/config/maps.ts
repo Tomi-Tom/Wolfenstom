@@ -13,7 +13,8 @@
 import { game } from '../core/state';
 import { CELL } from '../core/types';
 import type { GeneratedMap, MapEntity } from '../core/types';
-import { generateMap } from '../mapgen';
+import { generateMap, setMapSeed } from '../mapgen';
+import { deriveSeed, getRunSeed } from '../core/seed';
 
 /**
  * Correspondance entre caracteres de plan et valeurs de grille.
@@ -109,7 +110,13 @@ const HANDCRAFTED: Record<number, HandcraftedLevel> = {
 
 /**
  * Carte d'un niveau : dessinee a la main si elle existe, generee sinon.
- * Les niveaux dessines sont toujours mono-etage.
+ * Les niveaux dessines sont toujours mono-etage — la graine de partie n'a
+ * aucun effet sur eux.
+ *
+ * La graine est posee juste avant l'appel et relachee juste apres : aucun
+ * etat global ne subsiste d'un getMap a l'autre, donc l'ordre des appels
+ * n'influe pas et un retour sur un niveau deja visite retombe sur la meme
+ * carte.
  */
 export function getMap(level: number): GeneratedMap {
   const handcrafted = HANDCRAFTED[level];
@@ -130,5 +137,14 @@ export function getMap(level: number): GeneratedMap {
       }],
     };
   }
-  return generateMap(level, game.weaponsDropped);
+  setMapSeed(deriveSeed(getRunSeed(), level));
+  try {
+    return generateMap(level, game.weaponsDropped);
+  } finally {
+    // Hygiene : mapgen ne doit jamais rester seede hors generation. Le
+    // `finally` compte surtout si generateMap jette — sans lui, le generateur
+    // resterait fige sur une graine et toutes les cartes suivantes seraient
+    // identiques, en silence.
+    setMapSeed(null);
+  }
 }
