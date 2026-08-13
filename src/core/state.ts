@@ -194,7 +194,6 @@ export function registerDoor(door: Door, mapWidth: number): void {
   doorGrid.set(door.y * mapWidth + door.x, door);
 }
 
-/** Vide toutes les collections d'entites, sans casser les liaisons ES. */
 /**
  * Retient qu'une entite de la carte a ete consommee, pour qu'un retour sur
  * l'etage ne la fasse pas reapparaitre. Les entites nees en cours de partie —
@@ -209,6 +208,7 @@ export function consumeEntity(origin: number | undefined): void {
   floor._consumed.add(origin);
 }
 
+/** Vide toutes les collections d'entites, sans casser les liaisons ES. */
 export function clearEntities(): void {
   enemies.length = 0;
   pickups.length = 0;

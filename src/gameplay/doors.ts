@@ -58,6 +58,12 @@ export function interactDoor(): void {
       if (door.secret) {
         showMessage('SECRET FOUND');
         game.secretsFound++;
+        // Un passage secret ouvert le reste, comme une grille deverrouillee :
+        // la case redevient libre dans la carte. Sans cette ecriture, revenir
+        // sur l'etage reformait le mur, recomptait le secret et n'offrait
+        // qu'une poche deja videe de son butin.
+        const map = world.currentMap;
+        if (map) map.grid[door.y * map.width + door.x] = CELL.EMPTY;
       }
     }
     return;
