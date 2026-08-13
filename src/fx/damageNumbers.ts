@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { scene } from '../core/renderer';
+import { shareGeometry, shareTexture, unshareTexture } from '../core/sharedResources';
 
 interface FloatingNumber {
   sprite: THREE.Sprite;
@@ -48,6 +49,9 @@ function purgeCache(): void {
 
   for (const [key, texture] of textureCache) {
     if (inUse.has(texture)) continue;
+    // Le cache est le seul proprietaire legitime : on la retire du registre des
+    // ressources partagees juste avant de la liberer.
+    unshareTexture(texture);
     texture.dispose();
     textureCache.delete(key);
     if (textureCache.size <= MAX_CACHED / 2) return;
@@ -78,7 +82,10 @@ function renderTexture(text: string, headshot: boolean): THREE.CanvasTexture {
   snapshot.height = workCanvas.height;
   snapshot.getContext('2d')!.drawImage(workCanvas, 0, 0);
 
-  const texture = new THREE.CanvasTexture(snapshot);
+  // Partagee entre niveaux : le cache lui survit, et le demontage d'un etage
+  // libererait sinon une texture encore referencee — les chiffres suivants
+  // sortiraient blancs.
+  const texture = shareTexture(new THREE.CanvasTexture(snapshot));
   textureCache.set(key, texture);
   return texture;
 }
@@ -94,6 +101,9 @@ export function spawnDamageNumber(
     depthTest: false,
   });
   const sprite = new THREE.Sprite(material);
+  // Three.js donne la meme geometrie a tous les sprites du programme : la
+  // liberer avec l'etage casserait tous les chiffres suivants.
+  shareGeometry(sprite.geometry);
   sprite.scale.set(headshot ? 2.4 : 1.2, headshot ? 0.8 : 0.6, 1);
   // Leger eparpillement pour que deux touches simultanees restent lisibles.
   sprite.position.set(x + (Math.random() - 0.5) * 0.5, y, z + (Math.random() - 0.5) * 0.5);

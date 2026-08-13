@@ -319,6 +319,50 @@ leur tour gardent leur chemin précédent. Mesuré au niveau 26 sur 58 cibles
 séparées de l'automate par un mur : aucune n'était atteinte auparavant, 54 le
 sont désormais.
 
+## Ce qu'un étage retient
+
+Un étage se reconstruit à chaque visite : c'est ce qui permet de changer de
+niveau sans garder trois cartes en mémoire. Mais tout ce qui a été consommé
+doit lui survivre, sinon un aller-retour d'escalier rend soins, munitions,
+clés et points à volonté.
+
+Deux mémoires s'en chargent, et elles doivent rester d'accord :
+
+- **`floor._consumed`** retient les index des entités déjà prises — automate
+  détruit, objet ramassé, baril explosé. `spawnEntities` les saute. L'état vit
+  sur l'étage et non dans `entities` : le niveau dessiné à la main partage son
+  tableau d'entités entre toutes les parties, et le marquer polluerait les
+  suivantes. Tout chemin de ramassage doit appeler `consumeEntity` — y compris
+  l'écran d'échange d'armes, qui l'avait oublié.
+- **La grille elle-même** retient le déverrouillage : ouvrir une grille écrit
+  `CELL.DOOR` à sa place. `buildLevel` relit l'état des portes depuis la
+  grille ; sans cette écriture, la grille se refermait alors que sa clé restait
+  consommée, et l'étage devenait définitivement infranchissable.
+
+Corollaire, verrouillé par `scripts/check-mapgen.ts` : **une clé ne peut jamais
+manquer**. Le placement d'entités renonce quand une salle est pleine — bon pour
+du butin, fatal pour une clé, dont l'absence ferme une grille pour toujours.
+`placeEssential` balaie donc la salle entière avant d'abandonner, et
+`validate()` rejette toute carte portant une grille sans clé.
+
+L'escalier, lui, ne se réarme pas au chronomètre mais à la sortie de case
+(`world.stairLock`) : la transition repose le joueur sur la marche réciproque,
+et un délai laissait un joueur immobile faire l'aller-retour tout seul —
+démontage et reconstruction complets du niveau une fois par seconde.
+
+## Le nombre de lumières ne varie jamais
+
+Three.js recompile **tous** les programmes de la scène dès que le nombre de
+lumières change. Mesuré au niveau 13 : un seul tir de canon faisait passer de
+15 à 21 programmes et gelait l'image 88 ms, soit cinq images perdues.
+
+Toutes les lueurs éphémères sont donc créées avec le niveau, éteintes, et ne
+font varier que leur intensité : bouche de canon (`initMuzzleLight`),
+projectiles (`initProjectileLight`, une seule lueur posée sur la bille la plus
+récente), barils et clés (lueur posée dans la scène plutôt que dans le groupe
+de l'objet, éteinte au lieu d'être retirée). Après correction : 25 lumières et
+17 programmes constants, 0,4 ms par tir.
+
 ## Pistes non traitées
 
 - **Décor animé hors lot.** Maillons de chaîne et dalles d'écran animent encore

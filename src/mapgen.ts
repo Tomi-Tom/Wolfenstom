@@ -410,20 +410,65 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
   const entities: MapEntity[] = [];
   const placed: { x: number; y: number }[] = [];
 
-  function findSpot(room: Room, minWall: number): { x: number; y: number } {
-    for (let a = 0; a < 30; a++) {
-      const ex: number = randomInt(room.x + minWall, room.x + room.w - 1 - minWall);
-      const ey: number = randomInt(room.y + minWall, room.y + room.h - 1 - minWall);
-      if (grid[idx(ex, ey, W)] !== 0) continue;
-      let tooClose = false;
-      for (const p of placed) {
-        if (Math.abs(p.x - ex) + Math.abs(p.y - ey) < 2) { tooClose = true; break; }
+  /**
+   * Cherche une case libre dans une salle, ou `null` s'il n'en reste pas.
+   *
+   * Le repli sur le centre de la salle empilait jusqu'a onze entites sur la
+   * meme case dans un reduit de trois sur trois — un tas d'objets superposes,
+   * dont un seul se ramasse a la fois. Mieux vaut ne rien poser. La contrainte
+   * d'ecart est relachee avant de renoncer : une salle serree merite encore
+   * son butin, simplement plus serre.
+   */
+  function findSpot(room: Room, minWall: number): { x: number; y: number } | null {
+    for (let pass = 0; pass < 2; pass++) {
+      const minGap = pass === 0 ? 2 : 1;
+      for (let a = 0; a < 30; a++) {
+        const ex: number = randomInt(room.x + minWall, room.x + room.w - 1 - minWall);
+        const ey: number = randomInt(room.y + minWall, room.y + room.h - 1 - minWall);
+        if (grid[idx(ex, ey, W)] !== 0) continue;
+        let tooClose = false;
+        for (const p of placed) {
+          if (Math.abs(p.x - ex) + Math.abs(p.y - ey) < minGap) { tooClose = true; break; }
+        }
+        if (tooClose) continue;
+        placed.push({ x: ex, y: ey });
+        return { x: ex, y: ey };
       }
-      if (tooClose) continue;
-      placed.push({ x: ex, y: ey });
-      return { x: ex, y: ey };
     }
-    return { x: room.cx, y: room.cy };
+    return null;
+  }
+
+  /** Pose une entite sur une case libre de la salle, si elle en trouve une. */
+  function place(room: Room, type: MapEntity['type'], extra?: Partial<MapEntity>): void {
+    const spot = findSpot(room, 1);
+    if (!spot) return;
+    entities.push({ type, x: spot.x, y: spot.y, ...extra } as MapEntity);
+  }
+
+  /**
+   * Pose une entite dont l'absence rendrait le niveau infranchissable.
+   *
+   * Renoncer est bon pour du butin, jamais pour une cle : une salle a cle de
+   * trois sur trois n'offre qu'une case interieure, souvent deja prise par
+   * l'automate pose juste avant, et la grille verrouillee restait alors fermee
+   * pour toujours. On balaie donc la salle entiere, sans contrainte d'ecart,
+   * avant d'abandonner.
+   */
+  function placeEssential(room: Room, type: MapEntity['type']): boolean {
+    const spot = findSpot(room, 1);
+    if (spot) {
+      entities.push({ type, x: spot.x, y: spot.y } as MapEntity);
+      return true;
+    }
+    for (let ey = room.y; ey < room.y + room.h; ey++) {
+      for (let ex = room.x; ex < room.x + room.w; ex++) {
+        if (grid[idx(ex, ey, W)] !== 0) continue;
+        placed.push({ x: ex, y: ey });
+        entities.push({ type, x: ex, y: ey } as MapEntity);
+        return true;
+      }
+    }
+    return false;
   }
 
   function enemySubtype(room: Room): number {
@@ -449,7 +494,8 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
     else if (t === 'exit') count = Math.min(1 + Math.floor(level / 3), 3);
 
     for (let e = 0; e < count; e++) {
-      const pos: { x: number; y: number } = findSpot(room, 1);
+      const pos = findSpot(room, 1);
+      if (!pos) continue;
       let subtype: number;
       if (t === 'empty') subtype = 0;
       else if (t === 'trap' || t === 'exit') subtype = rng() < 0.5 ? 1 : 2;
@@ -459,17 +505,17 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
 
     // Pickups
     if (t === 'spawn') {
-      entities.push({ type: 'health', ...findSpot(room, 1) });
-      entities.push({ type: 'ammo', ...findSpot(room, 1) });
+      place(room, 'health');
+      place(room, 'ammo');
     } else if (t === 'empty') {
-      if (rng() < 0.2) entities.push({ type: 'health', ...findSpot(room, 1) });
-      if (rng() < 0.3) entities.push({ type: 'ammo', ...findSpot(room, 1) });
+      if (rng() < 0.2) place(room, 'health');
+      if (rng() < 0.3) place(room, 'ammo');
     } else if (t === 'arena') {
-      entities.push({ type: 'health', ...findSpot(room, 1) });
-      entities.push({ type: 'ammo', ...findSpot(room, 1) });
+      place(room, 'health');
+      place(room, 'ammo');
     } else if (t === 'treasure') {
-      entities.push({ type: 'health', ...findSpot(room, 1) });
-      entities.push({ type: 'ammo', ...findSpot(room, 1) });
+      place(room, 'health');
+      place(room, 'ammo');
       if (rng() < 0.5) {
         // findSpot consomme du rng ET remplit `placed` : le tirage doit avoir
         // lieu meme quand aucune arme n'est a poser, sinon l'inventaire du
@@ -478,13 +524,13 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
         // alors different d'une partie a l'autre.
         const spot = findSpot(room, 1);
         const weaponId = !weaponSet.has(1) ? 1 : !weaponSet.has(2) ? 2 : 0;
-        if (weaponId !== 0) {
-          entities.push({ type: 'weapon', weaponId, ...spot });
+        if (weaponId !== 0 && spot) {
+          entities.push({ type: 'weapon', weaponId, x: spot.x, y: spot.y });
           weaponSet.add(weaponId);
         }
       }
     } else if (t === 'key_room') {
-      entities.push({ type: 'key', ...findSpot(room, 1) });
+      placeEssential(room, 'key');
     }
 
     // Explosive barrels — 30% chance in arena/trap rooms, 10% elsewhere (not spawn)
@@ -493,7 +539,7 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
       if (rng() < barrelChance) {
         const barrelCount: number = t === 'arena' ? randomInt(1, 3) : 1;
         for (let b = 0; b < barrelCount; b++) {
-          entities.push({ type: 'barrel', ...findSpot(room, 1) });
+          place(room, 'barrel');
         }
       }
     }
@@ -503,17 +549,33 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
   for (const room of rooms) {
     if (room.type === 'spawn' || room.type === 'exit' || secretCount >= 3) continue;
     if (rng() > 0.15) continue;
-    // Try to carve a 3x3 secret room off one wall
+    // Try to carve a 3x3 secret room off one wall.
+    //
+    // Deux reperes distincts, qu'il ne faut jamais additionner : dx/dy place la
+    // poche par rapport au coin de la salle sur l'axe du creusement, ox/oy place
+    // la porte dans le mur et centre la poche sur l'axe transverse. Les cumuler
+    // creusait la poche a deux fois la distance voulue, derriere une epaisseur
+    // de roche pleine : le mur secret s'ouvrait sur rien et le butin restait
+    // enferme dans une piece que personne ne pouvait atteindre.
     const dirs: { dx: number; dy: number; ox: number; oy: number }[] = [
-      { dx: -4, dy: 0, ox: -3, oy: Math.floor(room.h / 2) - 1 },
+      { dx: -4, dy: 0, ox: -1, oy: Math.floor(room.h / 2) - 1 },
       { dx: room.w + 1, dy: 0, ox: room.w, oy: Math.floor(room.h / 2) - 1 },
-      { dx: 0, dy: -4, ox: Math.floor(room.w / 2) - 1, oy: -3 },
+      { dx: 0, dy: -4, ox: Math.floor(room.w / 2) - 1, oy: -1 },
       { dx: 0, dy: room.h + 1, ox: Math.floor(room.w / 2) - 1, oy: room.h },
     ];
     for (const d of dirs) {
-      const sx: number = room.x + d.ox + d.dx;
-      const sy: number = room.y + d.oy + d.dy;
+      // Sur l'axe creuse, dx (ou dy) fait foi ; sur l'autre, ox (ou oy) centre.
+      const sx: number = room.x + (d.dx !== 0 ? d.dx : d.ox);
+      const sy: number = room.y + (d.dy !== 0 ? d.dy : d.oy);
       if (sx < 1 || sx + 3 >= W - 1 || sy < 1 || sy + 3 >= H - 1) continue;
+
+      const doorX: number = room.x + d.ox, doorY: number = room.y + d.oy;
+      if (doorX < 1 || doorX >= W - 1 || doorY < 1 || doorY >= H - 1) continue;
+      // La porte doit remplacer un mur, jamais un couloir : ecrire un passage
+      // secret par-dessus une case ouverte la bouche, et la carte entiere finit
+      // rejetee par validate() sans que la cause soit visible.
+      if (grid[idx(doorX, doorY, W)] !== 1) continue;
+
       // Check area is all walls
       let canCarve = true;
       for (let cy = sy; cy < sy + 3 && canCarve; cy++)
@@ -524,10 +586,7 @@ function placeEntities(grid: number[], W: number, H: number, rooms: Room[], leve
       for (let cy = sy; cy < sy + 3; cy++)
         for (let cx = sx; cx < sx + 3; cx++)
           grid[idx(cx, cy, W)] = 0;
-      // Place secret wall (cell 7) at the entrance
-      const doorX: number = room.x + d.ox, doorY: number = room.y + d.oy;
-      if (doorX >= 0 && doorX < W && doorY >= 0 && doorY < H)
-        grid[idx(doorX, doorY, W)] = 7; // secret wall
+      grid[idx(doorX, doorY, W)] = 7; // secret wall
       // Loot inside
       entities.push({ type: 'health', x: sx + 1, y: sy + 1 });
       entities.push({ type: 'ammo', x: sx + 1, y: sy + 2 });
@@ -553,6 +612,12 @@ function validate(grid: number[], W: number, H: number, rooms: Room[], spawnIdx:
   // Without this, validate() walked through locked doors and could accept a
   // map whose exit sits behind a locked door the player can't open — a
   // guaranteed soft-lock.
+  // Une grille verrouillee n'a de sens que si une cle existe reellement. Le
+  // parcours ci-dessous modelise la cle par « avoir foule la salle a cle » et
+  // ne regarde jamais les entites : sans ce garde, une carte dont la cle n'a
+  // pas pu etre posee etait acceptee, et sa grille ne s'ouvrait jamais.
+  if (grid.includes(3) && !entities.some((e) => e.type === 'key')) return false;
+
   const keyRoomCells = new Set<number>();
   for (const r of rooms) if (r.type === 'key_room') keyRoomCells.add(idx(r.cx, r.cy, W));
 

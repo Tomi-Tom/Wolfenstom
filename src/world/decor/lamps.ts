@@ -220,8 +220,14 @@ const BLACKOUTS: Record<BlackoutStyle, BlackoutDef> = {
   default: { recovery: [[300, 40]], jitter: 700 },
 };
 
-/** Probabilite de coupure par image. */
-const BLACKOUT_CHANCE = 0.0008;
+/**
+ * Frequence des coupures, en tirages par seconde.
+ *
+ * Exprimee par seconde et non par image : une probabilite par image rendait
+ * les pannes deux fois plus frequentes sur un ecran a 120 Hz que sur un ecran
+ * a 60 Hz, et l'ambiance du niveau dependait du materiel du joueur.
+ */
+const BLACKOUT_RATE = 0.048;
 
 /**
  * Intensite imposee a toutes les lampes pendant une coupure, ou `null` quand
@@ -281,11 +287,12 @@ function selectNearestLamps(): void {
 }
 
 /** Anime toutes les lampes du niveau pour une image. */
-export function updateLamps(biome: BiomeDef): void {
+export function updateLamps(biome: BiomeDef, dt: number): void {
   const t = world.frameNow * 0.001;
   const reduced = settings.reduceMotion;
 
-  if (!reduced && random() < BLACKOUT_CHANCE) triggerBlackout(biome.blackout);
+  // Loi exponentielle : la probabilite sur un pas de temps, et non par image.
+  if (!reduced && random() < 1 - Math.exp(-BLACKOUT_RATE * dt)) triggerBlackout(biome.blackout);
 
   const muzzle = !reduced && muzzleIntensity() > 50;
   const muzzleReachSq = (CFG.TILE * 4) ** 2;

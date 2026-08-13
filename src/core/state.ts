@@ -121,8 +121,13 @@ export const world = {
   /** Carte multi-etages du niveau, conservee entre les changements d'etage. */
   currentMapData: null as GeneratedMap | null,
   currentFloor: 0,
-  /** Anti-rebond des escaliers, evite l'aller-retour instantane. */
-  floorTransitionCooldown: 0,
+  /**
+   * Case d'escalier sur laquelle le joueur vient d'arriver, neutralisee tant
+   * qu'il ne l'a pas quittee. Un anti-rebond au chronometre ne suffisait pas :
+   * la transition repose le joueur sur l'escalier reciproque, et un joueur
+   * immobile faisait l'aller-retour tout seul a chaque expiration du delai.
+   */
+  stairLock: null as { x: number; y: number } | null,
   /** Delai de grace apres une transition, evite la pause automatique. */
   pointerLockGrace: 0,
   /** Horodatage de la frame courante, partage par toutes les animations. */
@@ -190,6 +195,20 @@ export function registerDoor(door: Door, mapWidth: number): void {
 }
 
 /** Vide toutes les collections d'entites, sans casser les liaisons ES. */
+/**
+ * Retient qu'une entite de la carte a ete consommee, pour qu'un retour sur
+ * l'etage ne la fasse pas reapparaitre. Les entites nees en cours de partie —
+ * vagues d'arene, armes laissees par un ennemi — n'ont pas d'origine et sont
+ * ignorees ici.
+ */
+export function consumeEntity(origin: number | undefined): void {
+  if (origin === undefined) return;
+  const floor = world.currentMap;
+  if (!floor) return;
+  if (!floor._consumed) floor._consumed = new Set<number>();
+  floor._consumed.add(origin);
+}
+
 export function clearEntities(): void {
   enemies.length = 0;
   pickups.length = 0;

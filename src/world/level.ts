@@ -30,12 +30,13 @@ import {
 } from '../core/sharedResources';
 import { clearAmbientPoints } from '../fx/ambientPoints';
 import { clearDamageNumbers } from '../fx/damageNumbers';
-import { clearImpactDecals, forgetMuzzleLight } from '../fx/decals';
+import { clearImpactDecals, forgetMuzzleLight, initMuzzleLight } from '../fx/decals';
 import { spawnBiomeParticle } from '../fx/particles';
 import { spawnBarrel } from '../gameplay/barrels';
 import { spawnEnemy } from '../gameplay/enemies';
 import { clearEnemyBatches } from '../gameplay/enemyBatch';
 import { spawnPickup } from '../gameplay/pickups';
+import { forgetProjectileLight, initProjectileLight } from '../gameplay/projectiles';
 import { clearDamageIndicators } from '../ui/damageIndicators';
 import { clearKillFeed } from '../ui/killFeed';
 import { initMinimap } from '../ui/minimap';
@@ -88,6 +89,7 @@ export function clearLevel(): void {
   clearDamageIndicators();
   clearKillFeed();
   forgetMuzzleLight();
+  forgetProjectileLight();
 
   // Annule les vagues d'arene, chaines d'explosions et fondus encore en vol :
   // ils s'executeraient contre un niveau qui n'existe plus.
@@ -159,8 +161,10 @@ function buildFloorAndCeiling(map: CurrentFloor, biome: BiomeDef, ceilingTint: T
  * Vrai si le mur borde au moins une case ouverte, et merite donc d'exister.
  * Les blocs entierement entoures de murs sont invisibles depuis n'importe
  * quelle position atteignable : les instancier coute cher pour rien.
+ *
+ * Exportee pour le decor du menu, qui pose la meme grille.
  */
-function isWallExposed(map: CurrentFloor, x: number, y: number): boolean {
+export function isWallExposed(map: CurrentFloor, x: number, y: number): boolean {
   for (const [dx, dy] of [[0, -1], [0, 1], [-1, 0], [1, 0]]) {
     const nx = x + dx;
     const ny = y + dy;
@@ -408,21 +412,29 @@ function nudgeFromFurniture(x: number, z: number): { x: number; z: number } {
   return { x: px, z: pz };
 }
 
-/** Fait apparaitre les ennemis, objets et barils decrits par la carte. */
+/**
+ * Fait apparaitre les ennemis, objets et barils decrits par la carte.
+ *
+ * Ce qui a deja ete consomme ne revient pas : un etage revisite garde ses
+ * morts et ses coffres vides. Sans cela, un aller-retour d'escalier rendait
+ * soins, munitions, cles et points a volonte.
+ */
 function spawnEntities(map: CurrentFloor): void {
   const T = CFG.TILE;
-  for (const entity of map.entities) {
+  const consumed = map._consumed;
+  map.entities.forEach((entity, origin) => {
+    if (consumed?.has(origin)) return;
     const spot = nudgeFromFurniture(entity.x * T + T / 2, entity.y * T + T / 2);
     switch (entity.type) {
-      case 'enemy': spawnEnemy(entity.subtype ?? 0, spot.x, spot.z); break;
-      case 'health': spawnPickup('health', spot.x, spot.z); break;
-      case 'ammo': spawnPickup('ammo', spot.x, spot.z); break;
-      case 'weapon': spawnPickup('weapon', spot.x, spot.z, entity.weaponId); break;
-      case 'key': spawnPickup('key', spot.x, spot.z); break;
-      case 'barrel': spawnBarrel(spot.x, spot.z); break;
+      case 'enemy': spawnEnemy(entity.subtype ?? 0, spot.x, spot.z, false, origin); break;
+      case 'health': spawnPickup('health', spot.x, spot.z, undefined, origin); break;
+      case 'ammo': spawnPickup('ammo', spot.x, spot.z, undefined, origin); break;
+      case 'weapon': spawnPickup('weapon', spot.x, spot.z, entity.weaponId, origin); break;
+      case 'key': spawnPickup('key', spot.x, spot.z, undefined, origin); break;
+      case 'barrel': spawnBarrel(spot.x, spot.z, origin); break;
       default: console.error(`[Wolfenstom3D] Type d'entite inconnu : ${entity.type}`);
     }
-  }
+  });
 }
 
 /** Sement les particules en suspension propres au biome. */
@@ -500,6 +512,12 @@ export function buildLevel(levelIdx: number, floorIdx = 0): void {
     // particules ne portent pas de cle : elles sont ignorees sans liste noire.
     absorbBatched(scene);
     flushBatches(scene);
+
+    // Les lueurs d'effet sont creees ici, eteintes : le moteur recompile tous
+    // ses programmes des que le nombre de lumieres change, et les allumer au
+    // premier tir faisait payer ce prix en plein combat.
+    initMuzzleLight();
+    initProjectileLight();
 
     spawnEntities(map);
     buildAmbientParticles(map, biome);

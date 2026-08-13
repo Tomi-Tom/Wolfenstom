@@ -28,7 +28,7 @@ export function resetTransients(): void {
   resetHitMarker();
   resetWeaponView();
   world.pointerLockGrace = 0;
-  world.floorTransitionCooldown = 0;
+  world.stairLock = null;
   world.pendingWeaponSwap = null;
   invalidateHUD();
 }

@@ -16,7 +16,7 @@ import { camera, scene } from '../core/renderer';
 import { CELL } from '../core/types';
 import { ceilingTexture, floorTexture, wallMat } from '../engine/textures';
 import { generateMap } from '../mapgen';
-import { clearLevel } from './level';
+import { clearLevel, isWallExposed } from './level';
 
 /** Profondeur maximale piochee pour le decor de fond. */
 const MENU_LEVEL_RANGE = 20;
@@ -73,21 +73,34 @@ export function buildMenuScene(): void {
   ceiling.position.set(spanX / 2, T, spanZ / 2);
   scene.add(ceiling);
 
+  // Memes regles que le niveau de jeu : les murs entierement enterres ne se
+  // voient depuis aucune position, et le reste tient dans un seul maillage
+  // instancie. Un maillage par case coutait jusqu'a dix mille objets et autant
+  // d'appels de rendu, sur un ecran titre qui ne montre qu'un couloir.
   const wallGeo = new THREE.BoxGeometry(T, T, T);
+  const wallSpots: [number, number][] = [];
   waypoints = [];
   for (let y = 0; y < map.height; y++) {
     for (let x = 0; x < map.width; x++) {
       const cell = map.grid[y * map.width + x];
       if (cell === CELL.WALL) {
-        const wall = new THREE.Mesh(wallGeo, wallMat);
-        wall.position.set(x * T + T / 2, T / 2, y * T + T / 2);
-        wall.matrixAutoUpdate = false;
-        wall.updateMatrix();
-        scene.add(wall);
+        if (isWallExposed(map, x, y)) wallSpots.push([x * T + T / 2, y * T + T / 2]);
       } else if (cell === CELL.EMPTY) {
         waypoints.push({ x: x * T + T / 2, z: y * T + T / 2 });
       }
     }
+  }
+
+  if (wallSpots.length > 0) {
+    const walls = new THREE.InstancedMesh(wallGeo, wallMat, wallSpots.length);
+    const matrix = new THREE.Matrix4();
+    wallSpots.forEach(([wx, wz], i) => {
+      walls.setMatrixAt(i, matrix.makeTranslation(wx, T / 2, wz));
+    });
+    walls.instanceMatrix.needsUpdate = true;
+    walls.matrixAutoUpdate = false;
+    walls.updateMatrix();
+    scene.add(walls);
   }
 
   // Quelques lampes eparses, sans les comportements du jeu.

@@ -214,4 +214,7 @@ export function invalidateHUD(): void {
   last.dashPct = -1;
   last.combo = -1;
   last.weapon = -1;
+  // Le voile de sante basse est pose en opacite : sans cet oubli, une remise a
+  // plat de l'affichage ne serait jamais rattrapee.
+  last.lowHealth = '';
 }

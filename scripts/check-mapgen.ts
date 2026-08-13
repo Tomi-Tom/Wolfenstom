@@ -89,6 +89,70 @@ for (let level = 0; level < 30; level++) {
 }
 check('sortie presente au dernier etage', missingExit === 0, '30 niveaux');
 
+console.log('\nCle des grilles verrouillees');
+// Une grille sans cle rend l'etage infranchissable en silence : la carte se
+// genere, se valide et se joue jusqu'au moment ou le joueur bute dessus. Le
+// placement de la cle a deja renonce faute de case libre dans une salle de
+// trois sur trois — d'ou ce controle, et le garde correspondant dans validate.
+{
+  let etages = 0;
+  let sansCle = 0;
+  let sansIssue = 0;
+
+  for (let seed = 0; seed < 40; seed++) {
+    setMapSeed(seed * 97 + 11);
+    for (const floor of generateMap(12, []).floors) {
+      etages++;
+      const { grid, width, height } = floor;
+      if (grid.includes(CELL.LOCKED_DOOR) && !floor.entities.some((e) => e.type === 'key')) {
+        sansCle++;
+      }
+
+      // Parcours depuis le depart : une grille ne s'ouvre qu'une fois une cle
+      // ramassee, exactement comme en jeu.
+      const vus = new Uint8Array(width * height);
+      const pile = [floor.playerStart.y * width + floor.playerStart.x];
+      vus[pile[0]] = 1;
+      let cleEnMain = false;
+      let progres = true;
+      while (progres) {
+        progres = false;
+        for (let k = 0; k < pile.length; k++) {
+          const cell = pile[k];
+          const cx = cell % width;
+          const cy = (cell - cx) / width;
+          for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+            const nx = cx + dx;
+            const ny = cy + dy;
+            if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+            const next = ny * width + nx;
+            if (vus[next] || grid[next] === CELL.WALL) continue;
+            if (grid[next] === CELL.LOCKED_DOOR && !cleEnMain) continue;
+            vus[next] = 1;
+            pile.push(next);
+            progres = true;
+          }
+        }
+        if (!cleEnMain) {
+          for (const entity of floor.entities) {
+            if (entity.type !== 'key' || !vus[entity.y * width + entity.x]) continue;
+            cleEnMain = true;
+            progres = true;
+            break;
+          }
+        }
+      }
+
+      const issue = grid.some((cell, i) => (cell === CELL.EXIT || cell === CELL.STAIR_UP) && vus[i]);
+      if (!issue) sansIssue++;
+    }
+  }
+
+  check('toute grille verrouillee a sa cle', sansCle === 0, `${sansCle} sur ${etages} etages`);
+  check('sortie ou escalier toujours joignable, cle comprise', sansIssue === 0,
+    `${sansIssue} sur ${etages} etages`);
+}
+
 console.log('\nNiveau dessine a la main');
 const handcrafted = getMap(0).floors[0];
 check('grille coherente', handcrafted.grid.length === handcrafted.width * handcrafted.height);
@@ -177,6 +241,73 @@ setRunSeed(4242);
 fingerprintViaGetMap(11);
 check('generation libre apres un getMap seede',
   generateMap(15, []).floors[0].grid.join('') !== generateMap(15, []).floors[0].grid.join(''));
+
+console.log('\nSalles secretes');
+// Une salle secrete n'est utile que si son mur donne d'un cote sur la salle
+// mere et de l'autre sur la poche. Les deux reperes du creusement ont deja ete
+// additionnes par erreur : la poche partait deux fois trop loin, derriere de la
+// roche pleine, et son butin devenait inatteignable sur un etage sur deux.
+{
+  let murs = 0;
+  let enterres = 0;
+  let inatteignables = 0;
+  let etages = 0;
+
+  for (let seed = 0; seed < 60; seed++) {
+    setMapSeed(seed * 31 + 7);
+    const map = generateMap(6, []);
+    for (const floor of map.floors) {
+      etages++;
+      const { grid, width, height } = floor;
+
+      // Parcours depuis le depart, murs secrets consideres comme franchissables
+      // — c'est bien ce qu'ils deviennent une fois ouverts.
+      const vus = new Uint8Array(width * height);
+      const pile = [floor.playerStart.y * width + floor.playerStart.x];
+      vus[pile[0]] = 1;
+      while (pile.length > 0) {
+        const cell = pile.pop()!;
+        const cx = cell % width;
+        const cy = (cell - cx) / width;
+        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+          const nx = cx + dx;
+          const ny = cy + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          const next = ny * width + nx;
+          if (vus[next] || grid[next] === 1) continue;
+          vus[next] = 1;
+          pile.push(next);
+        }
+      }
+
+      for (const entity of floor.entities) {
+        if (!vus[entity.y * width + entity.x]) inatteignables++;
+      }
+
+      for (let i = 0; i < grid.length; i++) {
+        if (grid[i] !== 7) continue;
+        murs++;
+        const x = i % width;
+        const y = (i - x) / width;
+        let ouverts = 0;
+        for (const [dx, dy] of [[0, 1], [0, -1], [1, 0], [-1, 0]]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue;
+          if (grid[ny * width + nx] !== 1) ouverts++;
+        }
+        // Zero voisin ouvert : le mur est noye dans la roche, invisible et
+        // inutile. Un seul : il s'ouvre sur du plein.
+        if (ouverts < 2) enterres++;
+      }
+    }
+  }
+
+  check('des salles secretes sont bien creusees', murs > 0, `${murs} murs sur ${etages} etages`);
+  check('aucun mur secret ne s\'ouvre sur de la roche', enterres === 0, `${enterres} enterre(s)`);
+  check('aucune entite ne se retrouve hors d\'atteinte', inatteignables === 0,
+    `${inatteignables} inatteignable(s)`);
+}
 
 console.log('\nNiveau dessine et graine');
 setRunSeed(1);

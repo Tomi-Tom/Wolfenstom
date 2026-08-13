@@ -51,6 +51,9 @@ let fScore = new Float32Array(0);
 let cameFrom = new Int32Array(0);
 let stamp = new Int32Array(0);
 let closed = new Uint8Array(0);
+/** Praticabilite memorisee pour la duree d'une recherche, et son marquage. */
+let walkable = new Uint8Array(0);
+let walkStamp = new Int32Array(0);
 let generation = 0;
 
 function reserve(size: number): void {
@@ -61,6 +64,8 @@ function reserve(size: number): void {
   cameFrom = new Int32Array(size);
   stamp = new Int32Array(size);
   closed = new Uint8Array(size);
+  walkable = new Uint8Array(size);
+  walkStamp = new Int32Array(size);
   // Les tampons neufs sont a zero : la generation ne doit jamais y ressembler.
   generation = 0;
 }
@@ -115,6 +120,23 @@ function heuristic(dx: number, dy: number): number {
 }
 
 /**
+ * Praticabilite d'une case, retenue le temps de la recherche.
+ *
+ * Chaque case est interrogee jusqu'a six fois — une par voisin qui la regarde,
+ * plus les deux tests d'angle des diagonales — et le test du jeu consulte la
+ * grille, la table des portes et celle des meubles. Le memoriser fait de ce
+ * cout le poste dominant du contournement au poste negligeable.
+ */
+function isWalkableCached(grid: PathGrid, gx: number, gy: number, width: number): boolean {
+  const index = gy * width + gx;
+  if (walkStamp[index] !== generation) {
+    walkStamp[index] = generation;
+    walkable[index] = grid.walkable(gx, gy) ? 1 : 0;
+  }
+  return walkable[index] === 1;
+}
+
+/**
  * Chemin entre deux cases, ou `null` s'il n'en existe aucun dans le budget.
  *
  * Renvoie les index de cases, depart exclu et arrivee comprise : un automate
@@ -130,7 +152,6 @@ export function findPath(
   const { width, height } = grid;
   if (startX < 0 || startX >= width || startY < 0 || startY >= height) return null;
   if (goalX < 0 || goalX >= width || goalY < 0 || goalY >= height) return null;
-  if (!grid.walkable(goalX, goalY)) return null;
 
   const start = startY * width + startX;
   const goal = goalY * width + goalX;
@@ -139,6 +160,8 @@ export function findPath(
   reserve(width * height);
   generation++;
   heap.length = 0;
+
+  if (!isWalkableCached(grid, goalX, goalY, width)) return null;
 
   gScore[start] = 0;
   fScore[start] = heuristic(goalX - startX, goalY - startY);
@@ -172,10 +195,12 @@ export function findPath(
       const nx = cx + dx;
       const ny = cy + dy;
       if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
-      if (!grid.walkable(nx, ny)) continue;
+      if (!isWalkableCached(grid, nx, ny, width)) continue;
       // Une diagonale ne doit pas traverser l'angle de deux murs : le modele
       // est plus large qu'un point et resterait accroche au coin.
-      if (dx !== 0 && dy !== 0 && (!grid.walkable(cx + dx, cy) || !grid.walkable(cx, cy + dy))) {
+      if (dx !== 0 && dy !== 0
+        && (!isWalkableCached(grid, cx + dx, cy, width)
+          || !isWalkableCached(grid, cx, cy + dy, width))) {
         continue;
       }
 

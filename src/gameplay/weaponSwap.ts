@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { CFG, WEAPONS } from '../config/constants';
 import { DOM } from '../core/dom';
 import { playSound } from '../engine/audio/sfx';
-import { game, player, world } from '../core/state';
+import { consumeEntity, game, player, world } from '../core/state';
 import { disposeObject3D } from '../core/utils';
 import type { Pickup, WeaponDef } from '../core/types';
 import { showMessage } from '../ui/messages';
@@ -196,8 +196,10 @@ export function closeWeaponSwap(takeNew: boolean): void {
     showMessage(`KEPT: ${WEAPONS[player.currentWeapon].name}`);
   }
 
-  // L'objet est consomme dans les deux cas.
+  // L'objet est consomme dans les deux cas — y compris pour la carte, sans quoi
+  // la caisse d'armes repousse a chaque retour sur l'etage.
   pickup.collected = true;
+  consumeEntity(pickup.origin);
   disposePickup(pickup);
   playSound('pickup');
   game.score += CFG.PICKUP_SCORE;

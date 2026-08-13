@@ -14,7 +14,7 @@ import { CFG } from '../config/constants';
 import { ENEMY_TYPES } from '../config/enemies';
 import { playSound } from '../engine/audio/sfx';
 import { angleTo, shortestAngle } from '../core/angles';
-import { enemies, game, player, world } from '../core/state';
+import { consumeEntity, enemies, game, player, world } from '../core/state';
 import type { Enemy } from '../core/types';
 import { spawnDamageNumber } from '../fx/damageNumbers';
 import { spawnDeathEffect, spawnImpactSparks, spawnParticles } from '../fx/particles';
@@ -36,7 +36,9 @@ import { damagePlayer } from './player';
  * engage : c'est ce dont les arenes ont besoin, un combat annonce n'a pas a
  * laisser une vague repartir en patrouille hors de la salle.
  */
-export function spawnEnemy(subtype: number, x: number, z: number, alerted = false): void {
+export function spawnEnemy(
+  subtype: number, x: number, z: number, alerted = false, origin?: number,
+): void {
   const type = ENEMY_TYPES[subtype];
   if (!type) {
     console.error(`[Wolfenstom3D] Type d'ennemi inconnu : ${subtype}`);
@@ -86,6 +88,7 @@ export function spawnEnemy(subtype: number, x: number, z: number, alerted = fals
     eyeBase: new THREE.Color(type.eyeColor),
     flash: new THREE.Color(0x000000),
     lastHitWasHeadshot: false,
+    ...(origin === undefined ? {} : { origin }),
   });
 }
 
@@ -108,14 +111,23 @@ function refreshHealthBar(enemy: Enemy): void {
   enemy.hbColor.setHex(pct > 0.5 ? CFG.COLORS.brass : pct > 0.25 ? 0xff8800 : 0xff2200);
 }
 
-/** Applique des degats a un automate et declenche tous les retours associes. */
-export function hitEnemy(enemy: Enemy, damage: number, headshot = false): void {
+/**
+ * Applique des degats a un automate et declenche tous les retours associes.
+ *
+ * `counts` dit si le coup entre dans la precision de fin de partie. Une
+ * explosion touche tout le monde a la fois sans qu'aucune balle n'ait ete
+ * tiree : la compter gonflait le total des touches, jusqu'a afficher une
+ * precision superieure a cent pour cent.
+ */
+export function hitEnemy(
+  enemy: Enemy, damage: number, headshot = false, counts = true,
+): void {
   if (enemy.state === 'dead') return;
 
   const finalDamage = headshot ? Math.floor(damage * CFG.HEADSHOT_MULT) : damage;
   enemy.health -= finalDamage;
   enemy.lastHitWasHeadshot = headshot;
-  game.totalHits++;
+  if (counts) game.totalHits++;
   if (headshot) game.totalHeadshots++;
 
   // Se faire toucher revele toujours la position du joueur.
@@ -157,6 +169,12 @@ export function killEnemy(enemy: Enemy): void {
   enemy.state = 'dead';
   enemy.deathTimer = 1.5;
   enemy.hbShowTimer = 0;
+  // L'epave s'effondre : le flash de degats n'a plus lieu d'etre, sans quoi
+  // elle tombe en silhouette blanche saturee.
+  enemy.hitTimer = 0;
+  flashEnemy(enemy, 0x000000, 0);
+  // Un automate detruit ne se releve pas parce qu'on a repris l'escalier.
+  consumeEntity(enemy.origin);
 
   const type = ENEMY_TYPES[enemy.subtype];
   const points = addKillScore(type.score);
@@ -233,9 +251,18 @@ let pathBudget = PATH_BUDGET_PER_FRAME;
 const levelGrid: PathGrid = {
   get width() { return world.currentMap?.width ?? 0; },
   get height() { return world.currentMap?.height ?? 0; },
-  // Le centre de la case porte le verdict : portes fermees et meubles
-  // compris, exactement ce qui arretera l'automate sur place.
-  walkable: (gx, gy) => isWalkable(gx * CFG.TILE + CFG.TILE / 2, gy * CFG.TILE + CFG.TILE / 2),
+  walkable: (gx, gy) => {
+    const cx = gx * CFG.TILE + CFG.TILE / 2;
+    const cz = gy * CFG.TILE + CFG.TILE / 2;
+    if (isWalkable(cx, cz)) return true;
+    // Le centre est pris, mais un meuble n'occupe qu'un disque au milieu de sa
+    // case : elle reste franchissable par les cotes. S'en tenir au centre
+    // faisait d'une table un mur — et rendait injoignable un joueur poste
+    // dessus, faute de case d'arrivee praticable.
+    const quarter = CFG.TILE / 4;
+    return isWalkable(cx - quarter, cz) || isWalkable(cx + quarter, cz)
+      || isWalkable(cx, cz - quarter) || isWalkable(cx, cz + quarter);
+  },
 };
 
 /** Centre monde d'une case, sur l'axe des X. */
@@ -364,8 +391,10 @@ function advanceToward(
   if (stepOrSlide(enemy, (dx / dist) * step, (dz / dist) * step)) return;
 
   // Plus aucune direction ne passe, alors que le detour etait cense mener
-  // quelque part : le chemin ne vaut plus rien, on en redemande un.
-  enemy.pathTimer = 0;
+  // quelque part : le chemin ne vaut plus rien. On raccourcit le delai sans
+  // l'annuler — le remettre a zero relancait une recherche complete a chaque
+  // image pour un automate durablement coince.
+  enemy.pathTimer = Math.min(enemy.pathTimer, 0.25);
 }
 
 /* ---------- Intelligence ---------- */
@@ -501,7 +530,14 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
     // une vague d'arene apparait deja engagee a l'autre bout de la salle, et
     // le seul seuil qui compte ici est celui du passage a l'attaque.
     if (dist > 2) advanceToward(enemy, dt, player.x, player.z, enemy.speed);
-    if (dist < CFG.ENEMY_ATTACK_RANGE) enemy.state = 'attack';
+    if (dist < CFG.ENEMY_ATTACK_RANGE) {
+      enemy.state = 'attack';
+      // Au corps a corps, l'automate esquive au lieu de suivre un itineraire :
+      // garder l'ancien chemin lui ferait viser un jalon perime pendant tout
+      // l'echange, et le cone de vision partirait de travers.
+      enemy.path.length = 0;
+      enemy.pathStep = 0;
+    }
   } else if (enemy.state === 'attack') {
     // Deplacement lateral pour rester une cible mouvante.
     const strafe = angleToPlayer + Math.PI / 2 * Math.sin(world.frameNow * 0.002);

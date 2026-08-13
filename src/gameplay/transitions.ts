@@ -23,9 +23,6 @@ import { buildWeaponModels, showOnly } from '../weapons/viewmodel';
 import { resetTransients } from '../game/transients';
 import { buildLevel } from '../world/level';
 
-/** Delai avant de pouvoir reprendre un escalier, pour eviter l'aller-retour. */
-const FLOOR_COOLDOWN = 1;
-
 /** Duree du fondu au noir entre deux niveaux, en millisecondes. */
 const FADE_MS = 400;
 
@@ -38,8 +35,20 @@ export function fadeTransition(action: () => void): void {
   }, FADE_MS);
 }
 
-/** Declenche sortie ou escalier selon la case foulee par le joueur. */
+/**
+ * Declenche sortie ou escalier selon la case foulee par le joueur.
+ *
+ * L'escalier ne se rearme qu'une fois la case quittee. Un simple delai ne
+ * suffisait pas : la transition repose le joueur sur l'escalier reciproque, si
+ * bien qu'un joueur immobile repartait tout seul a l'expiration du delai, puis
+ * revenait, indefiniment — un demontage et une reconstruction complets du
+ * niveau par seconde.
+ */
 export function checkExit(): void {
+  // La mort peut survenir plus tot dans la meme image : sans ce garde, mourir
+  // sur la case de sortie enchainait sur l'ecran de fin de niveau.
+  if (game.state !== 'playing') return;
+
   const map = world.currentMap;
   if (!map) return;
 
@@ -48,9 +57,18 @@ export function checkExit(): void {
   if (gx < 0 || gx >= map.width || gz < 0 || gz >= map.height) return;
 
   const cell = map.grid[gz * map.width + gx];
-  if (cell === CELL.EXIT) levelComplete();
-  else if (cell === CELL.STAIR_UP) changeFloor(1);
-  else if (cell === CELL.STAIR_DOWN) changeFloor(-1);
+  const onStair = cell === CELL.STAIR_UP || cell === CELL.STAIR_DOWN;
+  if (!onStair) {
+    world.stairLock = null;
+    if (cell === CELL.EXIT) levelComplete();
+    return;
+  }
+
+  // Toujours sur la marche d'arrivee : rien a faire tant qu'on n'en est pas
+  // sorti. Une autre case d'escalier, elle, reste active.
+  if (world.stairLock && world.stairLock.x === gx && world.stairLock.y === gz) return;
+
+  changeFloor(cell === CELL.STAIR_UP ? 1 : -1);
 }
 
 /**
@@ -60,7 +78,6 @@ export function checkExit(): void {
  * sont remis a plat, comme lors d'un changement de niveau.
  */
 export function changeFloor(direction: 1 | -1): void {
-  if (world.floorTransitionCooldown > 0) return;
   const data = world.currentMapData;
   if (!data || data.numFloors <= 1) return;
 
@@ -91,17 +108,15 @@ export function changeFloor(direction: 1 | -1): void {
   // minuterie de l'etage precedent ne doit s'y prolonger.
   resetTransients();
 
-  // Le delai de garde se pose APRES la remise a plat, qui l'effacerait
-  // sinon. Sans lui, le joueur arrive sur l'escalier reciproque, la case est
-  // testee des l'image suivante et il repart aussitot d'ou il vient.
-  world.floorTransitionCooldown = FLOOR_COOLDOWN;
-
-  // Arrivee sur l'escalier correspondant de l'etage atteint.
+  // Arrivee sur l'escalier correspondant de l'etage atteint. Le verrou se pose
+  // APRES la remise a plat, qui l'effacerait sinon : sans lui, la case
+  // d'arrivee renverrait le joueur des l'image suivante.
   const map = data.floors[target];
   const stair = direction > 0 ? map.stairDown : map.stairUp;
   if (stair) {
     player.x = stair.x * CFG.TILE + CFG.TILE / 2;
     player.z = stair.y * CFG.TILE + CFG.TILE / 2;
+    world.stairLock = { x: stair.x, y: stair.y };
   }
 
   invalidateHUD();

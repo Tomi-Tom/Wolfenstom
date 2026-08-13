@@ -188,6 +188,10 @@ export interface Enemy {
   /** Flash de degats, ajoute a l'emission des pieces eclairees. Noir au repos. */
   flash: THREE.Color;
   lastHitWasHeadshot: boolean;
+  /** Index de l'entite de carte dont il est issu ; absent pour une vague d'arene. */
+  origin?: number;
+  /** Vrai s'il vient d'une vague d'arene : c'est lui que la salle attend. */
+  fromArena?: boolean;
 }
 
 export type PickupType = 'health' | 'ammo' | 'weapon' | 'key';
@@ -201,6 +205,10 @@ export interface Pickup {
   z: number;
   bobPhase: number;
   collected: boolean;
+  /** Index de l'entite de carte dont il est issu ; absent s'il est ne en jeu. */
+  origin?: number;
+  /** Lueur posee en scene a part, pour les objets qui en portent une. */
+  glow?: THREE.PointLight;
 }
 
 export interface Projectile {
@@ -226,6 +234,11 @@ export interface Particle {
   type: ParticleType;
   /** Comportement precis pour les particules d'ambiance (embers, spores...). */
   subtype?: string;
+  /** Point d'emission d'un filet de vapeur, ou son cycle le ramene. */
+  baseX?: number;
+  baseZ?: number;
+  /** Opacite de depart d'un nuage, dont le fondu n'est qu'une fraction. */
+  baseOpacity?: number;
   vx: number;
   vy: number;
   vz: number;
@@ -263,10 +276,14 @@ export interface Door {
 
 export interface Barrel {
   mesh: THREE.Group;
+  /** Lueur d'avertissement, posee en scene a part : elle survit a l'explosion. */
+  glow: THREE.PointLight;
   x: number;
   z: number;
   health: number;
   exploded: boolean;
+  /** Index de l'entite de carte dont il est issu ; absent s'il est ne en jeu. */
+  origin?: number;
 }
 
 /** Obstacle circulaire pose par le mobilier, consulte par la collision. */
@@ -374,6 +391,16 @@ export interface ArenaState {
 /** Carte du niveau courant, augmentee des salles resolues par le generateur. */
 export interface CurrentFloor extends FloorData {
   _rooms?: Room[];
+  /**
+   * Index des entites deja consommees sur cet etage — ennemi detruit, objet
+   * ramasse, baril explose.
+   *
+   * L'etat vit ici et non dans `entities` : le niveau dessine a la main partage
+   * son tableau d'entites entre toutes les parties, et le marquer polluerait
+   * les suivantes. Sans cette memoire, un aller-retour d'escalier remettait
+   * tout l'etage debout — soins, munitions et cles compris.
+   */
+  _consumed?: Set<number>;
 }
 
 export type { FloorData, GeneratedMap, MapEntity, Room };

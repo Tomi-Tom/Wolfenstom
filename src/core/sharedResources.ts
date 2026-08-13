@@ -32,6 +32,16 @@ export function shareTexture<T extends THREE.Texture>(texture: T): T {
   return texture;
 }
 
+/**
+ * Retire une texture du registre, juste avant que son proprietaire ne la
+ * libere. Sans cela, le registre garderait indefiniment des references vers des
+ * textures deja liberees — le cas des libelles de degats, dont le cache tourne
+ * en cours de partie.
+ */
+export function unshareTexture(texture: THREE.Texture): void {
+  SHARED_TEXTURES.delete(texture);
+}
+
 /** Declare une geometrie comme partagee entre niveaux. */
 export function shareGeometry<T extends THREE.BufferGeometry>(geometry: T): T {
   SHARED_GEOMETRIES.add(geometry);

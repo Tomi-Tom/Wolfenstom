@@ -143,6 +143,7 @@ function buildCeilingVents(map: CurrentFloor): void {
 
     addAmbientParticle({
       mesh: wisp, type: 'ambient', subtype: 'vent_steam',
+      baseX: px, baseZ: pz,
       vx: (random() - 0.5) * 0.02, vy: -0.05, vz: (random() - 0.5) * 0.02,
       life: Infinity, baseY: T - 0.1,
     });

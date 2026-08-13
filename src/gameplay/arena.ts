@@ -103,6 +103,10 @@ function spawnArenaWave(room: Room): void {
     // parti en patrouille sortirait du rectangle compte par updateArena, qui
     // declencherait alors la vague suivante par-dessus la precedente.
     spawnEnemy(subtype, spot.x, spot.z, true);
+    // Marque l'automate comme membre de la vague : c'est ce compte, et non la
+    // geometrie de la salle, qui decide de la fin de l'arene.
+    const spawned = enemies[enemies.length - 1];
+    if (spawned) spawned.fromArena = true;
   }
 }
 
@@ -113,15 +117,15 @@ export function updateArena(dt: number): void {
 
   if (arenaState.msgTimer > 0) arenaState.msgTimer -= dt;
 
-  let aliveInRoom = 0;
+  // Ce sont les automates de la vague qu'il faut abattre, ou qu'ils soient :
+  // un test sur le rectangle de la salle declarait celle-ci nettoyee des que
+  // la vague en sortait pour poursuivre le joueur, et empilait la suivante
+  // par-dessus.
+  let aliveFromWave = 0;
   for (const enemy of enemies) {
-    if (enemy.state === 'dead') continue;
-    const tileX = enemy.x / CFG.TILE;
-    const tileZ = enemy.z / CFG.TILE;
-    if (tileX >= room.x && tileX < room.x + room.w
-      && tileZ >= room.y && tileZ < room.y + room.h) aliveInRoom++;
+    if (enemy.state !== 'dead' && enemy.fromArena) aliveFromWave++;
   }
-  if (aliveInRoom > 0) return;
+  if (aliveFromWave > 0) return;
 
   if (arenaState.wave < arenaState.totalWaves) {
     if (arenaState.wavePending) return;

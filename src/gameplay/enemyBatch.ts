@@ -194,8 +194,16 @@ function colorOf(piece: EnemyPiece, enemy: Enemy): THREE.Color {
   return pieceTint.setHex(piece.color);
 }
 
-/** Barre de vie : au-dessus de la tete, tournee vers la camera. */
-function barMatrixOf(enemy: Enemy, width: number, offsetX: number): THREE.Matrix4 {
+/**
+ * Barre de vie : au-dessus de la tete, tournee vers la camera.
+ *
+ * `depth` separe le remplissage de son fond. Appliquer le meme decalage aux
+ * deux les laissait coplanaires, et le remplissage disparaissait par
+ * intermittence selon l'angle de vue.
+ */
+function barMatrixOf(
+  enemy: Enemy, width: number, offsetX: number, depth: number,
+): THREE.Matrix4 {
   barPosition.set(enemy.x, enemy.y + 2.6 * enemy.scale, enemy.z);
   // La barre regarde la camera : son +Z local, la face avant du plan, pointe
   // vers elle. L'ordre des deux premiers arguments est celui qu'`Object3D`
@@ -212,7 +220,7 @@ function barMatrixOf(enemy: Enemy, width: number, offsetX: number): THREE.Matrix
   // orientee : le remplissage se vide vers la gauche, pas vers la camera.
   return barMatrix.multiply(
     barLocalMatrix.compose(
-      barPosition.set(offsetX, 0, 0.001),
+      barPosition.set(offsetX, 0, depth),
       barQuaternion.identity(),
       barScale.set(width, 0.1, 1),
     ),
@@ -270,9 +278,9 @@ export function syncEnemyBatches(): void {
 
     if (!showsHealthBar(enemy)) continue;
     const bar = batchOf('plane');
-    push(bar, barMatrixOf(enemy, 1, 0), HEALTH_BAR_BACK, null);
+    push(bar, barMatrixOf(enemy, 1, 0, 0), HEALTH_BAR_BACK, null);
     const pct = Math.max(0, Math.min(1, enemy.health / enemy.maxHealth));
-    push(bar, barMatrixOf(enemy, pct, -(1 - pct) * 0.5), enemy.hbColor, null);
+    push(bar, barMatrixOf(enemy, pct, -(1 - pct) * 0.5, 0.002), enemy.hbColor, null);
   }
 
   for (const batch of batches.values()) {

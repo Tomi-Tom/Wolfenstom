@@ -11,8 +11,8 @@
 import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { playSound } from '../engine/audio/sfx';
-import { doors, game, player } from '../core/state';
-import type { Door } from '../core/types';
+import { doors, game, player, world } from '../core/state';
+import { CELL, type Door } from '../core/types';
 import { showMessage } from '../ui/messages';
 
 /** Portee d'interaction avec une porte, en cases. */
@@ -40,6 +40,12 @@ export function interactDoor(): void {
         door.locked = false;
         door.open = true;
         door.openTimer = 0;
+        // Le deverrouillage s'inscrit dans la carte, car c'est d'elle que
+        // buildLevel relit l'etat des portes. Sans cela, un aller-retour
+        // d'escalier reverrouillait la grille alors que la cle, elle, restait
+        // consommee : l'etage devenait definitivement infranchissable.
+        const map = world.currentMap;
+        if (map) map.grid[door.y * map.width + door.x] = CELL.DOOR;
         playSound('door');
         showMessage('BRASS GATE UNLOCKED');
       } else {

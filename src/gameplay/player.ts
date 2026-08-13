@@ -28,6 +28,11 @@ let footstepTimer = 0;
 /** Remet a zero les compteurs transitoires du deplacement. */
 export function resetPlayerTransients(): void {
   footstepTimer = 0;
+  // Les voiles de degats sont pilotes en opacite : sans remise a plat, celui
+  // de la mort restait affiche et teintait l'ecran titre pendant tout le menu.
+  damageFlashTimer = 0;
+  DOM.damageFlash.style.opacity = '0';
+  DOM.lowHealth.style.opacity = '0';
   player.dashTimer = 0;
   player.dashCooldown = 0;
   player.dashDirX = 0;

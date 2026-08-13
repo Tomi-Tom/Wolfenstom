@@ -146,8 +146,10 @@ function updatePipeSteam(p: Particle, dt: number): void {
   const drift = p.mesh.position.y - (p.baseY ?? 0);
   opacityOf(p).opacity = Math.max(0, 0.15 - drift * 0.3);
   if (drift > 0.5) {
-    p.mesh.position.y = p.baseY ?? 0;
-    opacityOf(p).opacity = 0.15;
+    // Le cycle doit revenir a son point de depart sur les trois axes : ne
+    // recycler que la hauteur laissait la derive laterale s'accumuler sans fin,
+    // et le filet de vapeur finissait a l'autre bout de la salle.
+    resetSteam(p);
   }
 }
 
@@ -158,10 +160,13 @@ function updateVentSteam(p: Particle, dt: number): void {
   p.mesh.position.z += p.vz * dt;
   const drop = (p.baseY ?? 0) - p.mesh.position.y;
   opacityOf(p).opacity = Math.max(0, 0.18 - drop * 0.25);
-  if (drop > 0.6) {
-    p.mesh.position.y = p.baseY ?? 0;
-    opacityOf(p).opacity = 0.18;
-  }
+  if (drop > 0.6) resetSteam(p, 0.18);
+}
+
+/** Ramene un filet de vapeur a son point d'emission, sur les trois axes. */
+function resetSteam(p: Particle, opacity = 0.15): void {
+  p.mesh.position.set(p.baseX ?? p.mesh.position.x, p.baseY ?? 0, p.baseZ ?? p.mesh.position.z);
+  opacityOf(p).opacity = opacity;
 }
 
 /* ---------- Creation ---------- */
@@ -216,6 +221,9 @@ export function spawnPuff(x: number, y: number, z: number, o: PuffOptions): void
   particles.push({
     mesh, type: 'steam', vx: 0, vy: o.vy, vz: 0,
     life: o.life, maxLife: o.life, expanding: true, phase: 0,
+    // L'opacite de depart doit survivre a l'effacement : sans elle, le fondu
+    // repartait de 1 des la premiere image et l'option n'avait aucun effet.
+    baseOpacity: o.opacity,
   });
 }
 
@@ -310,7 +318,7 @@ export function updateParticles(dt: number): void {
     const fade = p.life / (p.maxLife ?? p.life);
     // Seules les rafales gonflent, et elles sont toujours de vrais maillages.
     if (p.type === 'steam' && p.expanding) meshOf(p)?.scale.setScalar(1 + (1 - fade) * 3);
-    opacityOf(p).opacity = fade;
+    opacityOf(p).opacity = fade * (p.baseOpacity ?? 1);
   }
 
   // Les nuages sont remplis une fois toutes les particules animees.

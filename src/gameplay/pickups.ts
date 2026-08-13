@@ -14,7 +14,7 @@ import * as THREE from 'three';
 import { CFG, WEAPONS } from '../config/constants';
 import { playSound } from '../engine/audio/sfx';
 import { scene } from '../core/renderer';
-import { game, pickups, player, world } from '../core/state';
+import { consumeEntity, game, pickups, player, world } from '../core/state';
 import { disposeObject3D } from '../core/utils';
 import type { Pickup, PickupType } from '../core/types';
 import { showMessage } from '../ui/messages';
@@ -108,7 +108,6 @@ export const PICKUPS: Record<PickupType, PickupDef> = {
       const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.3, 0.05), basic(CFG.COLORS.brass));
       shaft.position.y = -0.2;
       ring.add(shaft);
-      ring.add(new THREE.PointLight(CFG.COLORS.gold, 40, 6));
       return ring;
     },
     collect: () => {
@@ -120,7 +119,9 @@ export const PICKUPS: Record<PickupType, PickupDef> = {
 };
 
 /** Fait apparaitre un objet a ramasser. `extra` porte l'arme pour le type weapon. */
-export function spawnPickup(type: PickupType, x: number, z: number, extra?: number): void {
+export function spawnPickup(
+  type: PickupType, x: number, z: number, extra?: number, origin?: number,
+): void {
   const def = PICKUPS[type];
   if (!def) {
     console.error(`[Wolfenstom3D] Type de ramassage inconnu : ${type}`);
@@ -132,6 +133,16 @@ export function spawnPickup(type: PickupType, x: number, z: number, extra?: numb
   group.position.set(x, def.hoverY, z);
   scene.add(group);
 
+  // La lueur de la cle vit dans la scene, pas dans le groupe : la retirer au
+  // ramassage ferait varier le nombre de lumieres, et le moteur recompilerait
+  // tous ses programmes en plein jeu. Elle s'eteint sur place.
+  let glow: THREE.PointLight | null = null;
+  if (type === 'key') {
+    glow = new THREE.PointLight(CFG.COLORS.gold, 40, 6);
+    glow.position.set(x, def.hoverY, z);
+    scene.add(glow);
+  }
+
   pickups.push({
     mesh: group,
     type,
@@ -141,11 +152,15 @@ export function spawnPickup(type: PickupType, x: number, z: number, extra?: numb
     // Dephasage initial pour que les objets ne flottent pas a l'unisson.
     bobPhase: Math.random() * Math.PI * 2,
     collected: false,
+    ...(glow ? { glow } : {}),
+    ...(origin === undefined ? {} : { origin }),
   });
 }
 
 export function disposePickup(pickup: Pickup): void {
   disposeObject3D(pickup.mesh);
+  // La lueur reste en scene, eteinte : c'est son retrait qui couterait cher.
+  if (pickup.glow) pickup.glow.intensity = 0;
 }
 
 /** Applique l'effet d'un objet et le retire du niveau. */
@@ -155,6 +170,8 @@ export function collectPickup(pickup: Pickup): void {
   if (result === 'deferred') return;
 
   pickup.collected = true;
+  // Un objet ramasse ne se repose pas sur l'etage quand on y revient.
+  consumeEntity(pickup.origin);
   disposePickup(pickup);
   playSound('pickup');
   game.score += CFG.PICKUP_SCORE;

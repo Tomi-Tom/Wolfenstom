@@ -70,7 +70,6 @@ export function update(dt: number): void {
   const step = Math.min(dt, MAX_DELTA);
   world.frameNow = Date.now();
   game.timer += step;
-  if (world.floorTransitionCooldown > 0) world.floorTransitionCooldown -= step;
   if (world.pointerLockGrace > 0) world.pointerLockGrace -= step;
 
   updatePlayerMovement(step);
@@ -79,7 +78,7 @@ export function update(dt: number): void {
   updateCamera(step);
 
   const biome = getBiome(game.level);
-  updateLamps(biome);
+  updateLamps(biome, step);
   updateDoors(step);
 
   updateEnemies(step);

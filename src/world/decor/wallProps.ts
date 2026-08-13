@@ -70,6 +70,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       group.add(wisp);
       addAmbientParticle({
         mesh: wisp, type: 'ambient', subtype: 'pipe_steam',
+        baseX: wisp.position.x, baseZ: wisp.position.z,
         vx: 0, vy: 0.08, vz: 0.02, life: Infinity, baseY: wisp.position.y,
       });
     },

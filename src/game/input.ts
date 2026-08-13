@@ -83,6 +83,10 @@ export function installInputHandlers(): void {
 
   document.addEventListener('pointerlockerror', () => {
     console.error('[Wolfenstom3D] Verrouillage du pointeur refuse.');
+    // Sans verrouillage, la souris ne tourne plus la tete : le joueur se
+    // retrouverait en jeu sans pouvoir viser, et sans rien a l'ecran pour le
+    // lui dire. La pause lui rend un ecran actionnable.
+    if (game.state === 'playing') pauseGame();
   });
 
   // Un onglet masque continuerait a tourner avec des touches bloquees.

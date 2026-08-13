@@ -22,12 +22,21 @@ let muzzleLight: THREE.PointLight | null = null;
 const MUZZLE_INTENSITY = 120;
 const MUZZLE_FADE = 800;
 
+/**
+ * Cree la lueur de bouche, eteinte, au moment ou le niveau se construit.
+ *
+ * Le moteur recompile tous ses programmes des que le nombre de lumieres de la
+ * scene change — mesure : six programmes de plus et 88 ms de gel. L'allumer
+ * paresseusement au premier tir faisait donc payer ce prix en plein combat.
+ */
+export function initMuzzleLight(): void {
+  muzzleLight = new THREE.PointLight(0xffaa44, 0, 8);
+  scene.add(muzzleLight);
+}
+
 /** Allume brievement la position du joueur au moment du tir. */
 export function flashMuzzleLight(): void {
-  if (!muzzleLight) {
-    muzzleLight = new THREE.PointLight(0xffaa44, 0, 8);
-    scene.add(muzzleLight);
-  }
+  if (!muzzleLight) return;
   muzzleLight.position.set(player.x, CFG.PLAYER_HEIGHT, player.z);
   muzzleLight.intensity = MUZZLE_INTENSITY;
 }

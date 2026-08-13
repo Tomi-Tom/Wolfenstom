@@ -13,7 +13,7 @@ import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { playSound } from '../engine/audio/sfx';
 import { scene } from '../core/renderer';
-import { barrels, enemies, game, gameTimeout, player } from '../core/state';
+import { barrels, consumeEntity, enemies, game, gameTimeout, player } from '../core/state';
 import { disposeObject3D } from '../core/utils';
 import type { Barrel } from '../core/types';
 import { spawnParticles, spawnPuff } from '../fx/particles';
@@ -22,7 +22,7 @@ import { alertEnemiesToNoise, hitEnemy } from './enemies';
 import { damagePlayer } from './player';
 
 /** Fait apparaitre un baril explosif. */
-export function spawnBarrel(x: number, z: number): void {
+export function spawnBarrel(x: number, z: number, origin?: number): void {
   const group = new THREE.Group();
 
   const body = new THREE.Mesh(
@@ -42,14 +42,20 @@ export function spawnBarrel(x: number, z: number): void {
     group.add(band);
   }
 
-  // Lueur d'avertissement : le baril reste reperable dans l'obscurite.
+  // Lueur d'avertissement : le baril reste reperable dans l'obscurite. Elle est
+  // posee dans la scene et non dans le groupe, car elle doit survivre a
+  // l'explosion : retirer une lumiere en cours de partie fait recompiler tous
+  // les programmes du moteur, et une chaine de barils gelerait l'image.
   const glow = new THREE.PointLight(0xff4400, 15, 5);
-  glow.position.y = 0.5;
-  group.add(glow);
+  glow.position.set(x, 0.5, z);
+  scene.add(glow);
 
   group.position.set(x, 0, z);
   scene.add(group);
-  barrels.push({ mesh: group, x, z, health: CFG.BARREL_HEALTH, exploded: false });
+  barrels.push({
+    mesh: group, glow, x, z, health: CFG.BARREL_HEALTH, exploded: false,
+    ...(origin === undefined ? {} : { origin }),
+  });
 }
 
 /**
@@ -64,7 +70,12 @@ export function explodeBarrel(barrel: Barrel): void {
   if (game.state !== 'playing') return;
 
   barrel.exploded = true;
+  // Un baril detruit ne se reconstitue pas au retour sur l'etage.
+  consumeEntity(barrel.origin);
   disposeObject3D(barrel.mesh);
+  // La lueur reste en scene, simplement eteinte : c'est son retrait, et non son
+  // extinction, qui couterait une recompilation.
+  barrel.glow.intensity = 0;
 
   playSound('cannon');
   triggerShake(0.04, 0.7);
@@ -83,7 +94,14 @@ export function explodeBarrel(barrel: Barrel): void {
     const dz = enemy.z - barrel.z;
     const dist = Math.sqrt(dx * dx + dz * dz);
     if (dist >= CFG.BARREL_BLAST_RADIUS) continue;
-    hitEnemy(enemy, Math.floor(CFG.BARREL_BLAST_DAMAGE * (1 - dist / CFG.BARREL_BLAST_RADIUS)));
+    // Le dernier argument exclut le souffle de la precision au tir : aucune
+    // balle n'a ete tiree pour ces degats.
+    hitEnemy(
+      enemy,
+      Math.floor(CFG.BARREL_BLAST_DAMAGE * (1 - dist / CFG.BARREL_BLAST_RADIUS)),
+      false,
+      false,
+    );
   }
 
   // Les touches sont deja parties en poursuite via hitEnemy ; c'est le
