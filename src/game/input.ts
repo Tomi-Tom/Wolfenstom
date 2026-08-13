@@ -15,6 +15,7 @@ import { game, input, inputKeys, player, resetInputState, world } from '../core/
 import { interactDoor } from '../gameplay/doors';
 import { closeWeaponSwap } from '../gameplay/weaponSwap';
 import { switchWeapon } from '../weapons/viewmodel';
+import { showMessage } from '../ui/messages';
 import { pauseGame, resumeGame } from './flow';
 
 /** Limite de l'inclinaison verticale, en radians. */
@@ -60,6 +61,12 @@ function onMouseMove(event: MouseEvent): void {
   player.pitch = Math.max(-MAX_PITCH, Math.min(MAX_PITCH, player.pitch));
 }
 
+/**
+ * Vrai des que le navigateur a refuse le verrouillage du pointeur. Sert a ne
+ * prevenir le joueur qu'une fois : le refus est en general definitif.
+ */
+let pointerLockRefused = false;
+
 /** Branche toutes les entrees du jeu. */
 export function installInputHandlers(): void {
   document.addEventListener('keydown', onKeyDown);
@@ -83,10 +90,24 @@ export function installInputHandlers(): void {
 
   document.addEventListener('pointerlockerror', () => {
     console.error('[Wolfenstom3D] Verrouillage du pointeur refuse.');
+    if (game.state !== 'playing') return;
+
     // Sans verrouillage, la souris ne tourne plus la tete : le joueur se
     // retrouverait en jeu sans pouvoir viser, et sans rien a l'ecran pour le
-    // lui dire. La pause lui rend un ecran actionnable.
-    if (game.state === 'playing') pauseGame();
+    // lui dire. On l'avertit donc — mais une seule fois.
+    //
+    // Repasser en pause a chaque echec l'enfermerait dans une boucle sans
+    // issue la ou le verrouillage est indisponible pour de bon : navigateur
+    // restrictif, page imbriquee, permission refusee. Passe le premier
+    // avertissement, on le laisse jouer au clavier plutot que de lui barrer
+    // la route.
+    if (pointerLockRefused) {
+      showMessage('MOUSE LOOK UNAVAILABLE');
+      return;
+    }
+    pointerLockRefused = true;
+    pauseGame();
+    showMessage('MOUSE LOOK UNAVAILABLE');
   });
 
   // Un onglet masque continuerait a tourner avec des touches bloquees.
