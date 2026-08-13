@@ -12,8 +12,10 @@
 
 import * as THREE from 'three';
 import { CFG } from '../../config/constants';
+import { random } from '../../core/rng';
 import { scene } from '../../core/renderer';
 import { CELL, type CurrentFloor } from '../../core/types';
+import { createPoint } from '../../fx/ambientPoints';
 import { addAmbientParticle } from '../../fx/particles';
 import { batched } from './batcher';
 
@@ -73,7 +75,7 @@ export function buildStructuralDecor(map: CurrentFloor): void {
       else if (south && west) { offsetX = -CORNER_OFFSET; offsetZ = CORNER_OFFSET; }
       else continue;
 
-      if (Math.random() > CORNER_FILL_RATIO) continue;
+      if (random() > CORNER_FILL_RATIO) continue;
 
       const px = x * T + T / 2 + offsetX * T;
       const pz = y * T + T / 2 + offsetZ * T;
@@ -110,20 +112,21 @@ export function buildStructuralDecor(map: CurrentFloor): void {
 /** Bouches d'aeration au plafond, crachant un filet de vapeur vers le bas. */
 function buildCeilingVents(map: CurrentFloor): void {
   const T = CFG.TILE;
-  const target = VENT_MIN + Math.floor(Math.random() * (VENT_MAX - VENT_MIN + 1));
+  const target = VENT_MIN + Math.floor(random() * (VENT_MAX - VENT_MIN + 1));
 
   const ventRecipe = () => ({
     geometry: new THREE.CylinderGeometry(0.15, 0.15, 0.1, 8),
     material: new THREE.MeshLambertMaterial({ color: 0x444444 }),
   });
-  const steamGeo = new THREE.SphereGeometry(0.07, 4, 4);
+  /** Teinte du filet de vapeur, commune a toutes les bouches de l'etage. */
+  const ventSteamColor = new THREE.Color(0xeeddcc);
 
   let placed = 0;
   // Nombre d'essais borne : sur une carte tres cloisonnee, les cases vides
   // tirees au hasard peuvent manquer.
   for (let attempt = 0; attempt < 40 && placed < target; attempt++) {
-    const x = 1 + Math.floor(Math.random() * (map.width - 2));
-    const y = 1 + Math.floor(Math.random() * (map.height - 2));
+    const x = 1 + Math.floor(random() * (map.width - 2));
+    const y = 1 + Math.floor(random() * (map.height - 2));
     if (map.grid[y * map.width + x] !== CELL.EMPTY) continue;
 
     const px = x * T + T / 2;
@@ -133,16 +136,14 @@ function buildCeilingVents(map: CurrentFloor): void {
     vent.position.set(px, T - 0.05, pz);
     scene.add(vent);
 
-    const wisp = new THREE.Mesh(
-      steamGeo,
-      new THREE.MeshBasicMaterial({ color: 0xeeddcc, transparent: true, opacity: 0.18 }),
-    );
+    // Le filet de vapeur est un point : il change d'opacite a chaque image, ce
+    // qu'un lot instancie ne sait pas rendre, et il vit en coordonnees monde.
+    const wisp = createPoint('vent_steam', 0.24, ventSteamColor, 0.18);
     wisp.position.set(px, T - 0.1, pz);
-    scene.add(wisp);
 
     addAmbientParticle({
       mesh: wisp, type: 'ambient', subtype: 'vent_steam',
-      vx: (Math.random() - 0.5) * 0.02, vy: -0.05, vz: (Math.random() - 0.5) * 0.02,
+      vx: (random() - 0.5) * 0.02, vy: -0.05, vz: (random() - 0.5) * 0.02,
       life: Infinity, baseY: T - 0.1,
     });
 

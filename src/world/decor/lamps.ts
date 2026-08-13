@@ -20,6 +20,7 @@
 
 import * as THREE from 'three';
 import { CFG } from '../../config/constants';
+import { random } from '../../core/rng';
 import { scene } from '../../core/renderer';
 import { settings } from '../../core/settings';
 import { gameTimeout, player, world } from '../../core/state';
@@ -57,7 +58,7 @@ const LAMP_BEHAVIORS: Record<LampBehavior, LampBehaviorDef> = {
     steady: 55,
     animate: (t, phase) => {
       const base = Math.sin(t * 3 + phase * 1.7) * 0.3 + 0.6;
-      return 60 * base * (Math.random() < 0.003 ? 0 : 1);
+      return 60 * base * (random() < 0.003 ? 0 : 1);
     },
   },
   /**
@@ -66,7 +67,7 @@ const LAMP_BEHAVIORS: Record<LampBehavior, LampBehaviorDef> = {
    */
   flicker: {
     steady: 55,
-    animate: (t, phase) => (30 + Math.sin(t * 6 + phase * 7) * 25) * (0.7 + Math.random() * 0.3),
+    animate: (t, phase) => (30 + Math.sin(t * 6 + phase * 7) * 25) * (0.7 + random() * 0.3),
   },
   /** Pulsation ample et reguliere. */
   pulse: {
@@ -76,7 +77,7 @@ const LAMP_BEHAVIORS: Record<LampBehavior, LampBehaviorDef> = {
   /** Agonie : faible, avec de rares sursauts. */
   dying: {
     steady: 15,
-    animate: (t, phase) => 15 + Math.sin(t * 0.5 + phase) * 10 + (Math.random() < 0.005 ? 60 : 0),
+    animate: (t, phase) => 15 + Math.sin(t * 0.5 + phase) * 10 + (random() < 0.005 ? 60 : 0),
   },
   /** Hors service. */
   dead: { steady: 0 },
@@ -84,7 +85,7 @@ const LAMP_BEHAVIORS: Record<LampBehavior, LampBehaviorDef> = {
 
 /** Tirage du comportement d'une lampe : deux tiers fonctionnent normalement. */
 function rollBehavior(): LampBehavior {
-  const roll = Math.random();
+  const roll = random();
   if (roll < 0.10) return 'dead';
   if (roll < 0.20) return 'flicker';
   if (roll < 0.30) return 'pulse';
@@ -148,7 +149,7 @@ export function placeLamps(map: CurrentFloor, biome: BiomeDef): void {
   }
 
   while (positions.length > budget) {
-    positions.splice(Math.floor(Math.random() * positions.length), 1);
+    positions.splice(Math.floor(random() * positions.length), 1);
   }
 
   // Un globe eteint ne differe que par sa couleur : deux cles valent mieux
@@ -182,7 +183,7 @@ export function placeLamps(map: CurrentFloor, biome: BiomeDef): void {
     scene.add(bulb);
 
     // Une lampe saine sur trois recoit une potence et son verre teinte.
-    if (behavior !== 'normal' || Math.random() >= 0.3) return;
+    if (behavior !== 'normal' || random() >= 0.3) return;
 
     const bracket = batched('lamp_bracket', bracketRecipe);
     bracket.position.set(position.x, CFG.TILE * 0.7, position.z);
@@ -235,7 +236,7 @@ function triggerBlackout(style: BlackoutStyle): void {
   const def = BLACKOUTS[style];
   def.recovery.forEach(([delay, intensity], index) => {
     const isLast = index === def.recovery.length - 1;
-    const jitter = isLast && def.jitter ? Math.random() * def.jitter : 0;
+    const jitter = isLast && def.jitter ? random() * def.jitter : 0;
     gameTimeout(() => { override = intensity; }, delay + jitter);
   });
   // Le dernier palier rend la main aux comportements individuels.
@@ -284,7 +285,7 @@ export function updateLamps(biome: BiomeDef): void {
   const t = world.frameNow * 0.001;
   const reduced = settings.reduceMotion;
 
-  if (!reduced && Math.random() < BLACKOUT_CHANCE) triggerBlackout(biome.blackout);
+  if (!reduced && random() < BLACKOUT_CHANCE) triggerBlackout(biome.blackout);
 
   const muzzle = !reduced && muzzleIntensity() > 50;
   const muzzleReachSq = (CFG.TILE * 4) ** 2;

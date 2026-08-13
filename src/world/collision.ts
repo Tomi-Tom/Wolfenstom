@@ -65,6 +65,30 @@ export function isWalkable(wx: number, wz: number): boolean {
   return false;
 }
 
+/** Pas d'echantillonnage du test de voie libre, en unites monde. */
+const CLEAR_STEP = 0.5;
+
+/**
+ * Vrai si un personnage peut aller d'un point a l'autre en ligne droite.
+ *
+ * Sert aux automates a savoir s'il leur faut un detour. Le pas est plus large
+ * que celui du lancer de rayon : ce test se joue a l'echelle d'une case, pas
+ * a celle d'un tir, et il tourne pour chaque automate.
+ */
+export function lineIsClear(ax: number, az: number, bx: number, bz: number): boolean {
+  const dx = bx - ax;
+  const dz = bz - az;
+  const distance = Math.sqrt(dx * dx + dz * dz);
+  if (distance < CLEAR_STEP) return isWalkable(bx, bz);
+
+  const steps = Math.ceil(distance / CLEAR_STEP);
+  for (let i = 1; i <= steps; i++) {
+    const t = i / steps;
+    if (!isWalkable(ax + dx * t, az + dz * t)) return false;
+  }
+  return true;
+}
+
 /**
  * Deplace un point en glissant le long des murs : on tente le mouvement
  * complet, puis chaque axe separement. Les quatre coins de l'emprise du

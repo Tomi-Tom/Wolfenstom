@@ -209,6 +209,10 @@ npm run check:headers   # En-tête de chaque source
 npm run check:mapgen    # Génération de niveaux, graine de partie, hors navigateur
 npm run check:batches   # Équivalence géométrique et conservation des lots
 npm run check:vision    # Cône, portées, invariants de bestiaire
+npm run check:tint      # Teintes de biome, plancher de luminosité
+npm run check:enemies   # Silhouette instanciée, orientation, hauteur de tête
+npm run check:path      # Recherche de chemin : validité, angles, budget
+npm run check:rng       # Graine d'habillage : reproductibilité et relâchement
 npm run check           # Toute la chaîne, puis le build
 ```
 

@@ -214,13 +214,25 @@ niveau déjà visité retombe sur la même carte.
 aucun état global ne survit à l'appel, donc l'ordre dans lequel les niveaux sont
 demandés n'a aucune influence.
 
-**Ce qui est reproductible : le plan.** Grille, salles, portes, escaliers,
-secrets et placement des entités. **Ce qui ne l'est pas :** le décor, le mobilier,
-les lampes, les textures et les particules, qui appellent `Math.random` dans une
-vingtaine de modules. Comme le mobilier pose de vraies collisions
-(`addFurnitureObstacle`), deux parties de même graine ont le même plan mais pas
-exactement les mêmes obstacles. C'est un écart assumé : rendre le décor
-déterministe figerait aussi les animations de lampes en boucles identiques.
+**Le plan et l'habillage** sont désormais reproductibles tous les deux, mais
+par deux graines distinctes. Le plan vient de `deriveSeed(runSeed, level)` ;
+l'habillage de `decorSeed(level, floor)`, qui mélange un domaine propre avant
+de dériver. Deux suites séparées : ajouter un meuble ne décale pas la
+génération des salles.
+
+La source d'aléatoire vit dans `core/rng.ts` et connaît deux régimes. Pendant
+la construction d'un étage, `buildLevel` pose la graine et tout ce qui est tiré
+devient rejouable — y compris le mobilier, qui pose de vraies collisions
+(`addFurnitureObstacle`). La graine est relâchée dans un `finally`, et le jeu
+retrouve l'aléatoire du système : le vacillement d'une lampe ou les étincelles
+d'un tir n'ont aucune raison d'être rejouables, et les figer donnerait des
+boucles visibles.
+
+C'est ce qui permet à `randomInt`, `randomRange` et `pick` de `core/utils.ts`
+de rester les mêmes pour tout le monde : ils consultent la source courante, et
+les quatre-vingts appels qui les utilisent n'ont pas eu à changer.
+`scripts/check-rng.ts` vérifie qu'une graine relâchée rend bien la main, et que
+160 étages donnent 160 graines distinctes.
 
 ### Inspecter une partie en cours
 
@@ -238,24 +250,80 @@ depuis un navigateur piloté. Le bloc est retiré du build de production.
 
 ---
 
+## Le bestiaire instancié
+
+Un automate était dix maillages ; il est maintenant une ligne de données. Sa
+silhouette est décrite en pièces dans `gameplay/enemyModel.ts` — une forme
+unité, une matrice locale, une couleur — et `gameplay/enemyBatch.ts` en tire un
+`InstancedMesh` par forme. Cinq formes suffisent au bestiaire entier, quel que
+soit le nombre d'archétypes.
+
+Trois détails empêchaient l'instanciation, et chacun a sa réponse :
+
+- **La livrée d'archétype** passe par la couleur d'instance, ce qui évite un lot
+  par archétype. Le matériau du lot reste blanc — un matériau déjà teinté la
+  multiplierait une seconde fois, le piège qui avait éteint les murs.
+- **Le flash de dégâts** voyage dans un attribut d'instance greffé au nuanceur :
+  `material.emissive` est commun au lot, et blanchir tout le bestiaire à chaque
+  balle n'aurait rien signalé. L'œil, en matériau non éclairé, y échappe et
+  reste lisible comme témoin d'état.
+- **La barre de vie** ne suit pas le cap de l'automate mais la caméra : sa
+  matrice est composée à part, et seules les barres visibles sont émises.
+  Attention à l'ordre des arguments de `Matrix4.lookAt` — `Object3D` les inverse
+  pour un objet ordinaire, et la convention caméra retourne la barre, que
+  l'élagage des faces arrière rend alors invisible.
+
+Contrairement au décor, ces instances bougent : leurs matrices sont réécrites à
+chaque image et l'élagage par tronc est coupé, la sphère englobante d'un lot ne
+voulant plus rien dire. Un lot vide est masqué plutôt que dessiné.
+
+`scripts/check-enemies.ts` reconstruit la silhouette à l'ancienne, maillage par
+maillage, et vérifie que chaque pièce occupe exactement le même volume.
+
+## Les particules d'ambiance
+
+Braises, spores, poussières et filets de vapeur animent une opacité par
+particule, ce qu'un lot instancié ne sait pas rendre sans nuanceur maison :
+chacune tenait son propre maillage. `fx/ambientPoints.ts` les rassemble en
+`THREE.Points`, une trentaine de particules pour cinq ou six nuages.
+
+Deux conséquences à connaître : un point n'a pas d'opacité propre, donc le
+mélange est additif et la couleur porte l'opacité — ce qui convient aux fonds
+sombres du jeu ; et la taille est commune à tout un nuage, arrondie par
+paliers, ce qui laisse coexister quelques nuages par famille.
+
+Les filets de vapeur des conduites murales restent des maillages : ils vivent
+dans le repère d'un groupe tourné, et remonter leur matrice monde est le
+travail d'`absorbBatched`, pas d'un nuage de points.
+
+## Contourner les obstacles
+
+`gameplay/pathfinding.ts` cherche un chemin en A* sur la grille du niveau, en
+huit directions, sans jamais couper l'angle de deux murs. La grille lui est
+passée en argument : la recherche se vérifie donc hors navigateur.
+
+Deux réglages comptent autant que l'algorithme :
+
+- **Le glissement le long des murs.** Le joueur glisse depuis toujours
+  (`moveWithCollision`), pas les automates : un pas en diagonale contre un mur
+  les arrêtait net, et c'était la vraie raison pour laquelle ils restaient
+  accrochés aux angles. Un chemin ne suffit pas à les libérer.
+- **Le moment de la décision.** Le détour se décide à intervalle fixe, sur la
+  voie libre vers la cible (`lineIsClear`), et non sur l'échec d'un pas :
+  attendre d'être bloqué ne suffit pas, puisque le glissement fait longer le
+  mur et qu'un automate contournerait une salle en U sans jamais demander sa
+  route.
+
+Le coût est borné par un budget de recherches par image ; ceux qui n'ont pas
+leur tour gardent leur chemin précédent. Mesuré au niveau 26 sur 58 cibles
+séparées de l'automate par un mur : aucune n'était atteinte auparavant, 54 le
+sont désormais.
+
 ## Pistes non traitées
 
-Relevées pendant les trois derniers chantiers, volontairement laissées de côté :
-
-- **Ennemis non instanciés.** Depuis l'instanciation du décor, les automates sont
-  le premier poste d'appels de rendu : dix maillages chacun, 57 à 80 automates aux
-  niveaux profonds. Un lot par archétype avec une matrice par instance est faisable,
-  mais la barre de vie orientée caméra et le flash de dégâts par matériau demandent
-  d'abord une refonte.
-- **Décor animé hors lot.** Maillons de chaîne, dalles d'écran et filets de vapeur
-  animent une opacité ou une position par instance, ce qu'`InstancedMesh` ne sait pas
-  faire sans shader maison. La bonne réponse pour les vapeurs et les particules
-  d'ambiance est un passage à `THREE.Points`.
-- **Décor non reproductible.** La graine fixe le plan, pas l'habillage : une vingtaine
-  de modules appellent `Math.random` en direct, et le mobilier pose de vraies
-  collisions. Exporter un `createRng(seed)` depuis `mapgen` et dériver une graine
-  « décor » par niveau fermerait l'écart.
-- **Pas de recherche de chemin.** L'état `investigate` ne dispose que d'`isWalkable`
-  pas à pas : un automate se coince dans un angle de mur et n'en sort que par son
-  minuteur. Un A* sur la grille de niveau rendrait la poursuite lisible autour des
-  obstacles.
+- **Décor animé hors lot.** Maillons de chaîne et dalles d'écran animent encore
+  une opacité ou une position par maillage. Ils ne sont ni assez nombreux ni
+  assez semblables pour justifier un nuanceur d'instance.
+- **Élagage du bestiaire.** Les lots d'automates ne sont plus élagués du tout :
+  c'est un gain net en combat, mais une dizaine d'appels de rendu de plus quand
+  la salle est vide. Une sphère englobante recalculée par image le rendrait.

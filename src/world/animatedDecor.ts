@@ -12,6 +12,7 @@
 /* ************************************************************************** */
 
 import type * as THREE from 'three';
+import { random } from '../core/rng';
 import { settings } from '../core/settings';
 import { world } from '../core/state';
 
@@ -80,10 +81,10 @@ function updateScreen(handle: ScreenHandle, dt: number): void {
   }
 
   // Declenchement rare et duree franche : l'ecran cligne, il ne stroboscope pas.
-  if (Math.random() >= 0.01) return;
-  material.opacity = 0.6 + Math.random() * 0.3;
-  handle.line.position.y += (Math.random() - 0.5) * handle.height * 0.8;
-  handle.timer = 0.4 + Math.random() * 0.5;
+  if (random() >= 0.01) return;
+  material.opacity = 0.6 + random() * 0.3;
+  handle.line.position.y += (random() - 0.5) * handle.height * 0.8;
+  handle.timer = 0.4 + random() * 0.5;
 }
 
 /** Anime tout le decor mobile du niveau. */

@@ -15,21 +15,26 @@ import { BIOME_DECOR_CONFIG, getBiome } from '../config/biomes';
 import { CFG } from '../config/constants';
 import { getMap } from '../config/maps';
 import { camera, scene } from '../core/renderer';
+import { random, setDecorSeed } from '../core/rng';
+import { deriveSeed, getRunSeed } from '../core/seed';
 import {
   addFurnitureObstacle, clearEntities, clearGameTimeouts, furnitureObstacles,
   player, registerDoor, resetArenaState, world,
 } from '../core/state';
+import { normalizeTint } from '../core/tint';
 import { CELL, type BiomeDef, type CurrentFloor } from '../core/types';
 import { randomInt } from '../core/utils';
 import { ceilingTexture, doorMat, exitMat, floorTexture, wallMat } from '../engine/textures';
 import {
   SHARED_GEOMETRIES, SHARED_MATERIALS, SHARED_TEXTURES,
 } from '../core/sharedResources';
+import { clearAmbientPoints } from '../fx/ambientPoints';
 import { clearDamageNumbers } from '../fx/damageNumbers';
 import { clearImpactDecals, forgetMuzzleLight } from '../fx/decals';
 import { spawnBiomeParticle } from '../fx/particles';
 import { spawnBarrel } from '../gameplay/barrels';
 import { spawnEnemy } from '../gameplay/enemies';
+import { clearEnemyBatches } from '../gameplay/enemyBatch';
 import { spawnPickup } from '../gameplay/pickups';
 import { clearDamageIndicators } from '../ui/damageIndicators';
 import { clearKillFeed } from '../ui/killFeed';
@@ -56,13 +61,16 @@ export function clearLevel(): void {
   resetBatches();
 
   scene.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    if (!mesh.isMesh) return;
+    // Tout ce qui porte une geometrie, et pas seulement les maillages : les
+    // nuages de particules et les cadres de la sortie n'en sont pas, et s'en
+    // tenir a `isMesh` laissait fuir une poignee de geometries par niveau.
+    const drawable = child as THREE.Mesh;
+    if (!drawable.geometry) return;
     // Un maillage instancie detient en plus son tampon de matrices.
     const instanced = child as THREE.InstancedMesh;
     if (instanced.isInstancedMesh) instanced.dispose();
-    if (mesh.geometry && !SHARED_GEOMETRIES.has(mesh.geometry)) mesh.geometry.dispose();
-    const material = mesh.material as THREE.MeshLambertMaterial | undefined;
+    if (!SHARED_GEOMETRIES.has(drawable.geometry)) drawable.geometry.dispose();
+    const material = drawable.material as THREE.MeshLambertMaterial | undefined;
     if (!material || SHARED_MATERIALS.has(material)) return;
     if (material.map && !SHARED_TEXTURES.has(material.map)) material.map.dispose();
     material.dispose();
@@ -70,6 +78,8 @@ export function clearLevel(): void {
   scene.clear();
 
   clearEntities();
+  clearEnemyBatches();
+  clearAmbientPoints();
   clearLamps();
   resetBlackout();
   clearAnimatedDecor();
@@ -86,6 +96,22 @@ export function clearLevel(): void {
 
 /* ---------- Passes de construction ---------- */
 
+/**
+ * Couleur a poser sur un materiau texture pour l'habiller aux couleurs du
+ * biome.
+ *
+ * Les teintes de BIOMES sont ecrites comme des couleurs de mur absolues, et
+ * les textures procedurales sont deja peintes dans ces memes tons : les poser
+ * telles quelles multipliait deux fois la meme obscurite et ramenait le mur
+ * sous le pour-cent de reflectance — le niveau devenait noir. `normalizeTint`
+ * n'en retient que la chromaticite ; `scripts/check-tint.ts` verrouille le
+ * plancher de luminosite.
+ */
+function biomeTint(hex: string): THREE.Color {
+  const [r, g, b] = normalizeTint(hex);
+  return new THREE.Color().setRGB(r, g, b, THREE.SRGBColorSpace);
+}
+
 /** Applique brouillard, lumiere ambiante et teintes du biome. */
 function applyBiome(biome: BiomeDef): { wall: THREE.MeshLambertMaterial; ceiling: THREE.Color } {
   scene.fog = new THREE.FogExp2(biome.fog, biome.fogDensity);
@@ -95,8 +121,8 @@ function applyBiome(biome: BiomeDef): { wall: THREE.MeshLambertMaterial; ceiling
   // Le materiau Lambert multiplie la texture par sa couleur : un simple clone
   // teinte suffit a donner six palettes distinctes a partir d'une texture.
   const wall = wallMat.clone();
-  wall.color = new THREE.Color(biome.wallTint);
-  return { wall, ceiling: new THREE.Color(biome.floorTint) };
+  wall.color = biomeTint(biome.wallTint);
+  return { wall, ceiling: biomeTint(biome.floorTint) };
 }
 
 /** Pose le sol et le plafond, deux grands plans textures. */
@@ -112,7 +138,7 @@ function buildFloorAndCeiling(map: CurrentFloor, biome: BiomeDef, ceilingTint: T
   floorTex.needsUpdate = true;
   const floor = new THREE.Mesh(
     floorGeo,
-    new THREE.MeshLambertMaterial({ map: floorTex, color: new THREE.Color(biome.floorTint) }),
+    new THREE.MeshLambertMaterial({ map: floorTex, color: biomeTint(biome.floorTint) }),
   );
   floor.position.set(spanX / 2, 0, spanZ / 2);
   scene.add(floor);
@@ -310,7 +336,7 @@ function buildWallProps(map: CurrentFloor, biome: BiomeDef): void {
       group.position.set(worldX, 0, worldZ);
       group.rotation.y = rotation;
 
-      const type = config.decorTypes[Math.floor(Math.random() * config.decorTypes.length)];
+      const type = config.decorTypes[Math.floor(random() * config.decorTypes.length)];
       const prop = WALL_PROPS[type];
       if (prop) prop.build(group, { biome, worldX, worldZ });
       else console.error(`[Wolfenstom3D] Accessoire mural inconnu : ${type}`);
@@ -351,7 +377,7 @@ function buildFurniture(map: CurrentFloor): void {
 
       const group = new THREE.Group();
       group.position.set(wx, 0, wz);
-      group.rotation.y = Math.random() * Math.PI * 2;
+      group.rotation.y = random() * Math.PI * 2;
       const radius = pickFurniture().build(group);
       group.matrixAutoUpdate = false;
       group.updateMatrix();
@@ -406,8 +432,8 @@ function buildAmbientParticles(map: CurrentFloor, biome: BiomeDef): void {
 
   const T = CFG.TILE;
   for (let i = 0; i < biome.particleCount; i++) {
-    const x = (Math.random() * (map.width - 2) + 1) * T;
-    const z = (Math.random() * (map.height - 2) + 1) * T;
+    const x = (random() * (map.width - 2) + 1) * T;
+    const z = (random() * (map.height - 2) + 1) * T;
     const gx = Math.floor(x / T);
     const gz = Math.floor(z / T);
     if (map.grid[gz * map.width + gx] !== CELL.EMPTY) continue;
@@ -416,6 +442,21 @@ function buildAmbientParticles(map: CurrentFloor, biome: BiomeDef): void {
 }
 
 /* ---------- Point d'entree ---------- */
+
+/**
+ * Graine de l'habillage d'un etage.
+ *
+ * Distincte de celle de la carte : le plan et le decor tirent dans deux
+ * suites separees, sinon poser un meuble de plus decalerait toute la
+ * generation. Le domaine est melange a la graine de partie avant derivation,
+ * et l'etage derive une seconde fois — deux etages d'un meme niveau n'ont
+ * aucune raison de se ressembler.
+ */
+const DECOR_DOMAIN = 0x5D2C0B;
+
+function decorSeed(levelIdx: number, floorIdx: number): number {
+  return deriveSeed(deriveSeed(getRunSeed() ^ DECOR_DOMAIN, levelIdx), floorIdx);
+}
 
 /**
  * Construit un etage complet. La carte multi-etages est conservee entre les
@@ -440,22 +481,31 @@ export function buildLevel(levelIdx: number, floorIdx = 0): void {
   const biome = getBiome(levelIdx);
   const { wall, ceiling } = applyBiome(biome);
 
-  buildFloorAndCeiling(map, biome, ceiling);
-  buildGeometry(map, wall);
-  buildStructuralDecor(map);
-  placeLamps(map, biome);
-  buildWallProps(map, biome);
-  buildGroundDecor(map, biome, levelIdx);
-  buildFurniture(map);
+  // Tout ce qui suit tire son hasard de la graine de partie : deux descentes
+  // de meme code trouvent le meme habillage, et donc les memes collisions de
+  // mobilier. La graine est relachee dans le `finally` — la garder posee
+  // figerait ensuite les lampes et les etincelles en boucles identiques.
+  setDecorSeed(decorSeed(levelIdx, floorIdx));
+  try {
+    buildFloorAndCeiling(map, biome, ceiling);
+    buildGeometry(map, wall);
+    buildStructuralDecor(map);
+    placeLamps(map, biome);
+    buildWallProps(map, biome);
+    buildGroundDecor(map, biome, levelIdx);
+    buildFurniture(map);
 
-  // Une seule traversee couvre les groupes de props muraux, ceux du mobilier,
-  // celui de la structure et les meshes poses directement au monde. Entites et
-  // particules ne portent pas de cle : elles sont ignorees sans liste noire.
-  absorbBatched(scene);
-  flushBatches(scene);
+    // Une seule traversee couvre les groupes de props muraux, ceux du mobilier,
+    // celui de la structure et les meshes poses directement au monde. Entites et
+    // particules ne portent pas de cle : elles sont ignorees sans liste noire.
+    absorbBatched(scene);
+    flushBatches(scene);
 
-  spawnEntities(map);
-  buildAmbientParticles(map, biome);
+    spawnEntities(map);
+    buildAmbientParticles(map, biome);
+  } finally {
+    setDecorSeed(null);
+  }
 
   // Mise en place du joueur au point de depart de l'etage.
   const T = CFG.TILE;

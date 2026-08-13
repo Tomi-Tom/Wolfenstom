@@ -11,12 +11,10 @@
 
 import * as THREE from 'three';
 import { CFG } from '../config/constants';
-import { ENEMY_TYPES, type EnemyArchetype, type EnemyWeapon } from '../config/enemies';
+import { ENEMY_TYPES } from '../config/enemies';
 import { playSound } from '../engine/audio/sfx';
-import { camera, scene } from '../core/renderer';
-import { angleTo, facingToRotationY, shortestAngle } from '../core/angles';
+import { angleTo, shortestAngle } from '../core/angles';
 import { enemies, game, player, world } from '../core/state';
-import { disposeObject3D } from '../core/utils';
 import type { Enemy } from '../core/types';
 import { spawnDamageNumber } from '../fx/damageNumbers';
 import { spawnDeathEffect, spawnImpactSparks, spawnParticles } from '../fx/particles';
@@ -24,120 +22,12 @@ import { triggerShake } from '../fx/shake';
 import { showHitMarker } from '../ui/hud';
 import { addKillFeedEntry } from '../ui/killFeed';
 import { showMessage } from '../ui/messages';
-import { isWalkable, raycast } from '../world/collision';
+import { isWalkable, lineIsClear, raycast } from '../world/collision';
 import { addKillScore } from './combo';
+import { syncEnemyBatches } from './enemyBatch';
+import { findPath, type PathGrid } from './pathfinding';
 import { hearsNoise, perceives } from './perception';
 import { damagePlayer } from './player';
-
-/* ---------- Construction du modele ---------- */
-
-const lambert = (color: number) => new THREE.MeshLambertMaterial({ color });
-
-/** Arme tenue en main, montee sur l'epaule droite de l'automate. */
-function buildWeaponArm(weapon: EnemyWeapon): THREE.Group {
-  const arm = new THREE.Group();
-
-  if (weapon === 'club') {
-    const pipe = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.03, 0.03, 0.5, 6), lambert(CFG.COLORS.brass),
-    );
-    pipe.rotation.x = Math.PI / 4;
-    arm.add(pipe);
-  } else if (weapon === 'repeater') {
-    const barrel = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.4), lambert(CFG.COLORS.brass));
-    barrel.position.z = 0.15;
-    arm.add(barrel);
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.2), lambert(0x2a1a08));
-    stock.position.z = -0.05;
-    arm.add(stock);
-  } else {
-    const barrel = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.025, 0.7, 6), lambert(0x808090),
-    );
-    barrel.rotation.x = Math.PI / 2;
-    barrel.position.z = 0.25;
-    arm.add(barrel);
-    const stock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.25), lambert(0x1a1208));
-    stock.position.z = -0.1;
-    arm.add(stock);
-    const scope = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.02, 0.02, 0.12, 6), lambert(CFG.COLORS.copper),
-    );
-    scope.position.set(0, 0.05, 0.2);
-    arm.add(scope);
-  }
-
-  arm.position.set(0.45, 0.7, 0.2);
-  return arm;
-}
-
-/** Assemble la silhouette d'un automate a partir de son archetype. */
-function createEnemyMesh(type: EnemyArchetype): {
-  group: THREE.Group; eyeMat: THREE.MeshBasicMaterial;
-} {
-  const group = new THREE.Group();
-
-  const body = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.4, 0.6), lambert(type.color));
-  body.position.y = 0.9;
-  group.add(body);
-
-  const head = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.5, 0.5), lambert(type.color));
-  head.position.y = type.headOffsetY;
-  group.add(head);
-
-  // L'oeil est en materiau non eclaire : il rougeoie sans coûter de lumiere.
-  // Ne pas le passer en Lambert : sans `.emissive`, il echappe au flash de
-  // degats et reste donc lisible comme temoin d'etat.
-  const eyeMat = new THREE.MeshBasicMaterial({ color: type.eyeColor });
-  const eye = new THREE.Mesh(new THREE.SphereGeometry(0.08, 6, 6), eyeMat);
-  eye.position.set(0, type.headOffsetY, 0.26);
-  group.add(eye);
-
-  if (type.parts.includes('hat')) {
-    const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.25, 0.4, 8), lambert(0x1a1a1a));
-    crown.position.y = 2.3;
-    group.add(crown);
-    const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.05, 8), lambert(0x1a1a1a));
-    brim.position.y = 2.1;
-    group.add(brim);
-  }
-
-  if (type.parts.includes('cloak')) {
-    const cloak = new THREE.Mesh(
-      new THREE.ConeGeometry(0.7, 1.8, 6),
-      new THREE.MeshLambertMaterial({ color: 0x303035, transparent: true, opacity: 0.7 }),
-    );
-    cloak.position.y = 0.9;
-    group.add(cloak);
-  }
-
-  for (const offset of [-0.15, 0.15]) {
-    const leg = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.5, 0.25), lambert(0x1a1208));
-    leg.position.set(offset, 0.25, 0);
-    group.add(leg);
-  }
-
-  group.add(buildWeaponArm(type.weapon));
-  group.scale.setScalar(type.scale);
-  return { group, eyeMat };
-}
-
-/** Barre de vie flottante, masquee tant que l'automate n'est pas touche. */
-function createHealthBar(): { group: THREE.Group; fill: THREE.Mesh } {
-  const group = new THREE.Group();
-  const background = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 0.1), new THREE.MeshBasicMaterial({ color: 0x1a1208 }),
-  );
-  const fill = new THREE.Mesh(
-    new THREE.PlaneGeometry(1, 0.1), new THREE.MeshBasicMaterial({ color: 0xff3300 }),
-  );
-  fill.position.z = 0.001;
-  group.add(background);
-  group.add(fill);
-  group.position.y = 2.6;
-  group.visible = false;
-  return { group, fill };
-}
 
 /* ---------- Apparition ---------- */
 
@@ -153,24 +43,19 @@ export function spawnEnemy(subtype: number, x: number, z: number, alerted = fals
     return;
   }
 
-  const { group: mesh, eyeMat } = createEnemyMesh(type);
-  mesh.position.set(x, 0, z);
   const facing = Math.random() * Math.PI * 2;
-  mesh.rotation.y = facingToRotationY(facing);
-  scene.add(mesh);
-
-  const healthBar = createHealthBar();
-  mesh.add(healthBar.group);
 
   // Les automates gagnent en resistance et en puissance a mesure qu'on descend.
   const scale = 1 + game.level * CFG.ENEMY_LEVEL_SCALE;
   const health = Math.ceil(type.health * scale);
 
   enemies.push({
-    mesh,
     subtype,
     x,
     z,
+    y: 0,
+    tilt: 0,
+    scale: type.scale,
     health,
     maxHealth: health,
     speed: type.speed,
@@ -185,43 +70,42 @@ export function spawnEnemy(subtype: number, x: number, z: number, alerted = fals
     lastKnownX: x,
     lastKnownZ: z,
     investigateTimer: 0,
+    path: [],
+    pathStep: 0,
+    pathGoal: -1,
+    pathTimer: 0,
     deathTimer: 0,
     hitTimer: 0,
     // Fige a l'apparition : evite de relire l'archetype a chaque lancer de rayon.
     headY: type.headOffsetY * type.scale,
-    hbGroup: healthBar.group,
-    hbFill: healthBar.fill,
     hbShowTimer: 0,
+    hbColor: new THREE.Color(CFG.COLORS.brass),
     stepTimer: 0,
-    eyeMat,
+    bodyColor: new THREE.Color(type.color),
+    eyeColor: new THREE.Color(type.eyeColor),
     eyeBase: new THREE.Color(type.eyeColor),
+    flash: new THREE.Color(0x000000),
     lastHitWasHeadshot: false,
-    disposed: false,
   });
 }
 
 /* ---------- Degats ---------- */
 
-/** Colore brievement l'automate touche : blanc au corps, rouge a la tete. */
+/**
+ * Colore brievement l'automate touche : blanc au corps, rouge a la tete.
+ *
+ * Le flash voyage dans un attribut d'instance, pas dans le materiau du lot :
+ * ecrire `material.emissive` blanchirait tout le bestiaire d'un coup. L'oeil,
+ * en materiau non eclaire, y echappe et reste lisible.
+ */
 function flashEnemy(enemy: Enemy, color: number, intensity: number): void {
-  enemy.mesh.traverse((child) => {
-    const mesh = child as THREE.Mesh;
-    const material = mesh.material as THREE.MeshLambertMaterial | undefined;
-    if (mesh.isMesh && material?.emissive) {
-      material.emissive.set(color);
-      material.emissiveIntensity = intensity;
-    }
-  });
+  enemy.flash.setHex(color).multiplyScalar(intensity);
 }
 
 function refreshHealthBar(enemy: Enemy): void {
   const pct = Math.max(0, enemy.health / enemy.maxHealth);
-  enemy.hbGroup.visible = true;
   enemy.hbShowTimer = 3;
-  enemy.hbFill.scale.x = pct;
-  enemy.hbFill.position.x = -(1 - pct) * 0.5;
-  const color = pct > 0.5 ? CFG.COLORS.brass : pct > 0.25 ? 0xff8800 : 0xff2200;
-  (enemy.hbFill.material as THREE.MeshBasicMaterial).color.set(color);
+  enemy.hbColor.setHex(pct > 0.5 ? CFG.COLORS.brass : pct > 0.25 ? 0xff8800 : 0xff2200);
 }
 
 /** Applique des degats a un automate et declenche tous les retours associes. */
@@ -272,7 +156,7 @@ export function hitEnemy(enemy: Enemy, damage: number, headshot = false): void {
 export function killEnemy(enemy: Enemy): void {
   enemy.state = 'dead';
   enemy.deathTimer = 1.5;
-  enemy.hbGroup.visible = false;
+  enemy.hbShowTimer = 0;
 
   const type = ENEMY_TYPES[enemy.subtype];
   const points = addKillScore(type.score);
@@ -328,6 +212,162 @@ export function alertEnemiesToNoise(
   }
 }
 
+/* ---------- Deplacement ---------- */
+
+/**
+ * Recherches de chemin accordees par image.
+ *
+ * Un A* coute quelques centaines de cases visitees ; quatre-vingts automates
+ * qui en demanderaient un chacun a la meme image feraient tomber la frequence
+ * d'affichage. Ceux qui n'ont pas leur tour gardent leur chemin precedent et
+ * redemandent a l'image suivante.
+ */
+const PATH_BUDGET_PER_FRAME = 4;
+
+/** Delai avant de recalculer un chemin dont la destination n'a pas bouge. */
+const PATH_REFRESH = 1.2;
+
+let pathBudget = PATH_BUDGET_PER_FRAME;
+
+/** Grille de recherche du niveau courant : la praticabilite du jeu, par case. */
+const levelGrid: PathGrid = {
+  get width() { return world.currentMap?.width ?? 0; },
+  get height() { return world.currentMap?.height ?? 0; },
+  // Le centre de la case porte le verdict : portes fermees et meubles
+  // compris, exactement ce qui arretera l'automate sur place.
+  walkable: (gx, gy) => isWalkable(gx * CFG.TILE + CFG.TILE / 2, gy * CFG.TILE + CFG.TILE / 2),
+};
+
+/** Centre monde d'une case, sur l'axe des X. */
+function cellCenterX(index: number, width: number): number {
+  return (index % width) * CFG.TILE + CFG.TILE / 2;
+}
+
+/** Centre monde d'une case, sur l'axe des Z. */
+function cellCenterZ(index: number, width: number): number {
+  return Math.floor(index / width) * CFG.TILE + CFG.TILE / 2;
+}
+
+/**
+ * Recalcule le chemin d'un automate vers une position monde, si besoin et si
+ * le budget de l'image le permet. Un echec laisse le chemin vide : l'automate
+ * retombe alors sur sa marche directe, comme avant.
+ */
+function refreshPath(enemy: Enemy, targetX: number, targetZ: number): void {
+  const map = world.currentMap;
+  if (!map) return;
+
+  const goalX = Math.floor(targetX / CFG.TILE);
+  const goalY = Math.floor(targetZ / CFG.TILE);
+  const goal = goalY * map.width + goalX;
+
+  // Un chemin encore valide vers la meme case n'a pas a etre refait ; le
+  // budget epuise laisse l'automate suivre l'ancien, et redemander plus tard.
+  if (enemy.path.length > 0 && enemy.pathGoal === goal && enemy.pathTimer > 0) return;
+  if (pathBudget <= 0) return;
+  pathBudget--;
+
+  const path = findPath(
+    levelGrid,
+    Math.floor(enemy.x / CFG.TILE), Math.floor(enemy.z / CFG.TILE),
+    goalX, goalY,
+  );
+  enemy.path = path ?? [];
+  enemy.pathStep = 0;
+  enemy.pathGoal = goal;
+  // Meme sans chemin, le delai s'applique : une cible enfermee ne doit pas
+  // faire relancer une recherche perdue d'avance a chaque image.
+  enemy.pathTimer = PATH_REFRESH;
+}
+
+/** Position visee par l'automate : le prochain jalon, ou la cible elle-meme. */
+function steerTarget(enemy: Enemy, targetX: number, targetZ: number): { x: number; z: number } {
+  const map = world.currentMap;
+  if (!map || enemy.pathStep >= enemy.path.length) return { x: targetX, z: targetZ };
+  const cell = enemy.path[enemy.pathStep];
+  return { x: cellCenterX(cell, map.width), z: cellCenterZ(cell, map.width) };
+}
+
+/**
+ * Deplace un automate d'un pas, en glissant le long des murs.
+ *
+ * Le joueur glisse depuis toujours (`moveWithCollision`), pas les automates :
+ * un pas en diagonale contre un mur les arretait net, et c'est la vraie raison
+ * pour laquelle ils restaient accroches aux angles. Un chemin ne suffit pas a
+ * les liberer — il faut d'abord qu'ils puissent longer ce qu'ils touchent.
+ *
+ * Renvoie faux quand aucune des trois tentatives ne passe : l'automate est
+ * alors vraiment coince, et c'est le moment de lui chercher un detour.
+ */
+function stepOrSlide(enemy: Enemy, dx: number, dz: number): boolean {
+  if (isWalkable(enemy.x + dx, enemy.z + dz)) {
+    enemy.x += dx;
+    enemy.z += dz;
+    return true;
+  }
+  if (isWalkable(enemy.x + dx, enemy.z)) {
+    enemy.x += dx;
+    return true;
+  }
+  if (isWalkable(enemy.x, enemy.z + dz)) {
+    enemy.z += dz;
+    return true;
+  }
+  return false;
+}
+
+/**
+ * Avance vers une position monde en contournant ce qui gene.
+ *
+ * Le detour se decide a intervalle fixe, pas a chaque image : c'est la voie
+ * libre vers la cible qui tranche, et non l'echec d'un pas. Attendre d'etre
+ * bloque ne suffit pas — le glissement fait longer le mur, et l'automate
+ * contournerait indefiniment une salle en U sans jamais demander sa route.
+ */
+function advanceToward(
+  enemy: Enemy, dt: number, targetX: number, targetZ: number, speed: number,
+): void {
+  const map = world.currentMap;
+
+  if (enemy.pathTimer <= 0) {
+    if (lineIsClear(enemy.x, enemy.z, targetX, targetZ)) {
+      // Rien entre les deux : la marche directe suffit, et elle garde aux
+      // automates leur allure droite.
+      enemy.path.length = 0;
+      enemy.pathStep = 0;
+      enemy.pathTimer = PATH_REFRESH;
+    } else {
+      refreshPath(enemy, targetX, targetZ);
+    }
+  }
+
+  if (map && enemy.pathStep < enemy.path.length) {
+    // Jalon atteint : on passe au suivant, et le chemin epuise rend la main a
+    // la marche directe. Le seuil vaut un quart de case : viser le centre au
+    // centimetre pres ferait pietiner l'automate a chaque jalon.
+    const cell = enemy.path[enemy.pathStep];
+    const jx = cellCenterX(cell, map.width) - enemy.x;
+    const jz = cellCenterZ(cell, map.width) - enemy.z;
+    if (jx * jx + jz * jz < 1) {
+      enemy.pathStep++;
+      if (enemy.pathStep >= enemy.path.length) enemy.path.length = 0;
+    }
+  }
+
+  const aim = steerTarget(enemy, targetX, targetZ);
+  const dx = aim.x - enemy.x;
+  const dz = aim.z - enemy.z;
+  const dist = Math.sqrt(dx * dx + dz * dz);
+  if (dist < 1e-4) return;
+
+  const step = speed * dt;
+  if (stepOrSlide(enemy, (dx / dist) * step, (dz / dist) * step)) return;
+
+  // Plus aucune direction ne passe, alors que le detour etait cense mener
+  // quelque part : le chemin ne vaut plus rien, on en redemande un.
+  enemy.pathTimer = 0;
+}
+
 /* ---------- Intelligence ---------- */
 
 /** Vitesse de rotation selon l'etat : plus vif une fois le joueur repere. */
@@ -335,21 +375,19 @@ const TURN_SPEED: Record<string, number> = {
   patrol: 2.5, investigate: 3.5, chase: 5, attack: 7,
 };
 
-/** Anime l'effondrement d'un automate detruit et libere ses ressources. */
+/**
+ * Anime l'effondrement d'un automate detruit.
+ *
+ * Rien a liberer a la fin : l'epave n'a jamais eu de maillage a elle, elle
+ * n'occupait que des instances dans les lots partages. Il suffit de la retirer
+ * du tableau pour que l'image suivante ne la compte plus.
+ */
 function updateDeadEnemy(enemy: Enemy, dt: number): boolean {
   enemy.deathTimer -= dt;
   const progress = 1.5 - enemy.deathTimer;
-  enemy.mesh.position.y = Math.min(0, -progress * 1.5);
-  enemy.mesh.rotation.x = progress * 0.5;
-
-  if (enemy.deathTimer <= 0 && !enemy.disposed) {
-    enemy.disposed = true;
-    // Chaque automate possede ses propres geometries et materiaux : rien de
-    // partage, la liberation est donc sans risque.
-    disposeObject3D(enemy.mesh);
-    return true;
-  }
-  return false;
+  enemy.y = Math.min(0, -progress * 1.5);
+  enemy.tilt = progress * 0.5;
+  return enemy.deathTimer <= 0;
 }
 
 /**
@@ -359,6 +397,13 @@ function updateDeadEnemy(enemy: Enemy, dt: number): boolean {
  */
 function desiredFacing(enemy: Enemy, angleToPlayer: number): number {
   if (enemy.state === 'patrol') return enemy.patrolAngle;
+  // En contournement, l'automate regarde ou il va : viser la cible a travers
+  // un mur lui ferait longer les couloirs de profil, et rendrait le cone de
+  // vision illisible pour le joueur.
+  if (enemy.pathStep < enemy.path.length) {
+    const aim = steerTarget(enemy, enemy.lastKnownX, enemy.lastKnownZ);
+    return angleTo(aim.x - enemy.x, aim.z - enemy.z);
+  }
   if (enemy.state === 'investigate') {
     return angleTo(enemy.lastKnownX - enemy.x, enemy.lastKnownZ - enemy.z);
   }
@@ -377,7 +422,6 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
   const target = desiredFacing(enemy, angleToPlayer);
   const turn = TURN_SPEED[enemy.state] ?? 2.5;
   enemy.facing += shortestAngle(target - enemy.facing) * Math.min(1, turn * dt);
-  enemy.mesh.rotation.y = facingToRotationY(enemy.facing);
 
   // Acquisition : cone d'archetype ou reveil a bout portant, mais toujours
   // ligne de vue degagee — a quatre unites un mur peut encore s'interposer,
@@ -399,6 +443,7 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
   }
 
   if (enemy.alertTimer > 0) enemy.alertTimer -= dt;
+  if (enemy.pathTimer > 0) enemy.pathTimer -= dt;
 
   // Decrochage : l'automate fouille au lieu de rentrer directement en
   // patrouille. Le test vit hors du decompte, sinon il ne se jouerait qu'a
@@ -435,41 +480,27 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
       enemy.patrolAngle += Math.PI;
     }
   } else if (enemy.state === 'investigate') {
-    // Marche droit vers le bruit : le jeu n'a aucun pathfinding, donc la
-    // vraie sortie de l'etat est le chrono. L'arrivee n'est qu'un bonus,
-    // sans quoi un automate coince dans un angle de mur y resterait.
+    // Marche vers le bruit, en contournant ce qui gene. Le chrono reste la
+    // sortie de secours : une cible devenue inatteignable — porte refermee,
+    // meuble pose entre-temps — ne doit pas retenir l'automate indefiniment.
     enemy.investigateTimer -= dt;
     const tx = enemy.lastKnownX - enemy.x;
     const tz = enemy.lastKnownZ - enemy.z;
-    const d2 = tx * tx + tz * tz;
-    const arrived = d2 < 2.25;
+    const arrived = tx * tx + tz * tz < 2.25;
     if (!arrived) {
-      const step = enemy.speed * 0.6 * dt / Math.sqrt(d2);
-      const nx = enemy.x + tx * step;
-      const nz = enemy.z + tz * step;
-      if (isWalkable(nx, nz)) {
-        enemy.x = nx;
-        enemy.z = nz;
-      }
+      advanceToward(enemy, dt, enemy.lastKnownX, enemy.lastKnownZ, enemy.speed * 0.6);
     }
     if (arrived || enemy.investigateTimer <= 0) {
       enemy.state = 'patrol';
       enemy.patrolAngle = enemy.facing;
       enemy.patrolTimer = 2 + Math.random() * 3;
+      enemy.path.length = 0;
     }
   } else if (enemy.state === 'chase') {
     // Se rapproche sans venir coller le joueur. Aucun plafond de distance :
     // une vague d'arene apparait deja engagee a l'autre bout de la salle, et
     // le seul seuil qui compte ici est celui du passage a l'attaque.
-    if (dist > 2) {
-      const speed = enemy.speed * dt;
-      const nx = enemy.x + (dx / dist) * speed;
-      const nz = enemy.z + (dz / dist) * speed;
-      if (isWalkable(nx, nz)) {
-        enemy.x = nx;
-        enemy.z = nz;
-      }
-    }
+    if (dist > 2) advanceToward(enemy, dt, player.x, player.z, enemy.speed);
     if (dist < CFG.ENEMY_ATTACK_RANGE) enemy.state = 'attack';
   } else if (enemy.state === 'attack') {
     // Deplacement lateral pour rester une cible mouvante.
@@ -497,9 +528,6 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
     if (dist > CFG.ENEMY_ATTACK_RANGE * 1.5) enemy.state = 'chase';
   }
 
-  enemy.mesh.position.x = enemy.x;
-  enemy.mesh.position.z = enemy.z;
-
   // Bruits de pas, espaces et limites au voisinage du joueur.
   if (enemy.state === 'chase' || enemy.state === 'patrol' || enemy.state === 'investigate') {
     enemy.stepTimer -= dt;
@@ -515,12 +543,9 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
     if (enemy.hitTimer <= 0) flashEnemy(enemy, 0x000000, 0);
   }
 
-  // La barre de vie fait toujours face a la camera, puis s'efface.
-  if (enemy.hbShowTimer > 0) {
-    enemy.hbShowTimer -= dt;
-    enemy.hbGroup.lookAt(camera.position);
-    if (enemy.hbShowTimer <= 0) enemy.hbGroup.visible = false;
-  }
+  // La barre de vie s'efface d'elle-meme ; son orientation vers la camera est
+  // recalculee au moment de composer sa matrice d'instance.
+  if (enemy.hbShowTimer > 0) enemy.hbShowTimer -= dt;
 
   // Temoin d'etat par l'oeil : seule l'intensite bouge, la teinte d'archetype
   // reste reconnaissable. L'oeil est monte a l'avant de la tete, donc muet de
@@ -531,18 +556,25 @@ function updateAliveEnemy(enemy: Enemy, dt: number): void {
   else if (enemy.state === 'investigate') {
     k = 0.7 * (0.85 + Math.sin(world.frameNow * 0.006) * 0.15);
   }
-  enemy.eyeMat.color.setRGB(base.r * k, base.g * k, base.b * k);
+  enemy.eyeColor.setRGB(base.r * k, base.g * k, base.b * k);
 }
 
 export function updateEnemies(dt: number): void {
+  pathBudget = PATH_BUDGET_PER_FRAME;
+
   for (let i = enemies.length - 1; i >= 0; i--) {
     const enemy = enemies[i];
     if (enemy.state === 'dead') {
-      // Une fois l'epave liberee, on la retire du tableau : la garder faisait
-      // grossir indefiniment le cout des tests de tir et de proximite.
+      // Une fois l'effondrement joue, on retire l'epave du tableau : la garder
+      // faisait grossir indefiniment le cout des tests de tir et de proximite.
       if (updateDeadEnemy(enemy, dt)) enemies.splice(i, 1);
       continue;
     }
     updateAliveEnemy(enemy, dt);
   }
+
+  // Les lots sont remplis une fois tout le monde deplace : une matrice ecrite
+  // en cours de route serait celle de l'image precedente pour la moitie du
+  // bestiaire.
+  syncEnemyBatches();
 }

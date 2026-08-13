@@ -12,6 +12,7 @@
 
 import * as THREE from 'three';
 import { CFG } from '../../config/constants';
+import { random } from '../../core/rng';
 import { randomRange } from '../../core/utils';
 import { batched, batchedTinted, type BatchRecipe } from './batcher';
 
@@ -94,11 +95,11 @@ export const FURNITURE: FurnitureDef[] = [
       addLegs(group, LEG, legRecipe, width / 2 - 0.05, depth / 2 - 0.05, height, 0.03);
 
       // Un objet oublie sur la table, une fois sur deux.
-      if (Math.random() < 0.5) {
+      if (random() < 0.5) {
         const item = batched(TRINKET, trinketRecipe);
         item.scale.set(0.15, 0.1, 0.1);
         item.position.set(
-          (Math.random() - 0.5) * width * 0.5, height + 0.07, (Math.random() - 0.5) * depth * 0.3,
+          (random() - 0.5) * width * 0.5, height + 0.07, (random() - 0.5) * depth * 0.3,
         );
         group.add(item);
       }
@@ -133,14 +134,14 @@ export const FURNITURE: FurnitureDef[] = [
     id: 'crates',
     weight: 20,
     build: (group) => {
-      const count = 1 + Math.floor(Math.random() * 2);
+      const count = 1 + Math.floor(random() * 2);
       let stackY = 0;
       for (let i = 0; i < count; i++) {
         const size = randomRange(0.4, 0.7);
         const crate = batched(CRATE, crateRecipe);
         crate.scale.set(size, size, size);
         crate.position.y = stackY + size / 2;
-        crate.rotation.y = Math.random() * 0.3;
+        crate.rotation.y = random() * 0.3;
         group.add(crate);
 
         // Planche clouee en travers d'une face.
@@ -168,7 +169,7 @@ export const FURNITURE: FurnitureDef[] = [
       back.position.y = height / 2;
       group.add(back);
 
-      const shelves = 3 + Math.floor(Math.random() * 2);
+      const shelves = 3 + Math.floor(random() * 2);
       for (let i = 0; i < shelves; i++) {
         const y = (i + 1) * height / (shelves + 1);
         const board = batched(WOOD, woodRecipe);
@@ -176,14 +177,14 @@ export const FURNITURE: FurnitureDef[] = [
         board.position.set(0, y, 0.12);
         group.add(board);
 
-        if (Math.random() >= 0.6) continue;
+        if (random() >= 0.6) continue;
         // Teinte libre : elle voyage par instance, le materiau reste blanc.
         const item = batchedTinted(
           'furn_shelf_item', unitBox(0xffffff),
-          new THREE.Color().setHSL(Math.random() * 0.1 + 0.05, 0.3, 0.15),
+          new THREE.Color().setHSL(random() * 0.1 + 0.05, 0.3, 0.15),
         );
         item.scale.set(randomRange(0.08, 0.18), randomRange(0.12, 0.2), 0.08);
-        item.position.set((Math.random() - 0.5) * width * 0.6, y + 0.08, 0.12);
+        item.position.set((random() - 0.5) * width * 0.6, y + 0.08, 0.12);
         group.add(item);
       }
 
@@ -231,12 +232,12 @@ export const FURNITURE: FurnitureDef[] = [
     id: 'barrel_group',
     weight: 12,
     build: (group) => {
-      const count = 2 + Math.floor(Math.random() * 2);
+      const count = 2 + Math.floor(random() * 2);
       for (let i = 0; i < count; i++) {
         const radius = randomRange(0.25, 0.35);
         const height = randomRange(0.8, 1.1);
-        const x = (Math.random() - 0.5) * 0.6;
-        const z = (Math.random() - 0.5) * 0.6;
+        const x = (random() - 0.5) * 0.6;
+        const z = (random() - 0.5) * 0.6;
 
         // Le fut s'evase d'un rapport fixe : la mise a l'echelle le respecte.
         const body = batched('furn_barrel_body', () => ({
@@ -264,7 +265,7 @@ const TOTAL_WEIGHT = FURNITURE.reduce((sum, item) => sum + item.weight, 0);
 
 /** Tire un meuble au hasard, proportionnellement a son poids. */
 export function pickFurniture(): FurnitureDef {
-  let roll = Math.random() * TOTAL_WEIGHT;
+  let roll = random() * TOTAL_WEIGHT;
   for (const item of FURNITURE) {
     roll -= item.weight;
     if (roll <= 0) return item;

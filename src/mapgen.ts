@@ -16,6 +16,7 @@
 // doit rester ecrite a un seul endroit, sans quoi le cap de depart du joueur
 // pourrait deriver de celui du reste du jeu.
 import { angleTo } from './core/angles';
+import { createRng } from './core/rng';
 
 /* ---------- Interfaces ---------- */
 export interface Room {
@@ -73,22 +74,11 @@ let rng: () => number = Math.random;
 
 /**
  * Fixe la graine du generateur, ou revient a l'aleatoire du systeme avec
- * `null`. L'algorithme (mulberry32) est court, rapide et de qualite
- * suffisante pour du placement de salles.
+ * `null`. Le generateur lui-meme vit dans core/rng.ts, partage avec
+ * l'habillage des etages ; la suite tiree ici lui reste propre.
  */
 export function setMapSeed(seed: number | null): void {
-  if (seed === null) {
-    rng = Math.random;
-    return;
-  }
-  let state = seed >>> 0;
-  rng = () => {
-    state = (state + 0x6D2B79F5) >>> 0;
-    let t = state;
-    t = Math.imul(t ^ (t >>> 15), t | 1);
-    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
-    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
+  rng = seed === null ? Math.random : createRng(seed);
 }
 
 /* ---------- Helpers ---------- */

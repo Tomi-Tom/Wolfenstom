@@ -14,6 +14,7 @@
 
 import * as THREE from 'three';
 import { CFG } from '../../config/constants';
+import { random } from '../../core/rng';
 import type { BiomeDef } from '../../core/types';
 import { randomRange } from '../../core/utils';
 import { addAmbientParticle } from '../../fx/particles';
@@ -60,7 +61,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       }
 
       // Une conduite sur trois laisse echapper un filet de vapeur.
-      if (Math.random() >= 0.3) return;
+      if (random() >= 0.3) return;
       const wisp = new THREE.Mesh(
         new THREE.SphereGeometry(0.06, 4, 4),
         new THREE.MeshBasicMaterial({ color: 0xddccaa, transparent: true, opacity: 0.15 }),
@@ -82,7 +83,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       );
       gear.position.y = randomRange(1, 2.5);
       group.add(gear);
-      registerAnimatedDecor({ kind: 'gear', mesh: gear, speed: (Math.random() - 0.5) * 0.5 });
+      registerAnimatedDecor({ kind: 'gear', mesh: gear, speed: (random() - 0.5) * 0.5 });
 
       const axle = batched('prop_gear_axle', () => ({
         geometry: new THREE.CylinderGeometry(0.03, 0.03, 0.1, 6),
@@ -135,7 +136,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
         group.add(slat);
       }
 
-      if (Math.random() >= 0.4) return;
+      if (random() >= 0.4) return;
       const glow = new THREE.PointLight(ctx.biome.lamp, 3, 2.5);
       glow.position.set(0, frame.position.y, -0.1);
       group.add(glow);
@@ -145,7 +146,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Chaine suspendue qui balance. -- */
   chain: {
     build: (group) => {
-      const length = 3 + Math.floor(Math.random() * 4);
+      const length = 3 + Math.floor(random() * 4);
       const links: THREE.Mesh[] = [];
       for (let i = 0; i < length; i++) {
         const link = new THREE.Mesh(
@@ -157,7 +158,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
         group.add(link);
         links.push(link);
       }
-      registerAnimatedDecor({ kind: 'chain', links, phase: Math.random() * Math.PI * 2 });
+      registerAnimatedDecor({ kind: 'chain', links, phase: random() * Math.PI * 2 });
     },
   },
 
@@ -169,7 +170,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
       const poster = batchedTinted(
         'prop_poster',
         () => ({ geometry: new THREE.BoxGeometry(0.4, 0.5, 0.01), material: basic(0xffffff) }),
-        new THREE.Color().setHSL(Math.random() * 0.12 + 0.06, 0.5, 0.2),
+        new THREE.Color().setHSL(random() * 0.12 + 0.06, 0.5, 0.2),
       );
       poster.position.y = randomRange(1.3, 1.8);
       group.add(poster);
@@ -286,8 +287,8 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Cable pendant en chainette. -- */
   cable: {
     build: (group) => {
-      const segments = 8 + Math.floor(Math.random() * 4);
-      const offsetX = (Math.random() - 0.5) * 0.6;
+      const segments = 8 + Math.floor(random() * 4);
+      const offsetX = (random() - 0.5) * 0.6;
       const sag = randomRange(0.15, 0.35);
       for (let i = 0; i < segments; i++) {
         const t = i / (segments - 1);
@@ -338,7 +339,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Grappe de cristaux luminescents. -- */
   crystal: {
     build: (group, ctx) => {
-      const count = 2 + Math.floor(Math.random() * 3);
+      const count = 2 + Math.floor(random() * 3);
       const baseY = randomRange(0.8, 2.3);
       const color = new THREE.Color(ctx.biome.lamp);
 
@@ -349,9 +350,9 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
         }));
         const width = randomRange(0.04, 0.07);
         crystal.scale.set(width, randomRange(0.15, 0.4), width);
-        crystal.position.set((Math.random() - 0.5) * 0.2, baseY + i * 0.08, 0.03);
-        crystal.rotation.z = (Math.random() - 0.5) * 0.6;
-        crystal.rotation.x = (Math.random() - 0.5) * 0.3;
+        crystal.position.set((random() - 0.5) * 0.2, baseY + i * 0.08, 0.03);
+        crystal.rotation.z = (random() - 0.5) * 0.6;
+        crystal.rotation.x = (random() - 0.5) * 0.3;
         group.add(crystal);
       }
 
@@ -364,7 +365,7 @@ export const WALL_PROPS: Record<string, WallPropDef> = {
   /* -- Croc de boucherie au bout de sa chaine. -- */
   hook: {
     build: (group) => {
-      const length = 4 + Math.floor(Math.random() * 3);
+      const length = 4 + Math.floor(random() * 3);
       for (let i = 0; i < length; i++) {
         // Contrairement a la chaine, ces maillons ne bougent jamais.
         const link = batched('prop_hook_link', () => ({

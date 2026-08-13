@@ -12,20 +12,26 @@
 
 import * as THREE from 'three';
 import { scene } from './renderer';
+import { random } from './rng';
+
+// Ces trois tirages passent par core/rng plutot que par Math.random : c'est ce
+// qui rend l'habillage d'un etage reproductible sans avoir a toucher aux
+// dizaines d'appels qui les utilisent. Hors construction, la source reste
+// celle du systeme.
 
 /** Entier aleatoire dans [lo, hi], bornes comprises. */
 export function randomInt(lo: number, hi: number): number {
-  return lo + Math.floor(Math.random() * (hi - lo + 1));
+  return lo + Math.floor(random() * (hi - lo + 1));
 }
 
 /** Reel aleatoire dans [min, max[. */
 export function randomRange(min: number, max: number): number {
-  return min + Math.random() * (max - min);
+  return min + random() * (max - min);
 }
 
 /** Element tire au hasard dans une liste non vide. */
 export function pick<T>(items: readonly T[]): T {
-  return items[Math.floor(Math.random() * items.length)];
+  return items[Math.floor(random() * items.length)];
 }
 
 /** Chrono au format mm:ss. */

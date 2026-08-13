@@ -11,6 +11,7 @@
 /* ************************************************************************** */
 
 import type * as THREE from 'three';
+import type { PointSprite } from '../fx/ambientPoints';
 import type { FloorData, GeneratedMap, MapEntity, Room } from '../mapgen';
 
 /* ---------- Cellules de grille ---------- */
@@ -125,11 +126,19 @@ export interface EnemyType {
 export type EnemyState = 'patrol' | 'investigate' | 'chase' | 'attack' | 'dead';
 
 export interface Enemy {
-  mesh: THREE.Group;
   /** Index dans ENEMY_TYPES — sert de reference a l'archetype. */
   subtype: number;
   x: number;
   z: number;
+  /**
+   * Hauteur et bascule du modele. Nulles tant que l'automate tient debout ;
+   * l'effondrement les anime. Aucun maillage a lire : gameplay/enemyBatch.ts
+   * en compose la matrice d'instance a chaque image.
+   */
+  y: number;
+  tilt: number;
+  /** Echelle d'archetype, figee a l'apparition. */
+  scale: number;
   health: number;
   maxHealth: number;
   speed: number;
@@ -150,21 +159,35 @@ export interface Enemy {
   lastKnownX: number;
   lastKnownZ: number;
   investigateTimer: number;
+  /**
+   * Chemin en cours, en index de cases, vide quand la voie directe suffit.
+   * Voir gameplay/pathfinding.ts : il ne sert qu'a contourner un obstacle.
+   */
+  path: number[];
+  /** Case visee dans `path`. */
+  pathStep: number;
+  /** Case d'arrivee du chemin calcule, pour savoir quand il est perime. */
+  pathGoal: number;
+  /** Temps avant de recalculer le chemin, meme si la cible n'a pas change. */
+  pathTimer: number;
   deathTimer: number;
   hitTimer: number;
   /** Hauteur du centre de la tete, figee au spawn pour le calcul de headshot. */
   headY: number;
-  hbGroup: THREE.Group;
-  hbFill: THREE.Mesh;
+  /** Temps d'affichage restant de la barre de vie ; a zero elle disparait. */
   hbShowTimer: number;
+  /** Couleur du remplissage de la barre, qui vire au rouge avec les degats. */
+  hbColor: THREE.Color;
   stepTimer: number;
-  /** Materiau de l'oeil, garde pour signaler l'etat sans creer de mesh. */
-  eyeMat: THREE.MeshBasicMaterial;
+  /** Livree d'archetype, portee par la couleur d'instance. */
+  bodyColor: THREE.Color;
+  /** Teinte courante de l'oeil : temoin d'etat, recalculee a chaque image. */
+  eyeColor: THREE.Color;
   /** Teinte d'archetype de l'oeil, dont on ne fait varier que l'intensite. */
   eyeBase: THREE.Color;
+  /** Flash de degats, ajoute a l'emission des pieces eclairees. Noir au repos. */
+  flash: THREE.Color;
   lastHitWasHeadshot: boolean;
-  /** Empeche de liberer deux fois les ressources GPU du cadavre. */
-  disposed: boolean;
 }
 
 export type PickupType = 'health' | 'ammo' | 'weapon' | 'key';
@@ -194,7 +217,12 @@ export interface Projectile {
 export type ParticleType = 'effect' | 'steam' | 'ambient';
 
 export interface Particle {
-  mesh: THREE.Mesh;
+  /**
+   * Support visuel. Les rafales sont de vrais maillages ; les ambiances
+   * rendues en nuages de points n'ont qu'une poignee, qui expose la position
+   * et l'opacite que les animations manipulent. Voir fx/ambientPoints.ts.
+   */
+  mesh: THREE.Mesh | PointSprite;
   type: ParticleType;
   /** Comportement precis pour les particules d'ambiance (embers, spores...). */
   subtype?: string;

@@ -14,10 +14,15 @@
 import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { scene } from '../core/renderer';
+import { random } from '../core/rng';
 import { shareGeometry } from '../core/sharedResources';
 import { particles, world } from '../core/state';
 import { randomRange } from '../core/utils';
 import type { Particle } from '../core/types';
+import { createPoint, syncAmbientPoints } from './ambientPoints';
+
+/** Teinte de travail, pour ne pas allouer une couleur par particule d'ambiance. */
+const tint = new THREE.Color();
 
 /** Plafond de particules simultanees : au-dela, les plus anciennes rafales sautent. */
 const MAX_PARTICLES = 150;
@@ -41,7 +46,17 @@ interface ParticleKind {
   update: (p: Particle, dt: number, t: number) => void;
 }
 
-const opacityOf = (p: Particle) => p.mesh.material as THREE.MeshBasicMaterial;
+/**
+ * Opacite d'une particule, quel que soit son support : un materiau pour les
+ * rafales, une poignee de nuage de points pour les ambiances.
+ */
+const opacityOf = (p: Particle): { opacity: number } => p.mesh.material as { opacity: number };
+
+/** Maillage d'une particule, ou `null` si elle est rendue en point. */
+function meshOf(p: Particle): THREE.Mesh | null {
+  const mesh = p.mesh as THREE.Mesh;
+  return mesh.isMesh ? mesh : null;
+}
 
 /** Derive vers le haut avec ondulation, puis retombe au sol. */
 function updateEmbers(p: Particle, dt: number, t: number): void {
@@ -52,8 +67,8 @@ function updateEmbers(p: Particle, dt: number, t: number): void {
   opacityOf(p).opacity = 0.1 + Math.abs(Math.sin(t * 0.005 + i)) * 0.2;
   if (p.mesh.position.y > CFG.TILE * 0.8) {
     p.mesh.position.y = 0;
-    p.mesh.position.x += (Math.random() - 0.5) * 2;
-    p.mesh.position.z += (Math.random() - 0.5) * 2;
+    p.mesh.position.x += (random() - 0.5) * 2;
+    p.mesh.position.z += (random() - 0.5) * 2;
   }
 }
 
@@ -82,14 +97,14 @@ function updateDust(p: Particle, dt: number, t: number): void {
 }
 
 const EMBER_SPAWN = () => ({
-  y: Math.random() * 0.5,
+  y: random() * 0.5,
   size: randomRange(0.03, 0.07),
   opacity: randomRange(0.15, 0.3),
   vy: randomRange(0.3, 0.8),
 });
 
 const DUST_SPAWN = (size: [number, number], opacity: [number, number]) => () => ({
-  y: Math.random() * CFG.TILE,
+  y: random() * CFG.TILE,
   size: randomRange(size[0], size[1]),
   opacity: randomRange(opacity[0], opacity[1]),
   vy: randomRange(0.05, 0.15),
@@ -104,7 +119,7 @@ export const PARTICLE_KINDS: Record<string, ParticleKind> = {
   embers_heavy: { spawn: EMBER_SPAWN, update: updateEmbers },
   spores: {
     spawn: () => ({
-      y: Math.random() * CFG.TILE * 0.3,
+      y: random() * CFG.TILE * 0.3,
       size: randomRange(0.06, 0.14),
       opacity: randomRange(0.06, 0.1),
       vy: randomRange(0.02, 0.05),
@@ -167,12 +182,12 @@ export function spawnParticles(
     particles.push({
       mesh,
       type: 'effect',
-      vx: (Math.random() - 0.5) * speed,
-      vy: Math.random() * speed,
-      vz: (Math.random() - 0.5) * speed,
+      vx: (random() - 0.5) * speed,
+      vy: random() * speed,
+      vz: (random() - 0.5) * speed,
       life,
       maxLife: life,
-      phase: Math.random() * Math.PI * 2,
+      phase: random() * Math.PI * 2,
       sharedGeometry: true,
     });
   }
@@ -217,18 +232,16 @@ export function spawnDeathEffect(x: number, z: number): void {
  */
 export function spawnBiomeParticle(x: number, z: number, kind: string, color: number): void {
   const preset = (PARTICLE_KINDS[kind] ?? PARTICLE_KINDS.sparse_dust).spawn();
-  const mesh = new THREE.Mesh(
-    BURST_GEOMETRY,
-    new THREE.MeshBasicMaterial({ color, transparent: true, opacity: preset.opacity }),
-  );
-  mesh.scale.setScalar(preset.size);
-  mesh.position.set(x, preset.y, z);
-  scene.add(mesh);
+  // Un point plutot qu'un maillage : quarante braises tenaient quarante
+  // appels de rendu, elles tiennent maintenant dans le nuage de leur famille.
+  // La taille est un diametre, la ou le maillage portait un rayon.
+  const sprite = createPoint(kind, preset.size * 2, tint.setHex(color), preset.opacity);
+  sprite.position.set(x, preset.y, z);
   particles.push({
-    mesh, type: 'ambient', subtype: kind,
-    vx: (Math.random() - 0.5) * 0.2, vy: preset.vy, vz: (Math.random() - 0.5) * 0.2,
+    mesh: sprite, type: 'ambient', subtype: kind,
+    vx: (random() - 0.5) * 0.2, vy: preset.vy, vz: (random() - 0.5) * 0.2,
     life: Infinity, baseY: preset.y,
-    phase: Math.random() * Math.PI * 2,
+    phase: random() * Math.PI * 2,
     sharedGeometry: true,
   });
 }
@@ -244,15 +257,19 @@ export function spawnImpactSparks(x: number, y: number, z: number): void {
  * d'aeration), attachee a un mesh deja place dans la scene.
  */
 export function addAmbientParticle(p: Omit<Particle, 'phase'> & { phase?: number }): void {
-  particles.push({ ...p, phase: p.phase ?? Math.random() * Math.PI * 2 });
+  particles.push({ ...p, phase: p.phase ?? random() * Math.PI * 2 });
 }
 
 /* ---------- Cycle de vie ---------- */
 
 export function disposeParticle(p: Particle): void {
-  scene.remove(p.mesh);
-  if (!p.sharedGeometry) p.mesh.geometry?.dispose();
-  (p.mesh.material as THREE.Material)?.dispose();
+  // Une ambiance rendue en point n'a rien a liberer : elle ne possede ni
+  // geometrie ni materiau, et son nuage appartient a la scene.
+  const mesh = meshOf(p);
+  if (!mesh) return;
+  scene.remove(mesh);
+  if (!p.sharedGeometry) mesh.geometry?.dispose();
+  (mesh.material as THREE.Material)?.dispose();
 }
 
 /** Fait avancer toutes les particules et retire celles qui ont vecu. */
@@ -291,7 +308,11 @@ export function updateParticles(dt: number): void {
     p.vy -= BURST_GRAVITY * dt;
 
     const fade = p.life / (p.maxLife ?? p.life);
-    if (p.type === 'steam' && p.expanding) p.mesh.scale.setScalar(1 + (1 - fade) * 3);
-    (p.mesh.material as THREE.MeshBasicMaterial).opacity = fade;
+    // Seules les rafales gonflent, et elles sont toujours de vrais maillages.
+    if (p.type === 'steam' && p.expanding) meshOf(p)?.scale.setScalar(1 + (1 - fade) * 3);
+    opacityOf(p).opacity = fade;
   }
+
+  // Les nuages sont remplis une fois toutes les particules animees.
+  syncAmbientPoints();
 }

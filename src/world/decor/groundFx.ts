@@ -11,6 +11,7 @@
 
 import * as THREE from 'three';
 import { CFG } from '../../config/constants';
+import { random } from '../../core/rng';
 import { scene } from '../../core/renderer';
 import { CELL, type BiomeDef, type CurrentFloor, type GroundFx } from '../../core/types';
 import { randomInt, randomRange } from '../../core/utils';
@@ -47,7 +48,7 @@ function addFloorStains(map: CurrentFloor): void {
     const tile = randomFloorTile(map);
     if (!tile) continue;
 
-    const roll = Math.random();
+    const roll = random();
     const kind = roll < 0.4 ? STAINS[0] : roll < 0.7 ? STAINS[1] : STAINS[2];
     const radius = randomRange(kind.min, kind.max);
 
@@ -55,9 +56,9 @@ function addFloorStains(map: CurrentFloor): void {
     stain.scale.set(radius, radius, 1);
     stain.rotation.x = -Math.PI / 2;
     stain.position.set(
-      tile.gx * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.6,
+      tile.gx * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.6,
       0.01,
-      tile.gy * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.6,
+      tile.gy * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.6,
     );
     scene.add(stain);
   }
@@ -76,11 +77,11 @@ function addDebris(map: CurrentFloor): void {
     }));
     debris.scale.set(randomRange(0.05, 0.2), randomRange(0.02, 0.06), randomRange(0.05, 0.15));
     debris.position.set(
-      tile.gx * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.8,
+      tile.gx * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.8,
       randomRange(0.01, 0.03),
-      tile.gy * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.8,
+      tile.gy * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.8,
     );
-    debris.rotation.set(Math.random() * 0.3, Math.random() * Math.PI * 2, Math.random() * 0.3);
+    debris.rotation.set(random() * 0.3, random() * Math.PI * 2, random() * 0.3);
     scene.add(debris);
   }
 }
@@ -113,16 +114,16 @@ function addSkeletons(map: CurrentFloor): void {
       geometry: new THREE.CylinderGeometry(0.015, 0.012, 0.3, 4),
       material: new THREE.MeshLambertMaterial({ color: 0xc8b888 }),
     }));
-    arm.rotation.z = Math.PI / 2 + (Math.random() - 0.5) * 0.5;
+    arm.rotation.z = Math.PI / 2 + (random() - 0.5) * 0.5;
     arm.position.set(-0.15, 0.03, 0.15);
     group.add(arm);
 
     group.position.set(
-      tile.gx * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.4,
+      tile.gx * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.4,
       0,
-      tile.gy * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.4,
+      tile.gy * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.4,
     );
-    group.rotation.y = Math.random() * Math.PI * 2;
+    group.rotation.y = random() * Math.PI * 2;
     scene.add(group);
   }
 }
@@ -145,7 +146,7 @@ const GROUND_FX: Record<GroundFx, GroundFxBuilder> = {
       }));
       crack.scale.set(randomRange(0.05, 0.08), 0.005, randomRange(0.8, 2));
       crack.position.set(tile.gx * CFG.TILE + CFG.TILE / 2, 0.02, tile.gy * CFG.TILE + CFG.TILE / 2);
-      crack.rotation.y = Math.random() * Math.PI;
+      crack.rotation.y = random() * Math.PI;
         scene.add(crack);
 
       const glow = new THREE.PointLight(0xff2200, 5, 3);
@@ -169,9 +170,9 @@ const GROUND_FX: Record<GroundFx, GroundFxBuilder> = {
       puddle.scale.set(spread, spread, 1);
       puddle.rotation.x = -Math.PI / 2;
       puddle.position.set(
-        tile.gx * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.5,
+        tile.gx * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.5,
         0.015,
-        tile.gy * CFG.TILE + CFG.TILE / 2 + (Math.random() - 0.5) * CFG.TILE * 0.5,
+        tile.gy * CFG.TILE + CFG.TILE / 2 + (random() - 0.5) * CFG.TILE * 0.5,
       );
         scene.add(puddle);
     }

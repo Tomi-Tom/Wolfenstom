@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import { CFG } from '../config/constants';
 import { renderer } from '../core/renderer';
 import { shareMaterial, shareTexture } from '../core/sharedResources';
+import { TEXTURE_BASE } from '../core/tint';
 
 type DrawFn = (ctx: CanvasRenderingContext2D, w: number, h: number) => void;
 
@@ -33,7 +34,9 @@ function createTexture(draw: DrawFn, size = 512): THREE.CanvasTexture {
 
 /** Mur : appareillage de briques, conduite de cuivre horizontale et rivets. */
 export const wallTexture = createTexture((ctx, w, h) => {
-  ctx.fillStyle = '#1e1610';
+  // Ce fond est la reference que la teinte du biome multiplie : core/tint.ts
+  // le connait pour verifier hors navigateur qu'aucune palette ne l'eteint.
+  ctx.fillStyle = TEXTURE_BASE.wall;
   ctx.fillRect(0, 0, w, h);
 
   for (let row = 0; row < 8; row++) {
@@ -83,7 +86,7 @@ export const wallTexture = createTexture((ctx, w, h) => {
 
 /** Sol : pavage hexagonal aux nuances irregulieres, liseres de laiton. */
 export const floorTexture = createTexture((ctx, w, h) => {
-  ctx.fillStyle = '#15100a';
+  ctx.fillStyle = TEXTURE_BASE.floor;
   ctx.fillRect(0, 0, w, h);
 
   const size = 20;
@@ -113,7 +116,7 @@ export const floorTexture = createTexture((ctx, w, h) => {
 
 /** Plafond : engrenages en filigrane, a peine visibles dans la penombre. */
 export const ceilingTexture = createTexture((ctx, w, h) => {
-  ctx.fillStyle = '#120e08';
+  ctx.fillStyle = TEXTURE_BASE.ceiling;
   ctx.fillRect(0, 0, w, h);
 
   const drawGear = (cx: number, cy: number, outerR: number, innerR: number, teeth: number) => {
