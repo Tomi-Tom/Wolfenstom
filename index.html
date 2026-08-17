@@ -21,6 +21,11 @@
   <button class="menu-btn" id="btn-leaderboard">LEADERBOARD</button>
   <button class="menu-btn" id="btn-seed">SEED</button>
   <a class="hub-link" href="https://arcade.tombp.fr" title="Retour au hub des mini-jeux">&#9670; ARCADE</a>
+  <!-- La signature vit sur l'ecran-titre et nulle part ailleurs : le jeu prend
+       tout l'ecran une fois lance, et un lien pose sur le HUD serait un clic
+       accidentel en pleine fusillade. Nouvel onglet, pour la meme raison : une
+       descente en cours ne se rejoue pas. -->
+  <p class="signature">fait par <a href="https://www.tombp.fr" target="_blank" rel="noreferrer" title="Le site de Tomi-Tom (nouvel onglet)">Tomi-Tom</a></p>
   <div id="seed-panel" style="display:none;margin-top:1rem;text-align:center">
     <!-- Six caracteres utiles, mais decodeSeed tolere espaces et tirets : un
          maxlength de 6 tronquerait « K3F-81Z » en une graine valide et

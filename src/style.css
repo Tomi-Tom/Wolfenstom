@@ -847,3 +847,48 @@ body.reduce-motion #death-screen h1 { animation: none; }
   opacity: 1;
   box-shadow: 0 0 14px rgba(200, 146, 42, 0.35);
 }
+
+/* ── SIGNATURE DE L'AUTEUR ──
+   Sous le retour au hub, plus bas dans la hierarchie que lui, qui est deja plus
+   bas que les boutons de menu : trois etages d'importance decroissante que l'oeil
+   descend sans qu'on ait a l'ecrire.
+   Le survol n'emprunte rien au reste de la page : ici tout ce qui compte est
+   cercle d'un cadre de laiton, alors la signature ne s'encadre pas — elle
+   chauffe. Le cuivre froid passe au laiton poli et la lueur monte, comme un
+   metal qu'on approche de la forge. Aucun deplacement, aucune pulsation. */
+.signature {
+  position: relative;
+  z-index: 1;
+  margin-top: 1.1rem;
+  font-family: 'Share Tech Mono', monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  color: rgba(155, 94, 42, 0.85);
+}
+.signature a {
+  color: var(--brass);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(200, 146, 42, 0.25);
+  padding-bottom: 1px;
+  transition: color 0.35s ease, border-color 0.35s ease, text-shadow 0.35s ease;
+}
+.signature a:hover,
+.signature a:focus-visible {
+  color: var(--burnished);
+  border-bottom-color: var(--gold);
+  text-shadow: 0 0 10px rgba(232, 184, 75, 0.65), 0 0 22px rgba(200, 146, 42, 0.35);
+}
+
+/* Le halo bleu du navigateur est la seule tache froide de l'ecran-titre : on le
+   remplace par du laiton, sans jamais le supprimer. */
+.signature a:focus-visible {
+  outline: 1px solid var(--brass);
+  outline-offset: 4px;
+}
+
+/* Une lueur qui monte reste une animation : sans mouvement possible, on donne
+   directement l'etat chaud. */
+@media (prefers-reduced-motion: reduce) {
+  .signature a { transition: none; }
+}
