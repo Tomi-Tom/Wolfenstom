@@ -12,6 +12,7 @@
 import * as THREE from 'three';
 import { CFG, WEAPONS } from '../config/constants';
 import { DOM } from '../core/dom';
+import { lockPointer, unlockPointer } from '../core/pointer';
 import { playSound } from '../engine/audio/sfx';
 import { consumeEntity, game, player, world } from '../core/state';
 import { disposeObject3D } from '../core/utils';
@@ -108,7 +109,7 @@ function createPreview(canvasId: string, weaponId: number): PreviewScene | null 
 export function showWeaponSwap(pickup: Pickup, weaponId: number): void {
   if (session) return;
   game.state = 'swapping';
-  document.exitPointerLock();
+  unlockPointer();
   DOM.hud.style.display = 'none';
   DOM.weaponSwap.style.display = 'flex';
 
@@ -208,5 +209,5 @@ export function closeWeaponSwap(takeNew: boolean): void {
   DOM.hud.style.display = 'block';
   game.state = 'playing';
   world.pointerLockGrace = 1;
-  DOM.canvas.requestPointerLock();
+  lockPointer(DOM.canvas);
 }

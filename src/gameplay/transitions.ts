@@ -10,6 +10,7 @@
 
 import { CFG, MAX_LEVEL } from '../config/constants';
 import { DOM } from '../core/dom';
+import { unlockPointer } from '../core/pointer';
 import {
   clearGameTimeouts, game, gameTimeout, player, resetArenaState, world,
 } from '../core/state';
@@ -128,7 +129,7 @@ export function changeFloor(direction: 1 | -1): void {
 export function levelComplete(): void {
   game.state = 'levelComplete';
   document.body.classList.remove('in-game');
-  document.exitPointerLock();
+  unlockPointer();
   DOM.hud.style.display = 'none';
 
   game.totalKills += game.kills;

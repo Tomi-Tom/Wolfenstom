@@ -10,6 +10,7 @@
 
 import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
+import { unlockPointer } from '../core/pointer';
 import { playSound } from '../engine/audio/sfx';
 import { stopAmbient } from '../engine/audio/ambient';
 import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../core/state';
@@ -166,7 +167,7 @@ export function playerDeath(): void {
   game.state = 'dead';
 
   document.body.classList.remove('in-game');
-  document.exitPointerLock();
+  unlockPointer();
   DOM.hud.style.display = 'none';
 
   // Si le joueur meurt pendant l'ecran d'echange d'arme, cet ecran resterait

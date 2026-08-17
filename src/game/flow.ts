@@ -14,6 +14,7 @@
 import { getBiome } from '../config/biomes';
 import { CFG, ORIG_CFG, ORIG_WEAPONS, WEAPONS } from '../config/constants';
 import { DOM, hideAllScreens } from '../core/dom';
+import { lockPointer, unlockPointer } from '../core/pointer';
 import {
   clearGameTimeouts, game, player, resetArenaState, resetCombo, resetGame, resetInputState,
   resetPlayer, world,
@@ -35,7 +36,7 @@ const POINTER_GRACE = 1;
 /** Verrouille la souris sur le canvas pour jouer a la premiere personne. */
 function grabPointer(): void {
   world.pointerLockGrace = POINTER_GRACE;
-  DOM.canvas.requestPointerLock();
+  lockPointer(DOM.canvas);
 }
 
 /** Prepare une partie neuve. */
@@ -144,7 +145,7 @@ export function pauseGame(): void {
   resetInputState();
   document.body.classList.remove('in-game');
   game.state = 'paused';
-  document.exitPointerLock();
+  unlockPointer();
   DOM.pause.style.display = 'flex';
   DOM.pauseLevel.textContent = String(game.level + 1);
   DOM.pauseSeed.textContent = encodeSeed(getRunSeed());

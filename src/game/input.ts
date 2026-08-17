@@ -18,8 +18,12 @@ import { switchWeapon } from '../weapons/viewmodel';
 import { showMessage } from '../ui/messages';
 import { pauseGame, resumeGame } from './flow';
 
-/** Limite de l'inclinaison verticale, en radians. */
-const MAX_PITCH = 1.2;
+/**
+ * Limite de l'inclinaison verticale, en radians. Exportee parce que le regard
+ * au doigt applique exactement la meme borne : deux plafonds pour un seul
+ * mouvement de tete finiraient par diverger.
+ */
+export const MAX_PITCH = 1.2;
 
 /** Indice d'arme associe a un code touche, ou -1. */
 function weaponSlotFor(code: string): number {
