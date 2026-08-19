@@ -825,10 +825,15 @@ body.reduce-motion #death-screen h1 { animation: none; }
    d'adresse. Discret par construction, il ne concurrence jamais les boutons
    d'action qu'il accompagne.
 --------------------------------------------------------------------------- */
+/* Le plancher de 44 px : la sortie du jeu mesurait trente et un pixels de haut.
+   C'est une commande qui parait mineure, et c'est exactement pour cela qu'elle
+   avait echappe a la regle du pouce. */
 .hub-link {
   position: relative;
   z-index: 1;
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   margin-top: 2rem;
   padding: 0.45rem 1.4rem;
   font-family: 'Cinzel Decorative', cursive;
@@ -867,11 +872,24 @@ body.reduce-motion #death-screen h1 { animation: none; }
   color: rgba(155, 94, 42, 0.85);
 }
 .signature a {
+  position: relative;
   color: var(--brass);
   text-decoration: none;
   border-bottom: 1px solid rgba(200, 146, 42, 0.25);
   padding-bottom: 1px;
   transition: color 0.35s ease, border-color 0.35s ease, text-shadow 0.35s ease;
+}
+
+/* La zone du doigt, etendue sans que le nom grossisse. Quinze pixels de haut,
+   c'est une cible a la souris et un hasard au pouce ; on l'entoure de quatorze
+   pixels au-dessus et au-dessous pour atteindre le carre de 44 px, et le credit
+   garde l'echelle qu'on lui a choisie — trois etages sous les boutons. */
+.signature a::after {
+  content: '';
+  position: absolute;
+  /* 0,95 rem et non 0,9 : quinze pixels de texte plus deux fois 14,4 donnent
+     43,8, et l'on court alors après le pixel qui manque. */
+  inset: -0.95rem -0.6rem;
 }
 .signature a:hover,
 .signature a:focus-visible {
