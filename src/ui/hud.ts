@@ -10,7 +10,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { CFG, WEAPONS } from '../config/constants';
+import { CFG, MAX_LEVEL, WEAPONS } from '../config/constants';
 import { DOM } from '../core/dom';
 import { combo, game, player, world } from '../core/state';
 
@@ -114,7 +114,7 @@ export function updateHUD(): void {
   const floorLabel = data && data.numFloors > 1
     ? ` F${world.currentFloor + 1}/${data.numFloors}`
     : '';
-  const levelLabel = `LVL ${game.level + 1}${floorLabel}`;
+  const levelLabel = `NIV ${game.level + 1}/${MAX_LEVEL}${floorLabel}`;
   if (levelLabel !== last.level) {
     last.level = levelLabel;
     DOM.level.textContent = levelLabel;
