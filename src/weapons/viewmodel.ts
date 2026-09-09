@@ -27,9 +27,23 @@ const RECOIL_RECOVERY = 0.5;
 /** Vitesse d'extinction du flash de bouche. */
 const MUZZLE_FADE = 12;
 
+/* Lampe portee par le joueur, accrochee a l'arme. Elle part de l'epaule (donc
+ * en arriere et au-dessus du canon, cf. LIGHT_POSITION exprime dans le repere
+ * du groupe d'arme) pour eclairer a la fois le couloir et l'arme tenue :
+ * placee sur le canon, elle ne montrait que le dessus de l'arme et laissait la
+ * face vue par le joueur dans le noir. */
+const WEAPON_LIGHT_INTENSITY = 50;
+const WEAPON_LIGHT_DISTANCE = 24;
+const WEAPON_LIGHT_ANGLE = Math.PI / 2.5;
+const WEAPON_LIGHT_PENUMBRA = 0.8;
+const WEAPON_LIGHT_DECAY = 1;
+const WEAPON_LIGHT_POSITION = { x: -0.35, y: 0.5, z: 0.4 };
+const WEAPON_LIGHT_TARGET = { x: 0, y: -0.2, z: -3 };
+
 let weaponGroup = new THREE.Group();
 let weaponMeshes: THREE.Group[] = [];
 let muzzleFlash: THREE.Mesh | null = null;
+let weaponLight: THREE.SpotLight | null = null;
 let recoil = 0;
 
 /**
@@ -53,11 +67,24 @@ export function buildWeaponModels(): void {
   );
   muzzleFlash.position.z = -0.5;
 
+  weaponLight = new THREE.SpotLight(
+    CFG.COLORS.brass, WEAPON_LIGHT_INTENSITY, WEAPON_LIGHT_DISTANCE,
+    WEAPON_LIGHT_ANGLE, WEAPON_LIGHT_PENUMBRA, WEAPON_LIGHT_DECAY,
+  );
+  weaponLight.position.set(
+    WEAPON_LIGHT_POSITION.x, WEAPON_LIGHT_POSITION.y, WEAPON_LIGHT_POSITION.z,
+  );
+  weaponLight.target.position.set(
+    WEAPON_LIGHT_TARGET.x, WEAPON_LIGHT_TARGET.y, WEAPON_LIGHT_TARGET.z,
+  );
+
   weaponMeshes.forEach((mesh, i) => {
     mesh.visible = i === player.currentWeapon;
     weaponGroup.add(mesh);
   });
   weaponGroup.add(muzzleFlash);
+  weaponGroup.add(weaponLight);
+  weaponGroup.add(weaponLight.target);
   weaponGroup.position.set(REST_POSITION.x, REST_POSITION.y, REST_POSITION.z);
 
   camera.add(weaponGroup);

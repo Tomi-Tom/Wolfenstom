@@ -16,10 +16,12 @@
     "check:tint": "vite-node scripts/check-tint.ts",
     "check:enemies": "vite-node scripts/check-enemies.ts",
     "check:path": "vite-node scripts/check-path.ts",
-    "check:rng": "vite-node scripts/check-rng.ts"
+    "check:rng": "vite-node scripts/check-rng.ts",
+    "check:lighting": "node scripts/check-lighting.mjs"
   },
   "devDependencies": {
     "@types/three": "^0.183.1",
+    "playwright": "^1.63.0",
     "typescript": "^5.9.3",
     "vite": "^8.0.1",
     "vite-node": "^6.0.0"
