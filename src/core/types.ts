@@ -332,6 +332,8 @@ export interface Game {
   headshotBonus: number;
   comboTimerBonus: number;
   staminaMult: number;
+  /** Nombre de fois chaque amelioration a ete choisie cette partie. */
+  upgradeStacks: Record<string, number>;
 }
 
 export interface Player {

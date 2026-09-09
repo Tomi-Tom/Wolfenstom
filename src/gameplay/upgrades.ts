@@ -17,6 +17,7 @@ import { DOM } from '../core/dom';
 import { game, player } from '../core/state';
 import { playSound } from '../engine/audio/sfx';
 import { showMessage } from '../ui/messages';
+import { eligibleIds } from './upgradeStacks';
 
 export interface UpgradeDef {
   id: string;
@@ -78,9 +79,14 @@ export const ALL_UPGRADES: UpgradeDef[] = [
   },
 ];
 
-/** Tire `count` ameliorations distinctes, sans biais de tri. */
+/**
+ * Tire `count` ameliorations distinctes, sans biais de tri, parmi celles qui
+ * n'ont pas atteint leur plafond de cumul. Si les dix sont plafonnees, l'ecran
+ * propose moins de cartes : le joueur a fait le tour du sac.
+ */
 function drawUpgrades(count: number): UpgradeDef[] {
-  const pool = [...ALL_UPGRADES];
+  const eligible = eligibleIds(ALL_UPGRADES.map((u) => u.id), game.upgradeStacks);
+  const pool = ALL_UPGRADES.filter((u) => eligible.includes(u.id));
   const drawn: UpgradeDef[] = [];
   // Melange de Fisher-Yates partiel : contrairement a un tri sur comparateur
   // aleatoire, la distribution est uniforme.
@@ -117,6 +123,7 @@ export function showUpgradeScreen(onChosen: () => void): void {
     card.append(icon, name, desc);
 
     card.addEventListener('click', () => {
+      game.upgradeStacks[upgrade.id] = (game.upgradeStacks[upgrade.id] ?? 0) + 1;
       upgrade.apply();
       DOM.upgrade.style.display = 'none';
       showMessage(`UPGRADED: ${upgrade.name}`);

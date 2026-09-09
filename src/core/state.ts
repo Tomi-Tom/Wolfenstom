@@ -46,6 +46,7 @@ const GAME_DEFAULTS = {
 export const game: Game = {
   ...GAME_DEFAULTS,
   weaponsDropped: [],
+  upgradeStacks: {},
 };
 
 /** Remet la partie a zero pour un nouveau run (conserve l'identite de l'objet). */
@@ -53,6 +54,7 @@ export function resetGame(): void {
   Object.assign(game, GAME_DEFAULTS);
   game.state = 'menu';
   game.weaponsDropped.length = 0;
+  for (const id in game.upgradeStacks) delete game.upgradeStacks[id];
 }
 
 /* ---------- Joueur ---------- */
