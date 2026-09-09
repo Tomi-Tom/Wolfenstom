@@ -121,7 +121,7 @@ export function changeFloor(direction: 1 | -1): void {
   }
 
   invalidateHUD();
-  showMessage(direction > 0 ? 'ASCENDING...' : 'DESCENDING...');
+  showMessage(direction > 0 ? 'MONTÉE...' : 'DESCENTE...');
   playSound('door');
 }
 
@@ -142,15 +142,15 @@ export function levelComplete(): void {
   // game.level est un indice : terminer le niveau MAX_LEVEL - 1 acheve la partie.
   if (game.level >= MAX_LEVEL - 1) {
     DOM.win.style.display = 'flex';
-    DOM.winStats.innerHTML = `FINAL SCORE: ${game.score}`
-      + `<br>TOTAL KILLS: ${game.totalKills}`
-      + `<br>TOTAL TIME: ${formatTime(game.totalTimer)}`;
+    DOM.winStats.innerHTML = `SCORE FINAL : ${game.score}`
+      + `<br>TOTAL DES ÉLIMINATIONS : ${game.totalKills}`
+      + `<br>TEMPS TOTAL : ${formatTime(game.totalTimer)}`;
     DOM.winRunStats.innerHTML = buildRunStats();
     saveHighScore();
   } else {
     DOM.levelComplete.style.display = 'flex';
-    DOM.levelStats.innerHTML = `SCORE: ${game.score}`
-      + `<br>KILLS: ${game.kills}`
-      + `<br>TIME: ${formatTime(game.timer)}`;
+    DOM.levelStats.innerHTML = `SCORE : ${game.score}`
+      + `<br>ÉLIMINATIONS : ${game.kills}`
+      + `<br>TEMPS : ${formatTime(game.timer)}`;
   }
 }

@@ -1,12 +1,12 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="fr">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <meta name="theme-color" content="#0a0705">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <title>WOLFENSTOM — A Steampunk Descent</title>
+  <title>WOLFENSTOM — Une descente steampunk</title>
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' fill='%230a0705'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23c8922a' stroke-width='3'/><circle cx='16' cy='16' r='3' fill='%23e8b84b'/></svg>">
   <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@400;700;900&family=Share+Tech+Mono&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/src/style.css">
@@ -15,11 +15,11 @@
 
 <div id="splash-screen">
   <h1>WOLFENSTOM</h1>
-  <div class="subtitle">A STEAMPUNK DESCENT</div>
-  <button class="menu-btn" id="btn-play" style="margin-top:3rem">BEGIN DESCENT</button>
-  <button class="menu-btn" id="btn-controls">CONTROLS</button>
-  <button class="menu-btn" id="btn-leaderboard">LEADERBOARD</button>
-  <button class="menu-btn" id="btn-seed">SEED</button>
+  <div class="subtitle">UNE DESCENTE STEAMPUNK</div>
+  <button class="menu-btn" id="btn-play" style="margin-top:3rem">DESCENDRE</button>
+  <button class="menu-btn" id="btn-controls">COMMANDES</button>
+  <button class="menu-btn" id="btn-leaderboard">CLASSEMENT</button>
+  <button class="menu-btn" id="btn-seed">GRAINE</button>
   <a class="hub-link" href="https://arcade.tombp.fr" title="Retour au hub des mini-jeux">&#9670; ARCADE</a>
   <!-- La signature vit sur l'ecran-titre et nulle part ailleurs : le jeu prend
        tout l'ecran une fois lance, et un lien pose sur le HUD serait un clic
@@ -30,17 +30,17 @@
     <!-- Six caracteres utiles, mais decodeSeed tolere espaces et tirets : un
          maxlength de 6 tronquerait « K3F-81Z » en une graine valide et
          differente, sans le moindre signal. -->
-    <input id="seed-input" maxlength="12" inputmode="text" autocomplete="off" spellcheck="false" placeholder="RANDOM">
-    <div style="font-family:'Share Tech Mono';font-size:0.75rem;color:var(--copper);margin-top:0.5rem">LEAVE EMPTY FOR A RANDOM DESCENT</div>
+    <input id="seed-input" maxlength="12" inputmode="text" autocomplete="off" spellcheck="false" placeholder="ALÉATOIRE">
+    <div style="font-family:'Share Tech Mono';font-size:0.75rem;color:var(--copper);margin-top:0.5rem">LAISSER VIDE POUR UNE DESCENTE ALÉATOIRE</div>
   </div>
   <div class="click-prompt" id="controls-info" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1rem;line-height:1.8">
-    WASD — Move &nbsp;|&nbsp; Mouse — Look<br>
-    Left Click — Fire &nbsp;|&nbsp; 1/2/3 — Weapons<br>
-    E — Interact &nbsp;|&nbsp; Shift — Sprint<br>
-    Space — Dash &nbsp;|&nbsp; ESC — Pause
+    ZQSD — Se déplacer &nbsp;|&nbsp; Souris — Regarder<br>
+    Clic gauche — Tirer &nbsp;|&nbsp; 1/2/3 — Armes<br>
+    E — Interagir &nbsp;|&nbsp; Shift — Sprinter<br>
+    Espace — Esquiver &nbsp;|&nbsp; Échap — Pause
   </div>
   <div id="leaderboard-panel" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1.5rem;text-align:left;max-width:24rem;line-height:1.7">
-    <div style="color:var(--ember);font-size:1rem;margin-bottom:0.5rem">HALL OF DESCENTS</div>
+    <div style="color:var(--ember);font-size:1rem;margin-bottom:0.5rem">HISTORIQUE DES DESCENTES</div>
     <div id="leaderboard-entries"></div>
   </div>
 </div>
@@ -50,7 +50,7 @@
 <div id="hud">
   <!-- TOP BAR -->
   <div id="hud-top">
-    <div id="hud-level">LEVEL 1</div>
+    <div id="hud-level">NIV 1/30</div>
     <div id="hud-score">0</div>
     <div id="hud-timer">00:00</div>
   </div>
@@ -59,10 +59,10 @@
   <div id="minimap-container">
     <canvas id="minimap" width="180" height="180"></canvas>
     <div id="minimap-legend">
-      <span class="ml-item"><span class="ml-dot" style="background:#e8b84b"></span>YOU</span>
-      <span class="ml-item"><span class="ml-dot" style="background:#ff4444"></span>ENEMY</span>
-      <span class="ml-item"><span class="ml-dot" style="background:#f5d07a"></span>EXIT</span>
-      <span class="ml-item"><span class="ml-dot" style="background:#44cc88"></span>UP</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#e8b84b"></span>VOUS</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#ff4444"></span>ENNEMI</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#f5d07a"></span>SORTIE</span>
+      <span class="ml-item"><span class="ml-dot" style="background:#44cc88"></span>MONTÉE</span>
     </div>
   </div>
 
@@ -81,7 +81,7 @@
     <!-- Dash cooldown -->
     <div id="hud-dash">
       <div id="hud-dash-fill"></div>
-      <div id="hud-dash-label">DASH</div>
+      <div id="hud-dash-label">ESQUIVE</div>
     </div>
     <!-- Spacer -->
     <div style="flex:1"></div>
@@ -89,7 +89,7 @@
     <div id="hud-combo"></div>
     <!-- Weapon + Ammo -->
     <div id="hud-weapon-block">
-      <div id="hud-weapon-name">AETHER PISTOL</div>
+      <div id="hud-weapon-name">PISTOLET À ÉTHER</div>
       <div id="hud-ammo-counter"><span id="hud-ammo-current">12</span> / <span id="hud-ammo-max">12</span></div>
     </div>
   </div>
@@ -106,80 +106,80 @@
 <div id="damage-flash"></div>
 <div id="low-health-overlay"></div>
 <div id="message-display"></div>
-<div id="interact-hint">[E] OPEN DOOR</div>
+<div id="interact-hint">[E] OUVRIR LA PORTE</div>
 <div id="kill-feed"></div>
 <div id="damage-indicators"></div>
 <div id="level-transition"></div>
 
 <div id="briefing-screen">
   <div class="briefing-border">
-    <h2>MISSION BRIEFING</h2>
+    <h2>BRIEFING DE MISSION</h2>
     <div class="briefing-divider"></div>
     <ul class="briefing-objectives">
-      <li><span class="objective-icon">&#x2316;</span> FIND THE EXIT</li>
-      <li><span class="objective-icon">&#x26A0;</span> WATCH YOUR AMMUNITION</li>
+      <li><span class="objective-icon">&#x2316;</span> TROUVER LA SORTIE</li>
+      <li><span class="objective-icon">&#x26A0;</span> SURVEILLER SES MUNITIONS</li>
     </ul>
     <div class="briefing-divider"></div>
-    <p class="briefing-hint">PRESS <kbd>E</kbd> TO OPEN DOORS &mdash; PRESS <kbd>SHIFT</kbd> TO SPRINT</p>
-    <button id="btn-briefing-start" class="menu-btn">DEPLOY</button>
+    <p class="briefing-hint">APPUYER SUR <kbd>E</kbd> POUR OUVRIR &mdash; <kbd>SHIFT</kbd> POUR SPRINTER</p>
+    <button id="btn-briefing-start" class="menu-btn">DÉPLOIEMENT</button>
   </div>
 </div>
 
 <div id="death-screen">
-  <h1>SYSTEM FAILURE</h1>
+  <h1>DÉFAILLANCE SYSTÈME</h1>
   <div class="screen-stats" id="death-stats"></div>
   <div class="screen-stats" id="death-run-stats"></div>
-  <button class="screen-btn" id="btn-restart">REINITIALIZE</button>
+  <button class="screen-btn" id="btn-restart">RÉINITIALISER</button>
   <a class="hub-link" href="https://arcade.tombp.fr" title="Retour au hub des mini-jeux">&#9670; ARCADE</a>
 </div>
 
 <div id="level-complete-screen">
-  <h1>SECTOR CLEARED</h1>
+  <h1>SECTEUR NETTOYÉ</h1>
   <div class="screen-stats" id="level-stats"></div>
-  <button class="screen-btn" id="btn-next-level">NEXT SECTOR</button>
+  <button class="screen-btn" id="btn-next-level">SECTEUR SUIVANT</button>
 </div>
 
 <div id="upgrade-screen">
-  <h1>UPGRADE</h1>
-  <div class="upgrade-subtitle">Choose your enhancement</div>
+  <h1>AMÉLIORATION</h1>
+  <div class="upgrade-subtitle">Choisissez votre amélioration</div>
   <div id="upgrade-choices"></div>
 </div>
 
 <div id="win-screen">
-  <h1>VICTORY ACHIEVED</h1>
+  <h1>VICTOIRE</h1>
   <div class="screen-stats" id="win-stats"></div>
   <div class="screen-stats" id="run-stats"></div>
-  <button class="screen-btn" id="btn-win-restart">PLAY AGAIN</button>
+  <button class="screen-btn" id="btn-win-restart">REJOUER</button>
   <a class="hub-link" href="https://arcade.tombp.fr" title="Retour au hub des mini-jeux">&#9670; ARCADE</a>
 </div>
 
 <div id="weapon-swap-screen">
-  <h1>WEAPON FOUND</h1>
+  <h1>ARME TROUVÉE</h1>
   <div class="swap-container">
     <div class="swap-card" id="swap-current">
-      <div class="swap-label">CURRENT [1]</div>
+      <div class="swap-label">ACTUELLE [1]</div>
       <canvas id="swap-preview-current" width="200" height="200"></canvas>
       <div class="swap-name" id="swap-current-name"></div>
       <div class="swap-stats" id="swap-current-stats"></div>
     </div>
     <div class="swap-vs">VS</div>
     <div class="swap-card" id="swap-new">
-      <div class="swap-label">NEW [2]</div>
+      <div class="swap-label">NOUVELLE [2]</div>
       <canvas id="swap-preview-new" width="200" height="200"></canvas>
       <div class="swap-name" id="swap-new-name"></div>
       <div class="swap-stats" id="swap-new-stats"></div>
     </div>
   </div>
-  <div class="swap-hint">Press [1] to KEEP — Press [2] to SWAP</div>
+  <div class="swap-hint">[1] pour GARDER — [2] pour ÉCHANGER</div>
 </div>
 
 <div id="pause-screen">
-  <h1>PAUSED</h1>
-  <div class="pause-info">LEVEL <span id="pause-level"></span></div>
-  <div class="pause-info">SEED <span id="pause-seed"></span></div>
-  <button class="screen-btn" id="btn-resume">RESUME</button>
-  <button class="screen-btn" id="btn-pause-restart">RESTART</button>
-  <button class="screen-btn" id="btn-reduce-motion">REDUCE MOTION: <span id="reduce-motion-state">ON</span></button>
+  <h1>PAUSE</h1>
+  <div class="pause-info">NIVEAU <span id="pause-level"></span></div>
+  <div class="pause-info">GRAINE <span id="pause-seed"></span></div>
+  <button class="screen-btn" id="btn-resume">REPRENDRE</button>
+  <button class="screen-btn" id="btn-pause-restart">RECOMMENCER</button>
+  <button class="screen-btn" id="btn-reduce-motion">MOUVEMENT RÉDUIT : <span id="reduce-motion-state">ON</span></button>
 </div>
 
 <script type="module" src="/src/main.ts"></script>

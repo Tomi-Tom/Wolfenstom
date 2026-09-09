@@ -175,7 +175,7 @@ export function playerDeath(): void {
   if (isSwapping()) cleanupWeaponSwap();
 
   DOM.death.style.display = 'flex';
-  DOM.deathStats.innerHTML = `SCORE: ${game.score}<br>KILLS: ${game.kills}<br>LEVEL: ${game.level + 1}`;
+  DOM.deathStats.innerHTML = `SCORE : ${game.score}<br>ÉLIMINATIONS : ${game.kills}<br>NIVEAU : ${game.level + 1}`;
   DOM.deathRunStats.innerHTML = buildRunStats();
 
   // Le niveau en cours doit etre comptabilise avant d'enregistrer le score.

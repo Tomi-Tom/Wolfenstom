@@ -32,49 +32,49 @@ const CHOICES = 3;
 
 export const ALL_UPGRADES: UpgradeDef[] = [
   {
-    id: 'dmg', icon: '⚔', name: 'BRASS ROUNDS', desc: '+25% weapon damage',
+    id: 'dmg', icon: '⚔', name: 'MUNITIONS DE LAITON', desc: '+25% de dégâts d\'arme',
     apply: () => { for (const w of WEAPONS) w.damage = Math.ceil(w.damage * 1.25); },
   },
   {
-    id: 'hp', icon: '❤', name: 'IRON PLATING', desc: '+30 max health',
+    id: 'hp', icon: '❤', name: 'PLAQUES DE FONTE', desc: '+30 PV max',
     apply: () => {
       CFG.MAX_HEALTH += 30;
       player.health = Math.min(player.health + 30, CFG.MAX_HEALTH);
     },
   },
   {
-    id: 'speed', icon: '⚡', name: 'STEAM PISTONS', desc: '+15% move speed',
+    id: 'speed', icon: '⚡', name: 'PISTONS À VAPEUR', desc: '+15% de vitesse',
     apply: () => { CFG.MOVE_SPEED *= 1.15; },
   },
   {
-    id: 'regen', icon: '✨', name: 'AETHER SIPHON', desc: 'Passive HP regen (1/s)',
+    id: 'regen', icon: '✨', name: 'SIPHON D\'ÉTHER', desc: 'Régénération passive (1 PV/s)',
     apply: () => { game.hasRegen = true; },
   },
   {
-    id: 'ammo', icon: '●', name: 'DEEP MAGAZINES', desc: '+50% ammo capacity',
+    id: 'ammo', icon: '●', name: 'CHARGEURS PROFONDS', desc: '+50% de capacité de munitions',
     apply: () => {
       for (const w of WEAPONS) w.ammoMax = Math.ceil(w.ammoMax * 1.5);
       player.ammo = player.ammo.map((a, i) => Math.min(a, WEAPONS[i].ammoMax));
     },
   },
   {
-    id: 'firerate', icon: '☄', name: 'GEAR OVERCLOCK', desc: '+20% fire rate',
+    id: 'firerate', icon: '☄', name: 'ENGRENAGES SURVOLTÉS', desc: '+20% de cadence de tir',
     apply: () => { for (const w of WEAPONS) w.fireRate *= 0.8; },
   },
   {
-    id: 'stamina', icon: '☕', name: 'PRESSURE TANK', desc: '+50% stamina capacity',
+    id: 'stamina', icon: '☕', name: 'RÉSERVOIR SOUS PRESSION', desc: '+50% de capacité d\'endurance',
     apply: () => { game.staminaMult *= 1.5; },
   },
   {
-    id: 'dash', icon: '➤', name: 'FLASH STEP', desc: '-40% dash cooldown',
+    id: 'dash', icon: '➤', name: 'PAS FULGURANT', desc: '-40% de recharge d\'esquive',
     apply: () => { game.dashCdMult *= 0.6; },
   },
   {
-    id: 'headshot', icon: '☠', name: 'PRECISION GEARS', desc: 'Headshot zone +40% bigger',
+    id: 'headshot', icon: '☠', name: 'ROULEMENTS DE PRÉCISION', desc: 'Zone de tir à la tête +40%',
     apply: () => { game.headshotBonus += 0.4; },
   },
   {
-    id: 'combo', icon: '★', name: 'CHAIN REACTION', desc: 'Combo timer +2s',
+    id: 'combo', icon: '★', name: 'RÉACTION EN CHAÎNE', desc: '+2 s à la fenêtre de chaîne',
     apply: () => { game.comboTimerBonus += 2; },
   },
 ];
@@ -126,7 +126,7 @@ export function showUpgradeScreen(onChosen: () => void): void {
       game.upgradeStacks[upgrade.id] = (game.upgradeStacks[upgrade.id] ?? 0) + 1;
       upgrade.apply();
       DOM.upgrade.style.display = 'none';
-      showMessage(`UPGRADED: ${upgrade.name}`);
+      showMessage(`AMÉLIORATION : ${upgrade.name}`);
       playSound('pickup');
       onChosen();
     });

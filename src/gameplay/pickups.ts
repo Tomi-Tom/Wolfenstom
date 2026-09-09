@@ -52,7 +52,7 @@ export const PICKUPS: Record<PickupType, PickupDef> = {
     collect: () => {
       if (player.health >= CFG.MAX_HEALTH) return false;
       player.health = Math.min(CFG.MAX_HEALTH, player.health + CFG.HEALTH_PICKUP_AMOUNT);
-      showMessage(`+${CFG.HEALTH_PICKUP_AMOUNT} HEALTH`);
+      showMessage(`+${CFG.HEALTH_PICKUP_AMOUNT} PV`);
       return true;
     },
   },
@@ -78,7 +78,7 @@ export const PICKUPS: Record<PickupType, PickupDef> = {
       player.ammo[index] = Math.min(
         max, player.ammo[index] + Math.ceil(max / CFG.AMMO_PICKUP_DIVISOR),
       );
-      showMessage('+AMMO');
+      showMessage('+MUNITIONS');
       return true;
     },
   },
@@ -112,7 +112,7 @@ export const PICKUPS: Record<PickupType, PickupDef> = {
     },
     collect: () => {
       player.keys++;
-      showMessage('BRASS KEY ACQUIRED');
+      showMessage('CLÉ DE LAITON RÉCUPÉRÉE');
       return true;
     },
   },

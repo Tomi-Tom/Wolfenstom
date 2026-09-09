@@ -33,7 +33,7 @@ const HEAD_Y = 1.85;
 
 export const ENEMY_TYPES: EnemyArchetype[] = [
   {
-    name: 'Clockwork Grunt',
+    name: 'Automate à rouages',
     health: 80, speed: 2.5, damage: 8, attackRate: 1.5,
     color: 0xb87333, eyeColor: 0xffaa00, scale: 1,
     // Lourd et borne, mais il voit plus loin qu'il ne frappe.
@@ -41,7 +41,7 @@ export const ENEMY_TYPES: EnemyArchetype[] = [
     score: 100, parts: [], weapon: 'club', headOffsetY: HEAD_Y,
   },
   {
-    name: 'Steam Hussar',
+    name: 'Hussard à vapeur',
     health: 50, speed: 4.5, damage: 12, attackRate: 1,
     color: CFG.COLORS.brass, eyeColor: CFG.COLORS.ember, scale: 0.9,
     // Soldat entraine : ne laisse qu'un cone mort dans le dos.
@@ -49,7 +49,7 @@ export const ENEMY_TYPES: EnemyArchetype[] = [
     score: 200, parts: ['hat'], weapon: 'repeater', headOffsetY: HEAD_Y,
   },
   {
-    name: 'Aether Sniper',
+    name: 'Tireur d\'éther',
     health: 35, speed: 5.5, damage: 20, attackRate: 2,
     color: 0x808090, eyeColor: 0x44aaff, scale: 0.85,
     // Cone etroit, portee longue : il reste la menace de loin. Plafonne a

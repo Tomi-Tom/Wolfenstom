@@ -156,7 +156,7 @@ export function hitEnemy(
     spawnParticles(enemy.x, 2, enemy.z, 15, 0xff2200, 5, 0.8);
     spawnParticles(enemy.x, 2, enemy.z, 8, CFG.COLORS.burnished, 4, 0.6);
     playSound('headshot');
-    showMessage('HEADSHOT');
+    showMessage('TIR À LA TÊTE');
   }
   spawnImpactSparks(enemy.x, headshot ? 1.8 : 1, enemy.z);
   showHitMarker(headshot);

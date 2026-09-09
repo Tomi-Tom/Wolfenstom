@@ -21,13 +21,13 @@ export function buildRunStats(): string {
   const headshotRate = game.totalHits > 0
     ? Math.round(game.totalHeadshots / game.totalHits * 100)
     : 0;
-  return `<br>ACCURACY: ${accuracy}%`
-    + `<br>HEADSHOT RATE: ${headshotRate}%`
-    + `<br>BEST COMBO: x${Math.max(1, game.bestCombo)}`
-    + `<br>SECRETS: ${game.secretsFound}`
+  return `<br>PRÉCISION : ${accuracy}%`
+    + `<br>TAUX DE TIRS À LA TÊTE : ${headshotRate}%`
+    + `<br>MEILLEURE CHAÎNE : x${Math.max(1, game.bestCombo)}`
+    + `<br>SECRETS : ${game.secretsFound}`
     // Injecte en innerHTML par les deux ecrans de fin : la graine vient donc
     // de encodeSeed (chiffres et majuscules), jamais d'une saisie relayee.
-    + `<br>SEED: ${encodeSeed(getRunSeed())}`;
+    + `<br>GRAINE : ${encodeSeed(getRunSeed())}`;
 }
 
 /** Enregistre la partie courante dans le tableau des scores. */
@@ -50,7 +50,7 @@ export function renderLeaderboard(): void {
     DOM.leaderboardEntries.replaceChildren();
     const empty = document.createElement('div');
     empty.style.opacity = '0.7';
-    empty.textContent = 'NO DESCENTS RECORDED — BEGIN YOUR FIRST RUN';
+    empty.textContent = 'AUCUNE DESCENTE ENREGISTRÉE — LANCEZ VOTRE PREMIÈRE PARTIE';
     DOM.leaderboardEntries.appendChild(empty);
     return;
   }
@@ -76,7 +76,7 @@ export function renderLeaderboard(): void {
     // Construit en noeuds de texte plutot qu'en HTML : les valeurs viennent du
     // stockage local et ne doivent jamais etre interpretees comme du markup.
     row.appendChild(document.createTextNode(
-      ` ${entry.score} pts — LVL ${entry.level} — ${entry.kills} kills — ${seedLabel} — ${label}`,
+      ` ${entry.score} pts — NIV ${entry.level} — ${entry.kills} élim. — ${seedLabel} — ${label}`,
     ));
     DOM.leaderboardEntries.appendChild(row);
   });

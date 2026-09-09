@@ -47,16 +47,16 @@ export function interactDoor(): void {
         const map = world.currentMap;
         if (map) map.grid[door.y * map.width + door.x] = CELL.DOOR;
         playSound('door');
-        showMessage('BRASS GATE UNLOCKED');
+        showMessage('GRILLE DE LAITON DÉVERROUILLÉE');
       } else {
-        showMessage('REQUIRES BRASS KEY');
+        showMessage('NÉCESSITE UNE CLÉ DE LAITON');
       }
     } else {
       door.open = true;
       door.openTimer = 0;
       playSound('door');
       if (door.secret) {
-        showMessage('SECRET FOUND');
+        showMessage('SECRET DÉCOUVERT');
         game.secretsFound++;
         // Un passage secret ouvert le reste, comme une grille deverrouillee :
         // la case redevient libre dans la carte. Sans cette ecriture, revenir

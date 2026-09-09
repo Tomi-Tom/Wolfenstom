@@ -106,12 +106,12 @@ export function installInputHandlers(): void {
     // avertissement, on le laisse jouer au clavier plutot que de lui barrer
     // la route.
     if (pointerLockRefused) {
-      showMessage('MOUSE LOOK UNAVAILABLE');
+      showMessage('VISÉE SOURIS INDISPONIBLE');
       return;
     }
     pointerLockRefused = true;
     pauseGame();
-    showMessage('MOUSE LOOK UNAVAILABLE');
+    showMessage('VISÉE SOURIS INDISPONIBLE');
   });
 
   // Un onglet masque continuerait a tourner avec des touches bloquees.

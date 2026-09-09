@@ -216,14 +216,14 @@ export function installTouchControls(): void {
 
   const pad = document.createElement('div');
   pad.id = 'touch-pad';
-  const feu = creerBouton('touch-fire', 'FIRE', 'tbtn--big');
-  const usage = creerBouton('touch-use', 'OPEN');
-  const esquive = creerBouton('touch-dash', 'DASH');
+  const feu = creerBouton('touch-fire', 'TIR', 'tbtn--big');
+  const usage = creerBouton('touch-use', 'OUVRIR');
+  const esquive = creerBouton('touch-dash', 'ESQUIVE');
   pad.append(esquive, usage, feu);
 
   const coin = document.createElement('div');
   coin.id = 'touch-corner';
-  const arme = creerBouton('touch-weapon', 'WEAP', 'tbtn--small');
+  const arme = creerBouton('touch-weapon', 'ARME', 'tbtn--small');
   const pause = creerBouton('touch-pause', 'II', 'tbtn--small');
   coin.append(arme, pause);
 
@@ -375,24 +375,24 @@ export function installTouchControls(): void {
   const invite = document.querySelector<HTMLElement>('.swap-hint');
   carteActuelle?.addEventListener('click', () => { if (game.state === 'swapping') closeWeaponSwap(false); });
   carteNouvelle?.addEventListener('click', () => { if (game.state === 'swapping') closeWeaponSwap(true); });
-  if (invite) invite.textContent = 'TAP A CARD TO CHOOSE';
+  if (invite) invite.textContent = 'TOUCHER UNE CARTE POUR CHOISIR';
 
   /* -- Les textes d'aide -- */
   //
-  // Le menu et le briefing annoncent WASD, la souris et la touche E. Sur un
+  // Le menu et le briefing annoncent ZQSD, la souris et la touche E. Sur un
   // telephone ces trois-la n'existent pas : laisser l'ancienne aide, c'est
   // envoyer le joueur chercher un clavier.
 
   DOM.controlsInfo.innerHTML = [
-    'LEFT THUMB — Move &nbsp;|&nbsp; RIGHT THUMB — Look',
-    'TAP RIGHT — Fire once &nbsp;|&nbsp; FIRE — Hold to fire',
-    'OPEN — Doors &nbsp;|&nbsp; DASH — Dodge &nbsp;|&nbsp; WEAP — Switch',
+    'POUCE GAUCHE — Se déplacer &nbsp;|&nbsp; POUCE DROIT — Regarder',
+    'TAP À DROITE — Tir simple &nbsp;|&nbsp; TIR — Maintenir pour tirer',
+    'OUVRIR — Portes &nbsp;|&nbsp; ESQUIVE — Esquiver &nbsp;|&nbsp; ARME — Changer',
     'II — Pause',
   ].join('<br>');
   const briefing = document.querySelector<HTMLElement>('.briefing-hint');
-  if (briefing) briefing.textContent = 'TAP OPEN FOR DOORS — PUSH THE STICK FULLY TO SPRINT';
+  if (briefing) briefing.textContent = 'TOUCHER OUVRIR POUR LES PORTES — POUSSER LE MANCHE À FOND POUR SPRINTER';
   // L'invite de porte annonce la touche E devant chaque porte fermee du
   // premier niveau : c'est la premiere chose que lit un joueur, et elle
   // designerait un clavier absent.
-  DOM.interactHint.textContent = 'TAP  OPEN  TO  ENTER';
+  DOM.interactHint.textContent = 'TOUCHER OUVRIR POUR ENTRER';
 }

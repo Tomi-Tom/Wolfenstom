@@ -132,15 +132,15 @@ export const CFG = {
  */
 export const WEAPONS: WeaponDef[] = [
   {
-    name: 'AETHER PISTOL', fireRate: 0.4, damage: 25, ammoMax: 12, ammoUse: 1,
+    name: 'PISTOLET À ÉTHER', fireRate: 0.4, damage: 25, ammoMax: 12, ammoUse: 1,
     spread: 0.02, range: 50, auto: false, type: 'hitscan', sound: 'pistol',
   },
   {
-    name: 'STEAM REPEATER', fireRate: 0.08, damage: 10, ammoMax: 60, ammoUse: 1,
+    name: 'RÉPÉTITEUR À VAPEUR', fireRate: 0.08, damage: 10, ammoMax: 60, ammoUse: 1,
     spread: 0.06, range: 40, auto: true, type: 'hitscan', sound: 'repeater',
   },
   {
-    name: 'VOID CANNON', fireRate: 1.2, damage: 80, ammoMax: 5, ammoUse: 1,
+    name: 'CANON DU NÉANT', fireRate: 1.2, damage: 80, ammoMax: 5, ammoUse: 1,
     spread: 0.0, range: 60, auto: false, type: 'projectile', sound: 'cannon',
   },
 ];

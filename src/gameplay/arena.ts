@@ -76,7 +76,7 @@ function startArena(room: Room, index: number): void {
   arenaState.msgTimer = 2;
 
   playSound('door');
-  showMessage('ARENA LOCKED — SURVIVE');
+  showMessage('ARÈNE VERROUILLÉE — SURVIVRE');
   triggerShake(0.015, 0.4);
   spawnArenaWave(room);
 }
@@ -89,7 +89,7 @@ function spawnArenaWave(room: Room): void {
   if (game.state !== 'playing' || !arenaState.active) return;
 
   arenaState.wave++;
-  showMessage(`WAVE ${arenaState.wave}/${arenaState.totalWaves}`);
+  showMessage(`VAGUE ${arenaState.wave}/${arenaState.totalWaves}`);
 
   const count = 2 + arenaState.wave + Math.floor(game.level / 4);
   for (let i = 0; i < count; i++) {
@@ -136,7 +136,7 @@ export function updateArena(dt: number): void {
 
   arenaState.active = false;
   room._arenaCleared = true;
-  showMessage('ARENA CLEARED');
+  showMessage('ARÈNE NETTOYÉE');
   playSound('pickup');
   triggerShake(0.008, 0.3);
 

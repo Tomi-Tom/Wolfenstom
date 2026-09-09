@@ -65,13 +65,13 @@ function formatStats(weapon: WeaponDef, against: WeaponDef): string {
   const rof = 1 / weapon.fireRate;
   const otherRof = 1 / against.fireRate;
   return [
-    `DMG: <span class="${compareClass(weapon.damage, against.damage, true)}">${weapon.damage}</span>`,
-    `ROF: <span class="${compareClass(rof, otherRof, true)}">${rof.toFixed(1)}/s</span>`,
-    `AMMO: <span class="${compareClass(weapon.ammoMax, against.ammoMax, true)}">${weapon.ammoMax}</span>`,
-    `RANGE: <span class="${compareClass(weapon.range, against.range, true)}">${weapon.range}</span>`,
+    `DÉGÂTS : <span class="${compareClass(weapon.damage, against.damage, true)}">${weapon.damage}</span>`,
+    `CADENCE : <span class="${compareClass(rof, otherRof, true)}">${rof.toFixed(1)}/s</span>`,
+    `MUNITIONS : <span class="${compareClass(weapon.ammoMax, against.ammoMax, true)}">${weapon.ammoMax}</span>`,
+    `PORTÉE : <span class="${compareClass(weapon.range, against.range, true)}">${weapon.range}</span>`,
     // Une dispersion plus faible vaut mieux : le sens de comparaison s'inverse.
-    `SPREAD: <span class="${compareClass(weapon.spread, against.spread, false)}">${weapon.spread.toFixed(2)}</span>`,
-    weapon.auto ? 'FULL AUTO' : 'SEMI AUTO',
+    `DISPERSION : <span class="${compareClass(weapon.spread, against.spread, false)}">${weapon.spread.toFixed(2)}</span>`,
+    weapon.auto ? 'AUTOMATIQUE' : 'SEMI-AUTOMATIQUE',
   ].join('<br>');
 }
 
@@ -192,9 +192,9 @@ export function closeWeaponSwap(takeNew: boolean): void {
       player.ammo[weaponId] = WEAPONS[weaponId].ammoMax;
     }
     switchWeapon(weaponId);
-    showMessage(`EQUIPPED: ${WEAPONS[weaponId].name}`);
+    showMessage(`ÉQUIPÉE : ${WEAPONS[weaponId].name}`);
   } else {
-    showMessage(`KEPT: ${WEAPONS[player.currentWeapon].name}`);
+    showMessage(`GARDÉE : ${WEAPONS[player.currentWeapon].name}`);
   }
 
   // L'objet est consomme dans les deux cas — y compris pour la carte, sans quoi
