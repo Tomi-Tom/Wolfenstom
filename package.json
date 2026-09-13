@@ -1,7 +1,7 @@
 {
-  "name": "iron-reich",
+  "name": "wolfenstom3d",
   "version": "1.0.0",
-  "description": "Iron Reich — Steampunk Wolfenstein 3D",
+  "description": "Wolfenstom 3D — descente steampunk en Three.js",
   "type": "module",
   "scripts": {
     "dev": "vite",
