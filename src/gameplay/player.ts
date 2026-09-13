@@ -11,6 +11,7 @@
 import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
 import { unlockPointer } from '../core/pointer';
+import { clearRun } from '../core/runSave';
 import { playSound } from '../engine/audio/sfx';
 import { stopAmbient } from '../engine/audio/ambient';
 import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../core/state';
@@ -174,6 +175,7 @@ export function playerDeath(): void {
   // au-dessus de l'ecran de mort et un clic pourrait relancer la partie.
   if (isSwapping()) cleanupWeaponSwap();
 
+  clearRun();
   DOM.death.style.display = 'flex';
   DOM.deathStats.innerHTML = `SCORE : ${game.score}<br>ÉLIMINATIONS : ${game.kills}<br>NIVEAU : ${game.level + 1}`;
   DOM.deathRunStats.innerHTML = buildRunStats();

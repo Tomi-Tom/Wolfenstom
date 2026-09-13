@@ -15,6 +15,7 @@ import { getBiome } from '../config/biomes';
 import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
 import { camera, clock, renderer, scene } from '../core/renderer';
+import { saveRun } from '../core/runSave';
 import { game, player, world } from '../core/state';
 import { showFatalError } from '../core/renderer';
 import { updateAnimatedDecor } from '../world/animatedDecor';
@@ -46,6 +47,14 @@ import { updateMenuCamera } from '../world/menuScene';
  * delta de plusieurs secondes : tout le monde traverserait les murs.
  */
 const MAX_DELTA = 0.05;
+
+/**
+ * Cadence d'ecriture de la sauvegarde : pas a chaque image, un F5 perdant
+ * 4 secondes de progression est un compromis raisonnable contre l'ecriture
+ * disque a 60 Hz.
+ */
+const SAVE_INTERVAL = 4;
+let saveTimer = 0;
 
 /** Positionne la camera : hauteur des yeux, balancement et tremblement. */
 function updateCamera(dt: number): void {
@@ -109,6 +118,12 @@ export function update(dt: number): void {
 
   // L'invite d'ouverture de porte ne sert qu'au premier niveau.
   DOM.interactHint.style.opacity = game.level === 0 && isNearClosedDoor() ? '1' : '0';
+
+  saveTimer += step;
+  if (saveTimer >= SAVE_INTERVAL) {
+    saveTimer = 0;
+    saveRun();
+  }
 
   updateHUD();
   updateMinimap(step);

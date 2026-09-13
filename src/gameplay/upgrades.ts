@@ -80,6 +80,18 @@ export const ALL_UPGRADES: UpgradeDef[] = [
 ];
 
 /**
+ * Rejoue les ameliorations d'une partie reprise, dans l'ordre du sac. Les
+ * ameliorations modifient WEAPONS et CFG en place : une sauvegarde ne garde
+ * que le compte de chaque carte, et c'est ici qu'on en rededuit les stats.
+ */
+export function reapplyUpgrades(stacks: Readonly<Record<string, number>>): void {
+  for (const upgrade of ALL_UPGRADES) {
+    const count = stacks[upgrade.id] ?? 0;
+    for (let i = 0; i < count; i++) upgrade.apply();
+  }
+}
+
+/**
  * Tire `count` ameliorations distinctes, sans biais de tri, parmi celles qui
  * n'ont pas atteint leur plafond de cumul. Si les dix sont plafonnees, l'ecran
  * propose moins de cartes : le joueur a fait le tour du sac.

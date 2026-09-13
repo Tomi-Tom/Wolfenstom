@@ -71,6 +71,7 @@ export const DOM = {
   levelTransition: requireEl('level-transition'),
   leaderboardPanel: requireEl('leaderboard-panel'),
   leaderboardEntries: requireEl('leaderboard-entries'),
+  continueBtn: requireEl('btn-continue'),
   seedPanel: requireEl('seed-panel'),
   seedInput: requireEl<HTMLInputElement>('seed-input'),
   controlsInfo: requireEl('controls-info'),

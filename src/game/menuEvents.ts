@@ -12,12 +12,15 @@
 import { DOM } from '../core/dom';
 import { handleResize } from '../core/renderer';
 import { settings, setReduceMotion } from '../core/settings';
+import { loadRun } from '../core/runSave';
 import { decodeSeed } from '../core/seed';
 import { game } from '../core/state';
 import { resumeAudio } from '../engine/audio/engine';
 import { closeWeaponSwap } from '../gameplay/weaponSwap';
 import { renderLeaderboard } from '../ui/runStats';
-import { chooseUpgrade, deployFromBriefing, restartGame, resumeGame, startGame } from './flow';
+import {
+  chooseUpgrade, deployFromBriefing, restartGame, resumeGame, resumeSavedRun, startGame,
+} from './flow';
 
 /** Branche un gestionnaire de clic, en signalant un bouton manquant. */
 function onClick(id: string, handler: () => void): void {
@@ -69,6 +72,13 @@ function beginDescent(): void {
 /** Branche toute l'interface. */
 export function installMenuEvents(): void {
   onClick('btn-play', beginDescent);
+  onClick('btn-continue', () => {
+    if (game.state !== 'menu') return;
+    resumeAudio();
+    if (!resumeSavedRun()) DOM.continueBtn.style.display = 'none';
+  });
+  // Le bouton n'apparait qu'avec une partie a reprendre ; restartGame le cache.
+  if (loadRun()) DOM.continueBtn.style.display = 'block';
 
   onClick('btn-briefing-start', deployFromBriefing);
   onClick('btn-controls', () => togglePanel(DOM.controlsInfo));

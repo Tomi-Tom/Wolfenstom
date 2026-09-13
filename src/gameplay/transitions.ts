@@ -11,6 +11,7 @@
 import { CFG, MAX_LEVEL } from '../config/constants';
 import { DOM } from '../core/dom';
 import { unlockPointer } from '../core/pointer';
+import { clearRun } from '../core/runSave';
 import {
   clearGameTimeouts, game, gameTimeout, player, resetArenaState, world,
 } from '../core/state';
@@ -141,6 +142,7 @@ export function levelComplete(): void {
 
   // game.level est un indice : terminer le niveau MAX_LEVEL - 1 acheve la partie.
   if (game.level >= MAX_LEVEL - 1) {
+    clearRun();
     DOM.win.style.display = 'flex';
     DOM.winStats.innerHTML = `SCORE FINAL : ${game.score}`
       + `<br>TOTAL DES ÉLIMINATIONS : ${game.totalKills}`

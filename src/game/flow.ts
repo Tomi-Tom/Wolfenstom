@@ -15,6 +15,7 @@ import { getBiome } from '../config/biomes';
 import { CFG, ORIG_CFG, ORIG_WEAPONS, WEAPONS } from '../config/constants';
 import { DOM, hideAllScreens } from '../core/dom';
 import { lockPointer, unlockPointer } from '../core/pointer';
+import { clearRun, loadRun } from '../core/runSave';
 import {
   clearGameTimeouts, game, player, resetArenaState, resetCombo, resetGame, resetInputState,
   resetPlayer, world,
@@ -23,7 +24,7 @@ import { encodeSeed, getRunSeed, randomRunSeed, setRunSeed } from '../core/seed'
 import { startAmbient, stopAmbient } from '../engine/audio/ambient';
 import { resumeAudio } from '../engine/audio/engine';
 import { fadeTransition } from '../gameplay/transitions';
-import { showUpgradeScreen } from '../gameplay/upgrades';
+import { reapplyUpgrades, showUpgradeScreen } from '../gameplay/upgrades';
 import { resetTransients } from './transients';
 import { invalidateHUD } from '../ui/hud';
 import { buildWeaponModels, showOnly, switchWeapon } from '../weapons/viewmodel';
@@ -58,6 +59,8 @@ function initGameState(requestedSeed: number | null): void {
   // meme sans saisie : c'est ce qui permet d'afficher un code rejouable a la
   // fin de chaque partie.
   setRunSeed(requestedSeed ?? randomRunSeed());
+  // Une nouvelle descente efface l'ancienne, meme sur une autre graine.
+  clearRun();
 
   buildLevel(0);
   buildWeaponModels();
@@ -75,6 +78,58 @@ export function startGame(requestedSeed: number | null): void {
   DOM.splash.style.display = 'none';
   DOM.hud.style.display = 'none';
   DOM.briefing.style.display = 'flex';
+}
+
+/** Reprend une partie interrompue. Renvoie faux si rien n'est repris. */
+export function resumeSavedRun(): boolean {
+  const save = loadRun();
+  if (!save) return false;
+
+  WEAPONS.forEach((weapon, i) => Object.assign(weapon, ORIG_WEAPONS[i]));
+  Object.assign(CFG, ORIG_CFG);
+  resetGame();
+  resetPlayer();
+  resetCombo();
+  resetArenaState();
+  world.currentMapData = null;
+  resetTransients();
+
+  setRunSeed(save.seed);
+  game.level = save.level;
+  game.score = save.score;
+  game.totalKills = save.totalKills;
+  game.totalTimer = save.totalTimer;
+
+  // Les stats d'armes ne sont pas sauvegardees : on les rededuit du sac,
+  // puis on ecrase les modificateurs par les valeurs sauvegardees, qui font foi.
+  Object.assign(game.upgradeStacks, save.upgradeStacks);
+  reapplyUpgrades(game.upgradeStacks);
+  game.hasRegen = save.hasRegen;
+  game.dashCdMult = save.dashCdMult;
+  game.headshotBonus = save.headshotBonus;
+  game.comboTimerBonus = save.comboTimerBonus;
+  game.staminaMult = save.staminaMult;
+  CFG.MOVE_SPEED = save.moveSpeed;
+  CFG.MAX_HEALTH = save.maxHealth;
+
+  player.health = save.health;
+  player.weapons = [...save.weapons];
+  player.ammo = [...save.ammo];
+  player.keys = save.keys;
+  // Avant buildWeaponModels, qui affiche l'arme courante.
+  player.currentWeapon = save.currentWeapon;
+
+  buildLevel(save.level);
+  buildWeaponModels();
+  invalidateHUD();
+
+  game.state = 'briefing';
+  document.body.classList.add('in-game');
+  hideAllScreens();
+  DOM.splash.style.display = 'none';
+  DOM.hud.style.display = 'none';
+  DOM.briefing.style.display = 'flex';
+  return true;
 }
 
 /** Lance la partie depuis l'ecran de briefing. */
@@ -137,6 +192,9 @@ export function restartGame(): void {
   resetTransients();
 
   buildMenuScene();
+  // Quitter volontairement une partie, c'est y renoncer : rien a reprendre.
+  clearRun();
+  DOM.continueBtn.style.display = 'none';
   game.state = 'menu';
 }
 
