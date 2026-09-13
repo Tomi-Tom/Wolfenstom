@@ -31,6 +31,19 @@ export function buildRunStats(): string {
 }
 
 /** Enregistre la partie courante dans le tableau des scores. */
+/**
+ * Meilleur score enregistre avant la partie courante, ou `null` s'il n'y en a
+ * aucun. A lire **avant** saveHighScore(), sinon la descente qu'on vient de
+ * terminer s'y trouve deja et se compare a elle-meme.
+ */
+export function bestScoreBeforeThisRun(): number | null {
+  const scores = loadHighScores();
+  if (scores.length === 0) return null;
+  // Le tri est fait a l'ecriture, mais un fichier migre depuis l'ancien
+  // format peut arriver dans n'importe quel ordre : on prend le maximum.
+  return scores.reduce((best, entry) => Math.max(best, entry.score), 0);
+}
+
 export function saveHighScore(): void {
   const scores = loadHighScores();
   scores.push({

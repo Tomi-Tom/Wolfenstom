@@ -19,7 +19,7 @@ import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../
 import { triggerShake } from '../fx/shake';
 import { showDamageDirection } from '../ui/damageIndicators';
 import { resetMessages } from '../ui/messages';
-import { buildRunStats, saveHighScore } from '../ui/runStats';
+import { bestScoreBeforeThisRun, buildRunStats, saveHighScore } from '../ui/runStats';
 import { moveWithCollision } from '../world/collision';
 import { cleanupWeaponSwap, isSwapping } from './weaponSwap';
 
@@ -178,6 +178,29 @@ export function updateDamageFlash(dt: number): void {
   if (damageFlashTimer <= 0) DOM.damageFlash.style.opacity = '0';
 }
 
+/**
+ * Place la descente a cote de la meilleure enregistree.
+ *
+ * Le jeu gardait un classement, mais enterre derriere un bouton de l'ecran
+ * titre — c'est-a-dire nulle part, puisque c'est ici, juste apres avoir
+ * perdu, qu'un score veut dire quelque chose.
+ */
+function comparerAuRecord(previousBest: number | null): void {
+  DOM.deathCompare.classList.remove('is-record');
+  if (previousBest === null) {
+    DOM.deathCompare.textContent = 'Première descente enregistrée.';
+    return;
+  }
+  if (game.score > previousBest) {
+    DOM.deathCompare.textContent =
+      `Nouveau record : +${game.score - previousBest} sur votre meilleure descente.`;
+    DOM.deathCompare.classList.add('is-record');
+    return;
+  }
+  DOM.deathCompare.textContent =
+    `${previousBest - game.score} points sous votre meilleure descente (${previousBest}).`;
+}
+
 /** Fin de partie : bascule sur l'ecran de mort et fige tout ce qui tourne. */
 export function playerDeath(): void {
   if (game.state === 'dead') return;
@@ -194,12 +217,18 @@ export function playerDeath(): void {
   if (isSwapping()) cleanupWeaponSwap();
 
   clearRun();
+
+  // Lu avant saveHighScore() en fin de fonction : apres, la descente qu'on
+  // vient de perdre serait deja dans la liste et se comparerait a elle-meme.
+  const previousBest = bestScoreBeforeThisRun();
+
   DOM.death.style.display = 'flex';
   rendreFin(
     { chiffre: DOM.deathChiffre, lignes: DOM.deathStats, annonce: DOM.deathAnnonce },
     donneesMort(game.score, game.kills, game.level),
   );
   DOM.deathRunStats.innerHTML = buildRunStats();
+  comparerAuRecord(previousBest);
 
   // Le niveau en cours doit etre comptabilise avant d'enregistrer le score.
   game.totalKills += game.kills;

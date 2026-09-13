@@ -52,6 +52,7 @@ export const DOM = {
   deathChiffre: requireEl('death-chiffre'),
   deathStats: requireEl('death-stats'),
   deathAnnonce: requireEl('death-annonce'),
+  deathCompare: requireEl('death-compare'),
   deathRunStats: requireEl('death-run-stats'),
   levelComplete: requireEl('level-complete-screen'),
   levelChiffre: requireEl('level-chiffre'),
