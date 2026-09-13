@@ -13,39 +13,68 @@
 </head>
 <body>
 
+<!-- L'ECRAN D'ACCUEIL : LE DOS DE LA BOITE
+     Meme gabarit que la fiche du hub — numero de serie, statut, titre,
+     sous-titre, pitch, genre / joueurs / annee, signature en bas — rempli par
+     la palette du jeu. Le balisage et les classes viennent de <DosDeBoite />
+     (@tombp/arcade) ; arcade/dosDeBoite.ts remplit les creux depuis le
+     catalogue, qui est la seule source du pitch. -->
 <div id="splash-screen">
-  <div data-arcade-son></div>
-  <h1>WOLFENSTOM</h1>
-  <div class="subtitle">UNE DESCENTE STEAMPUNK</div>
-  <button class="menu-btn" id="btn-play" style="margin-top:3rem">DESCENDRE</button>
-  <button class="menu-btn" id="btn-continue" style="display:none">CONTINUER</button>
-  <button class="menu-btn" id="btn-controls">COMMANDES</button>
-  <button class="menu-btn" id="btn-leaderboard">CLASSEMENT</button>
-  <button class="menu-btn" id="btn-seed">GRAINE</button>
-  <a class="arcade-lien" data-arcade-lien href="https://arcade.tombp.fr/#TBP-002"
+  <section class="arcade-dos">
+    <header class="arcade-dos-barre">
+      <a class="arcade-lien" data-arcade-lien href="https://arcade.tombp.fr/#TBP-002"
      title="Retour a l'arcade — WOLFENSTOM 3D"><span class="arcade-lien-losange" aria-hidden="true"></span><span class="arcade-lien-mot">ARCADE</span></a>
-  <!-- La signature vit sur l'ecran-titre et nulle part ailleurs : le jeu prend
-       tout l'ecran une fois lance, et un lien pose sur le HUD serait un clic
-       accidentel en pleine fusillade. Nouvel onglet, pour la meme raison : une
-       descente en cours ne se rejoue pas. -->
-  <p class="signature">fait par <a href="https://www.tombp.fr" target="_blank" rel="noreferrer" title="Le site de Tomi-Tom (nouvel onglet)">Tomi-Tom</a></p>
-  <div id="seed-panel" style="display:none;margin-top:1rem;text-align:center">
-    <!-- Six caracteres utiles, mais decodeSeed tolere espaces et tirets : un
-         maxlength de 6 tronquerait « K3F-81Z » en une graine valide et
-         differente, sans le moindre signal. -->
-    <input id="seed-input" maxlength="12" inputmode="text" autocomplete="off" spellcheck="false" placeholder="ALÉATOIRE">
-    <div style="font-family:'Share Tech Mono';font-size:0.75rem;color:var(--copper);margin-top:0.5rem">LAISSER VIDE POUR UNE DESCENTE ALÉATOIRE</div>
-  </div>
-  <div class="click-prompt" id="controls-info" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1rem;line-height:1.8">
-    ZQSD — Se déplacer &nbsp;|&nbsp; Souris — Regarder &nbsp;|&nbsp; ←/→ — Tourner<br>
-    Clic gauche — Tirer &nbsp;|&nbsp; 1/2/3 — Armes<br>
-    E — Interagir &nbsp;|&nbsp; Shift — Sprinter<br>
-    Espace — Esquiver &nbsp;|&nbsp; Échap — Pause
-  </div>
-  <div id="leaderboard-panel" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1.5rem;text-align:left;max-width:24rem;line-height:1.7">
-    <div style="color:var(--ember);font-size:1rem;margin-bottom:0.5rem">HISTORIQUE DES DESCENTES</div>
-    <div id="leaderboard-entries"></div>
-  </div>
+      <div data-arcade-son></div>
+    </header>
+
+    <div class="arcade-dos-corps">
+      <p class="arcade-dos-meta">
+        <span class="arcade-dos-id" data-dos="id">TBP-002</span>
+        <span class="arcade-dos-statut" data-dos="statut"></span>
+      </p>
+
+      <h1 class="arcade-dos-titre">WOLFENSTOM</h1>
+      <div class="subtitle arcade-dos-sous" data-dos="sous">UNE DESCENTE STEAMPUNK</div>
+      <p class="arcade-dos-pitch" data-dos="pitch"></p>
+      <dl class="arcade-dos-specs" data-dos="specs"></dl>
+
+      <div class="arcade-dos-commandes">
+        <button class="menu-btn menu-btn--primary" id="btn-play">DESCENDRE</button>
+        <div class="menu-secondary">
+          <button class="menu-btn" id="btn-continue" style="display:none">CONTINUER</button>
+          <button class="menu-btn" id="btn-controls">COMMANDES</button>
+          <button class="menu-btn" id="btn-leaderboard">CLASSEMENT</button>
+          <button class="menu-btn" id="btn-seed">GRAINE</button>
+        </div>
+      </div>
+
+      <div id="seed-panel" style="display:none;margin-top:1rem">
+        <!-- Six caracteres utiles, mais decodeSeed tolere espaces et tirets : un
+             maxlength de 6 tronquerait « K3F-81Z » en une graine valide et
+             differente, sans le moindre signal. -->
+        <input id="seed-input" maxlength="12" inputmode="text" autocomplete="off" spellcheck="false" placeholder="ALÉATOIRE">
+        <div style="font-family:'Share Tech Mono';font-size:0.75rem;color:var(--copper);margin-top:0.5rem">LAISSER VIDE POUR UNE DESCENTE ALÉATOIRE</div>
+      </div>
+      <div class="click-prompt" id="controls-info" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1rem;line-height:1.8">
+        ZQSD — Se déplacer &nbsp;|&nbsp; Souris — Regarder &nbsp;|&nbsp; ←/→ — Tourner<br>
+        Clic gauche — Tirer &nbsp;|&nbsp; 1/2/3 — Armes<br>
+        E — Interagir &nbsp;|&nbsp; Shift — Sprinter<br>
+        Espace — Esquiver &nbsp;|&nbsp; Échap — Pause
+      </div>
+      <div id="leaderboard-panel" style="display:none;font-family:'Share Tech Mono';font-size:0.85rem;color:var(--copper);margin-top:1.5rem;text-align:left;max-width:24rem;line-height:1.7">
+        <div style="color:var(--ember);font-size:1rem;margin-bottom:0.5rem">HISTORIQUE DES DESCENTES</div>
+        <div id="leaderboard-entries"></div>
+      </div>
+    </div>
+
+    <!-- Un credit, pas une commande : il vit a cote du numero de disque et n'a
+         pas le droit de se lire comme un bouton de plus. Nouvel onglet, parce
+         qu'une descente en cours ne se rejoue pas. -->
+    <footer class="arcade-dos-pied">
+      <span data-dos="id">TBP-002</span>
+      <span class="signature">fait par <a href="https://www.tombp.fr" target="_blank" rel="noreferrer" title="Le site de Tomi-Tom (nouvel onglet)">Tomi-Tom</a></span>
+    </footer>
+  </section>
 </div>
 
 <canvas id="game-canvas"></canvas>

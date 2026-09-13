@@ -14,6 +14,7 @@
 /* ************************************************************************** */
 
 import { poserBoutonsSon } from './arcade/boutonSon';
+import { poserDosDeBoite } from './arcade/dosDeBoite';
 import { poserLiensArcade } from './arcade/lienArcade';
 import { TOUCH_DEVICE } from './core/pointer';
 import { camera, fatalError, renderer, scene } from './core/renderer';
@@ -43,6 +44,9 @@ if (!fatalError) {
   // Le bouton de son est autonome : il pose l'amorce audio et suit la cle
   // partagee `tombp.volume`. Il suffit de le monter pour que le son existe.
   poserBoutonsSon();
+  // Le pitch, le statut et la fiche technique de l'accueil viennent du
+  // catalogue du paquet, jamais d'une copie dans index.html.
+  poserDosDeBoite();
 
   installInputHandlers();
   installMenuEvents();
