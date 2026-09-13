@@ -12,7 +12,7 @@
 import * as THREE from 'three';
 import { CFG, WEAPONS } from '../config/constants';
 import { camera, scene } from '../core/renderer';
-import { input, player } from '../core/state';
+import { input, player, world } from '../core/state';
 import { disposeObject3D } from '../core/utils';
 import { DOM } from '../core/dom';
 import { WEAPON_MODELS } from './models';
@@ -136,6 +136,15 @@ export function updateWeaponView(dt: number): void {
     REST_POSITION.y + bobY - recoil,
     REST_POSITION.z + recoil * 0.5,
   );
+
+  // La lampe respire — 3 % a 0,7 Hz — et vacille de 15 % le temps que le recul
+  // retombe. Le vacillement se cale sur `recoil`, deja anime par le tir : une
+  // minuterie separee finirait par deriver du geste qu'elle accompagne.
+  if (weaponLight) {
+    const breathe = 1 + Math.sin(world.frameNow * 0.0044) * 0.03;
+    const muzzleKick = recoil > 0 ? 1 + (recoil / RECOIL_KICK) * 0.15 : 1;
+    weaponLight.intensity = WEAPON_LIGHT_INTENSITY * breathe * muzzleKick;
+  }
 
   const context = { firing: input.mouseDown };
   for (let i = 0; i < weaponMeshes.length; i++) {
