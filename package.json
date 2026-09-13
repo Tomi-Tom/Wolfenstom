@@ -10,7 +10,7 @@
     "typecheck": "tsc --noEmit",
     "check:headers": "node scripts/check-headers.mjs",
     "test": "vitest run",
-    "check": "npm run typecheck && npm run check:headers && npm run check:mapgen && npm run check:batches && npm run check:vision && npm run check:tint && npm run check:enemies && npm run check:path && npm run check:rng && npm run check:balance && npm run test && npm run build",
+    "check": "npm run typecheck && npm run check:headers && npm run check:mapgen && npm run check:batches && npm run check:vision && npm run check:tint && npm run check:enemies && npm run check:path && npm run check:rng && npm run check:balance && npm run check:pace && npm run test && npm run build",
     "check:mapgen": "vite-node scripts/check-mapgen.ts",
     "check:batches": "vite-node scripts/check-batches.ts",
     "check:vision": "vite-node scripts/check-vision.ts",
@@ -20,7 +20,8 @@
     "check:rng": "vite-node scripts/check-rng.ts",
     "check:lighting": "node scripts/check-lighting.mjs",
     "check:mobile-title": "node scripts/check-mobile-title.mjs",
-    "check:balance": "vite-node scripts/check-balance.ts"
+    "check:balance": "vite-node scripts/check-balance.ts",
+    "check:pace": "vite-node scripts/check-pace.ts"
   },
   "devDependencies": {
     "@types/node": "^22.20.2",
