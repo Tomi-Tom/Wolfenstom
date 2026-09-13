@@ -587,7 +587,12 @@ body.in-game #game-canvas {
   cursor: pointer; pointer-events: all;
   transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
   opacity: 0;
-  animation: uc-entree 0.35s ease-out forwards;
+  /* L'arrivee, puis le halo qui refroidit : la carte sort de la forge. */
+  animation: uc-entree 0.35s ease-out forwards, uc-halo 0.9s ease-out forwards;
+}
+@keyframes uc-halo {
+  from { box-shadow: 0 0 24px 4px rgba(255, 255, 255, 0.5); }
+  to { box-shadow: 0 0 12px 2px rgba(217, 144, 60, 0.25); }
 }
 @keyframes uc-entree {
   from { opacity: 0; transform: translateY(12px); }
@@ -595,8 +600,41 @@ body.in-game #game-canvas {
 }
 /* Mouvement reduit : les cartes sont deja la, sans arrivee decalee. */
 body.reduce-motion .upgrade-card { animation: none; opacity: 1; }
+body.reduce-motion .uc-impression { animation: none; opacity: 1; }
 @media (prefers-reduced-motion: reduce) {
   body:not(.reduce-motion-off) .upgrade-card { animation: none; opacity: 1; }
+  body:not(.reduce-motion-off) .uc-impression { animation: none; opacity: 1; }
+}
+
+/* ── L'IMPRESSION DE LA CARTE CHOISIE ──
+   Une demi-seconde plein ecran avant que le niveau suivant ne s'ouvre : c'est
+   le seul moment ou le joueur regarde encore ce qu'il vient de prendre. */
+.uc-impression {
+  position: fixed; inset: 0;
+  display: flex; flex-direction: column;
+  align-items: center; justify-content: center;
+  gap: 0.5rem; padding: 1rem;
+  text-align: center;
+  z-index: 2900;
+  background: rgba(18, 16, 14, 0.85);
+  pointer-events: none;
+  animation: uc-impression-in 0.5s ease-out forwards;
+}
+@keyframes uc-impression-in {
+  0% { opacity: 0; } 15% { opacity: 1; } 85% { opacity: 1; } 100% { opacity: 0; }
+}
+.uc-impression-name {
+  font-family: 'Jost', sans-serif; font-weight: 900;
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  color: var(--etincelle);
+}
+.uc-impression-desc {
+  font-family: 'Space Mono', monospace;
+  color: var(--laiton-sur-sombre);
+}
+.uc-impression-stack {
+  font-family: 'Space Mono', monospace;
+  color: var(--veilleuse-sur-sombre);
 }
 .upgrade-card .uc-stack {
   font-family: 'Space Mono', monospace;

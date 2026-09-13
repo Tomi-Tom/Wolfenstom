@@ -14,7 +14,7 @@
 
 import { CFG, WEAPONS } from '../config/constants';
 import { DOM } from '../core/dom';
-import { game, player } from '../core/state';
+import { game, gameTimeout, player } from '../core/state';
 import { playSound } from '../engine/audio/sfx';
 import { showMessage } from '../ui/messages';
 import { MAX_STACKS, eligibleIds } from './upgradeStacks';
@@ -110,6 +110,32 @@ function drawUpgrades(count: number): UpgradeDef[] {
 }
 
 /**
+ * L'impression de la carte choisie, plein ecran pendant une demi-seconde.
+ *
+ * Un ecran qui se ferme et un niveau qui se construit derriere : sans ce
+ * temps d'arret, le joueur ne sait pas ce qu'il vient de prendre, et le
+ * message du HUD arrive quand il regarde deja ailleurs.
+ */
+function imprimerChoix(upgrade: UpgradeDef): void {
+  const impression = document.createElement('div');
+  impression.className = 'uc-impression';
+
+  const nom = document.createElement('div');
+  nom.className = 'uc-impression-name';
+  nom.textContent = upgrade.name;
+  const desc = document.createElement('div');
+  desc.className = 'uc-impression-desc';
+  desc.textContent = upgrade.desc;
+  const pile = document.createElement('div');
+  pile.className = 'uc-impression-stack';
+  pile.textContent = `Pile : ${game.upgradeStacks[upgrade.id]}/${MAX_STACKS}`;
+
+  impression.append(nom, desc, pile);
+  document.body.append(impression);
+  gameTimeout(() => impression.remove(), 500);
+}
+
+/**
  * Affiche l'ecran d'amelioration. `onChosen` enchaine sur le niveau suivant —
  * injecte pour que ce module n'ait pas a connaitre le deroulement de la partie.
  */
@@ -154,6 +180,7 @@ export function showUpgradeScreen(onChosen: () => void): void {
       game.upgradeStacks[upgrade.id] = (game.upgradeStacks[upgrade.id] ?? 0) + 1;
       upgrade.apply();
       DOM.upgrade.style.display = 'none';
+      imprimerChoix(upgrade);
       showMessage(`AMÉLIORATION : ${upgrade.name}`);
       playSound('pickup');
       onChosen();
