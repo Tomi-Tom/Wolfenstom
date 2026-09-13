@@ -181,6 +181,8 @@ export function killEnemy(enemy: Enemy): void {
   game.kills++;
 
   playSound('enemy_death');
+  // Les engrenages qui roulent au sol, par-dessus le cri de la machine.
+  playSound('gearsSpill');
   spawnDeathEffect(enemy.x, enemy.z);
   triggerShake(0.01, 0.35);
   addKillFeedEntry(
@@ -416,6 +418,15 @@ function updateDeadEnemy(enemy: Enemy, dt: number): boolean {
   const progress = 1.5 - enemy.deathTimer;
   enemy.y = Math.min(0, -progress * 1.5);
   enemy.tilt = progress * 0.5;
+
+  // L'oeil s'eteint en 200 ms, bien avant que le corps ait fini de s'affaisser
+  // : c'est ce decalage qui dit qu'on a tue une machine et pas renverse un
+  // meuble. Il restait allume pendant toute la chute.
+  const eyeK = Math.max(0, 1 - progress / 0.2);
+  enemy.eyeColor.setRGB(
+    enemy.eyeBase.r * eyeK, enemy.eyeBase.g * eyeK, enemy.eyeBase.b * eyeK,
+  );
+
   return enemy.deathTimer <= 0;
 }
 
