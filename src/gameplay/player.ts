@@ -17,6 +17,7 @@ import { stopAmbient } from '../engine/audio/ambient';
 import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../core/state';
 import { triggerShake } from '../fx/shake';
 import { showDamageDirection } from '../ui/damageIndicators';
+import { resetMessages } from '../ui/messages';
 import { buildRunStats, saveHighScore } from '../ui/runStats';
 import { moveWithCollision } from '../world/collision';
 import { cleanupWeaponSwap, isSwapping } from './weaponSwap';
@@ -178,6 +179,8 @@ export function playerDeath(): void {
   document.body.classList.remove('in-game');
   unlockPointer();
   DOM.hud.style.display = 'none';
+  // Le bandeau de message survivrait sinon au-dessus de l'ecran de mort.
+  resetMessages();
 
   // Si le joueur meurt pendant l'ecran d'echange d'arme, cet ecran resterait
   // au-dessus de l'ecran de mort et un clic pourrait relancer la partie.

@@ -20,7 +20,7 @@ import { formatTime } from '../core/utils';
 import { playSound } from '../engine/audio/sfx';
 import { buildRunStats, saveHighScore } from '../ui/runStats';
 import { invalidateHUD } from '../ui/hud';
-import { showMessage } from '../ui/messages';
+import { resetMessages, showMessage } from '../ui/messages';
 import { buildWeaponModels, showOnly } from '../weapons/viewmodel';
 import { resetTransients } from '../game/transients';
 import { buildLevel } from '../world/level';
@@ -132,6 +132,8 @@ export function levelComplete(): void {
   document.body.classList.remove('in-game');
   unlockPointer();
   DOM.hud.style.display = 'none';
+  // Le bandeau de message survivrait sinon au-dessus de l'ecran de bilan.
+  resetMessages();
 
   game.totalKills += game.kills;
   game.totalTimer += game.timer;
