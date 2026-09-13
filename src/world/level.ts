@@ -39,7 +39,7 @@ import { spawnPickup } from '../gameplay/pickups';
 import { forgetProjectileLight, initProjectileLight } from '../gameplay/projectiles';
 import { clearDamageIndicators } from '../ui/damageIndicators';
 import { clearKillFeed } from '../ui/killFeed';
-import { initMinimap } from '../ui/minimap';
+import { initMinimap, resetMinimapFog } from '../ui/minimap';
 import { clearAnimatedDecor } from './animatedDecor';
 import { absorbBatched, flushBatches, resetBatches } from './decor/batcher';
 import { pickFurniture } from './decor/furniture';
@@ -57,6 +57,9 @@ import { WALL_PROPS } from './decor/wallProps';
  * liberer rendrait murs et portes invisibles au niveau suivant.
  */
 export function clearLevel(): void {
+  // Le brouillard de la minimap appartient au niveau qu'on quitte.
+  resetMinimapFog();
+
   // Un lot commence n'a plus de niveau ou aller : le garder retiendrait les
   // matrices d'un etage detruit jusqu'au prochain flush.
   resetBatches();

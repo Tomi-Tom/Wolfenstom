@@ -66,6 +66,18 @@ function drawDoor(
   ctx.fillRect(sx, sy, TILE_PX, TILE_PX);
 }
 
+/**
+ * Les cases deja approchees du niveau courant. Sans elle, la minimap livrait
+ * le plan entier des le premier pas : l'exploration n'avait plus d'objet, et
+ * la carte etait plus lisible que le jeu.
+ */
+let visited = new Set<number>();
+
+/** Efface le brouillard. Appele au demontage d'un niveau, pas ici. */
+export function resetMinimapFog(): void {
+  visited = new Set<number>();
+}
+
 export function updateMinimap(dt: number): void {
   const map = world.currentMap;
   if (!ctx || !map) return;
@@ -97,7 +109,15 @@ export function updateMinimap(dt: number): void {
       const gx = originX + dx;
       const gy = originY + dy;
       if (gx < 0 || gx >= width || gy < 0 || gy >= height) continue;
-      const cell = map.grid[gy * width + gx];
+
+      // Le brouillard se leve a 70 % du rayon de la carte : une case entrevue
+      // au bord du disque reste noire tant qu'on ne s'en approche pas.
+      const key = gy * width + gx;
+      const distSq = (gx - playerTileX) ** 2 + (gy - playerTileY) ** 2;
+      if (distSq < (viewRadius * 0.7) ** 2) visited.add(key);
+      if (!visited.has(key)) continue;
+
+      const cell = map.grid[key];
       if (cell === CELL.EMPTY) continue;
 
       const sx = HALF + (gx - playerTileX) * TILE_PX;
@@ -140,25 +160,21 @@ export function updateMinimap(dt: number): void {
   const insideDisc = (x: number, y: number) => (x - HALF) ** 2 + (y - HALF) ** 2 <= (HALF - 5) ** 2;
   const pulse = 0.6 + Math.sin(world.frameNow * 0.005) * 0.4;
 
-  // Deux passes plutot qu'une : la minimap est le seul endroit ou l'on voit
-  // qu'un automate ne nous a pas encore reperes — son oeil est monte a
-  // l'avant de la tete, donc invisible precisement quand il tourne le dos.
-  // Terne et fixe tant qu'il ignore le joueur, vif et pulsant une fois lance.
-  const drawEnemyDots = (engaged: boolean) => {
-    ctx.fillStyle = engaged ? `rgba(255,68,68,${pulse})` : 'rgba(160,60,60,0.5)';
-    for (const enemy of enemies) {
-      if (enemy.state === 'dead') continue;
-      if ((enemy.state === 'chase' || enemy.state === 'attack') !== engaged) continue;
-      const ex = HALF + (enemy.x / CFG.TILE - playerTileX) * TILE_PX;
-      const ez = HALF + (enemy.z / CFG.TILE - playerTileY) * TILE_PX;
-      if (!insideDisc(ex, ez)) continue;
-      ctx.beginPath();
-      ctx.arc(ex, ez, 3, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  };
-  drawEnemyDots(false);
-  drawEnemyDots(true);
+  // La minimap ne montre plus que les automates qui ont deja repere le joueur.
+  // Elle les montrait tous, a travers les murs : le cone de vision — la
+  // meilleure idee du jeu — ne servait plus a rien, puisque la carte disait
+  // deja ou ils etaient et le radar etait plus lisible que le monde. Celui qui
+  // patrouille ou enquete redevient invisible, comme dans le monde.
+  ctx.fillStyle = `rgba(196,71,44,${pulse})`;
+  for (const enemy of enemies) {
+    if (enemy.state !== 'chase' && enemy.state !== 'attack') continue;
+    const ex = HALF + (enemy.x / CFG.TILE - playerTileX) * TILE_PX;
+    const ez = HALF + (enemy.z / CFG.TILE - playerTileY) * TILE_PX;
+    if (!insideDisc(ex, ez)) continue;
+    ctx.beginPath();
+    ctx.arc(ex, ez, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
 
   ctx.fillStyle = 'rgba(200,80,20,0.6)';
   for (const barrel of barrels) {
