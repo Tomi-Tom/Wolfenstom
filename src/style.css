@@ -60,7 +60,7 @@
 body {
   background: var(--void);
   overflow: hidden;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--gold);
 }
 body.in-game { cursor: none; }
@@ -102,7 +102,7 @@ body.in-game #game-canvas {
 /* Le pitch, la fiche technique et le sous-titre prennent la matiere du jeu :
    le cadre est commun, l'interieur est libre. */
 #splash-screen .arcade-dos-pitch {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: clamp(0.85rem, 2.2vw, 1rem);
   color: var(--burnished);
   margin-top: 1rem;
@@ -111,7 +111,7 @@ body.in-game #game-canvas {
 #splash-screen .arcade-dos-specs { margin-top: 1rem; padding-top: 0.75rem; }
 #splash-screen .arcade-dos-commandes { margin-top: 1.25rem; }
 #splash-screen .arcade-dos-specs dd { color: var(--brass); }
-#splash-screen .arcade-dos-meta { font-family: 'Share Tech Mono', monospace; }
+#splash-screen .arcade-dos-meta { font-family: 'Space Mono', monospace; }
 
 /* Les commandes du jeu, sous la fiche : DESCENDRE d'abord, seul sur sa ligne,
    les quatre boutons secondaires en dessous. Les largeurs inegales du menu
@@ -124,7 +124,7 @@ body.in-game #game-canvas {
 #splash-screen .menu-btn--primary { min-width: 14rem; }
 
 #splash-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   /* Le logotype prend la mesure du gabarit (clamp du paquet) et non plus
      celle de l'ecran : dans une colonne de 62ch, 11vw coupait WOLFENSTOM en
      deux lignes des 1100 px de large. */
@@ -141,7 +141,7 @@ body.in-game #game-canvas {
 }
 
 #splash-screen .subtitle {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--copper);
   font-size: clamp(0.85rem, 2.2vw, 1.1rem);
   margin-top: 0.5rem;
@@ -150,7 +150,7 @@ body.in-game #game-canvas {
 }
 
 #splash-screen .click-prompt {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   color: var(--gold);
   font-size: 1.2rem;
   margin-top: 3rem;
@@ -167,7 +167,7 @@ body.in-game #game-canvas {
   z-index: 1;
   margin-top: 0;
   padding: 0.8rem 2.5rem;
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 1.1rem;
   color: var(--gold);
   background: transparent;
@@ -194,7 +194,7 @@ body.in-game #game-canvas {
    text-transform n'agit que sur l'affichage : la normalisation reelle de la
    saisie se fait dans decodeSeed. */
 #seed-input {
-  font-family: 'Share Tech Mono';
+  font-family: 'Space Mono', monospace;
   background: rgba(10, 7, 5, 0.5);
   border: 1px solid var(--brass);
   color: var(--gold);
@@ -232,14 +232,19 @@ body.in-game #game-canvas {
   background: linear-gradient(180deg, rgba(10,7,5,0.6) 0%, transparent 100%);
 }
 #hud-top #hud-level {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   color: var(--copper); font-size: 0.85rem;
   padding: 3px 10px;
   border: 1px solid rgba(155,94,42,0.3);
   background: rgba(10,7,5,0.5);
 }
+/* Le score passe au mono a chiffres tabulaires : Jost, comme Cinzel avant lui,
+   donne un 0 qu'on confond avec un O, et un compteur qui tressaute d'un
+   chiffre a l'autre. Space Mono a le zero barre et la chasse fixe. */
 #hud-top #hud-score {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
   font-size: 1.3rem; color: var(--burnished);
   padding: 3px 20px;
   border: 1px solid var(--brass);
@@ -247,7 +252,7 @@ body.in-game #game-canvas {
   min-width: 100px; text-align: center;
 }
 #hud-top #hud-timer {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--brass); font-size: 0.85rem;
 }
 
@@ -266,7 +271,7 @@ body.in-game #game-canvas {
   justify-content: center;
 }
 .ml-item {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 0.55rem; color: var(--copper);
   display: flex; align-items: center; gap: 3px;
 }
@@ -292,7 +297,7 @@ body.in-game #game-canvas {
   background: rgba(200,40,0,0.8);
   border-radius: 4px;
   display: flex; align-items: center; justify-content: center;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 14px; font-weight: bold; color: white;
 }
 #hud-health-track {
@@ -309,7 +314,7 @@ body.in-game #game-canvas {
   transition: width 0.15s;
 }
 #hud-health-text {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--burnished); font-size: 0.9rem;
   min-width: 30px;
 }
@@ -360,14 +365,14 @@ body.in-game #game-canvas {
 #hud-dash-label {
   position: absolute; inset: 0;
   display: flex; align-items: center; justify-content: center;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 0.55rem; color: var(--void);
   font-weight: bold;
 }
 
 /* Combo display */
 #hud-combo {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 1.2rem; color: var(--ember);
   text-shadow: 0 0 10px rgba(255,107,26,0.5);
   min-width: 80px; text-align: center;
@@ -379,11 +384,11 @@ body.in-game #game-canvas {
   text-align: right;
 }
 #hud-weapon-name {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 0.85rem; color: var(--brass);
 }
 #hud-ammo-counter {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 1.4rem; color: var(--burnished);
   line-height: 1;
 }
@@ -491,7 +496,7 @@ body.in-game #game-canvas {
   pointer-events: all;
 }
 #weapon-swap-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 2.5rem;
   color: var(--burnished);
   text-shadow: 0 0 20px rgba(245,208,122,0.4);
@@ -520,19 +525,19 @@ body.in-game #game-canvas {
   border: 1px solid var(--copper);
 }
 .swap-label {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--copper);
   font-size: 0.85rem;
   letter-spacing: 0.15em;
 }
 .swap-name {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   color: var(--gold);
   font-size: 1.1rem;
   margin: 0.5rem 0 0.3rem;
 }
 .swap-stats {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--copper);
   font-size: 0.75rem;
   line-height: 1.6;
@@ -540,14 +545,14 @@ body.in-game #game-canvas {
 .swap-stats .better { color: #44cc88; }
 .swap-stats .worse { color: #cc4444; }
 .swap-vs {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 2rem;
   color: var(--ember);
   text-shadow: 0 0 15px rgba(255,107,26,0.5);
 }
 .swap-hint {
   margin-top: 1.5rem;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--brass);
   font-size: 0.9rem;
   animation: pulse 2s ease-in-out infinite;
@@ -561,12 +566,12 @@ body.in-game #game-canvas {
   background: rgba(5,2,0,0.92);
 }
 #upgrade-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 2.5rem; color: var(--burnished);
   text-shadow: 0 0 25px rgba(245,208,122,0.4);
 }
 .upgrade-subtitle {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--copper); font-size: 0.9rem;
   margin: 0.5rem 0 1.5rem;
 }
@@ -591,11 +596,11 @@ body.in-game #game-canvas {
   font-size: 2rem; margin-bottom: 0.5rem;
 }
 .upgrade-card .uc-name {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   color: var(--gold); font-size: 1rem;
 }
 .upgrade-card .uc-desc {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--copper); font-size: 0.7rem;
   margin-top: 0.4rem; line-height: 1.4;
 }
@@ -609,7 +614,7 @@ body.in-game #game-canvas {
 }
 
 #death-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 900;
   font-size: clamp(2rem, 9vw, 4rem);
   color: var(--ember);
   text-shadow: 0 0 40px rgba(255,107,26,0.6);
@@ -635,14 +640,14 @@ body.reduce-motion #death-screen h1 { animation: none; }
 }
 
 #level-complete-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 900;
   font-size: clamp(1.8rem, 8vw, 3rem);
   color: var(--burnished);
   text-shadow: 0 0 30px rgba(245,208,122,0.5);
 }
 
 #win-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 900;
   font-size: clamp(2rem, 9vw, 3.5rem);
   background: linear-gradient(180deg, var(--burnished), var(--brass));
   -webkit-background-clip: text;
@@ -652,13 +657,13 @@ body.reduce-motion #death-screen h1 { animation: none; }
 }
 
 #pause-screen h1 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 900;
   font-size: 3.5rem;
   color: var(--brass);
   text-shadow: 0 0 30px rgba(200,146,42,0.4);
 }
 .pause-info {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   color: var(--copper);
   font-size: 1rem;
   margin-top: 0.5rem;
@@ -667,7 +672,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
 .screen-btn {
   margin-top: 2rem;
   padding: 1rem 3rem;
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 1.1rem;
   color: var(--gold);
   background: transparent;
@@ -694,14 +699,16 @@ body.reduce-motion #death-screen h1 { animation: none; }
    chiffre, trois lignes, puis les actions. Le paquet tient la structure ; le
    jeu ne pose ici que sa matiere — le chiffre en mono, les lignes en cuivre. */
 .arcade-fin-chiffre {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
 }
 .arcade-fin-lignes {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   letter-spacing: 0.08em;
 }
 .arcade-fin-action {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
 }
 
 #message-display {
@@ -709,7 +716,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
   top: 30%;
   left: 50%;
   transform: translateX(-50%);
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 1.5rem;
   color: var(--burnished);
   text-shadow: 0 0 20px rgba(245,208,122,0.5);
@@ -726,7 +733,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
   bottom: 18%;
   left: 50%;
   transform: translateX(-50%);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 1rem;
   color: var(--burnished);
   text-shadow: 0 0 10px rgba(245,208,122,0.4);
@@ -750,7 +757,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
   max-width: 280px;
 }
 .kill-entry {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 0.7rem; color: var(--brass);
   background: rgba(10,7,5,0.6);
   padding: 3px 8px; border-left: 2px solid var(--copper);
@@ -815,7 +822,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
 .briefing-border::after { top: -10px; right: -10px; }
 
 #briefing-screen h2 {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 2rem;
   color: var(--burnished);
   text-shadow: 0 0 20px rgba(245,208,122,0.4);
@@ -837,7 +844,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
 }
 
 .briefing-objectives li {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 1.1rem;
   color: var(--gold);
   padding: 0.6rem 0;
@@ -864,7 +871,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
 }
 
 .briefing-hint {
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 0.8rem;
   color: var(--copper);
   letter-spacing: 0.1em;
@@ -877,11 +884,11 @@ body.reduce-motion #death-screen h1 { animation: none; }
   border-radius: 3px;
   padding: 1px 6px;
   color: var(--burnished);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
 }
 
 #btn-briefing-start {
-  font-family: 'Cinzel Decorative', cursive;
+  font-family: 'Jost', sans-serif; font-weight: 700;
   font-size: 1.1rem;
   color: var(--gold);
   background: transparent;
@@ -906,7 +913,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
 /* Erreur bloquante affichee sur l'ecran titre (WebGL indisponible, ...) */
 .fatal-error {
   color: var(--ember);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 18px;
   margin-top: 24px;
   text-align: center;
@@ -935,7 +942,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
   top: max(1rem, env(safe-area-inset-top));
   left: max(1rem, env(safe-area-inset-left));
   z-index: 2;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
 }
 
 /* ── LE BOUTON DE SON ──
@@ -961,7 +968,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
 .signature {
   position: relative;
   z-index: 1;
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   letter-spacing: 0.2em;
   text-transform: uppercase;
   color: rgba(155, 94, 42, 0.85);
@@ -1112,7 +1119,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
   border: 0;
   background: none;
   color: var(--gold);
-  font-family: 'Share Tech Mono', monospace;
+  font-family: 'Space Mono', monospace;
   font-size: 0.7rem;
   letter-spacing: 0.08em;
   /* La boite est la cible ; le disque dessine est le `::before`, en retrait de

@@ -67,7 +67,7 @@ function renderTexture(text: string, headshot: boolean): THREE.CanvasTexture {
 
   const ctx = workCanvas.getContext('2d')!;
   ctx.clearRect(0, 0, workCanvas.width, workCanvas.height);
-  ctx.font = headshot ? 'bold 44px "Share Tech Mono"' : 'bold 48px "Share Tech Mono"';
+  ctx.font = headshot ? 'bold 44px "Space Mono", monospace' : 'bold 48px "Space Mono", monospace';
   ctx.fillStyle = headshot ? '#f5d07a' : '#ff4400';
   ctx.strokeStyle = headshot ? '#aa4400' : '#000000';
   ctx.lineWidth = headshot ? 5 : 4;
