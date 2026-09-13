@@ -859,6 +859,18 @@ body.reduce-motion #death-screen h1 { animation: none; }
   font-family: 'Share Tech Mono', monospace;
 }
 
+/* ── LE BOUTON DE SON ──
+   L'autre moitie du meme bandeau : en haut a droite, jamais en bas, ou il
+   croiserait le pouce en pleine partie. Lui aussi vient du paquet ; il ne
+   reste ici que sa place. */
+#splash-screen .arcade-son,
+#pause-screen .arcade-son {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  right: max(1rem, env(safe-area-inset-right));
+  z-index: 2;
+}
+
 /* ── SIGNATURE DE L'AUTEUR ──
    Au pied de la colonne, plus bas dans la hierarchie que les boutons de menu :
    l'oeil descend du titre aux commandes puis au credit sans qu'on ait a

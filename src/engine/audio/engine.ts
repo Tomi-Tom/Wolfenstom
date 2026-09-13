@@ -35,6 +35,18 @@ export function resumeAudio(): void {
   if (audioCtx.state === 'suspended') void audioCtx.resume();
 }
 
+/**
+ * Regle le volume general, de 0 (coupe) a 1. C'est le point d'entree du
+ * reglage partage de la collection (`tombp.volume`, voir arcade/volume.ts) :
+ * le jeu ne decide plus seul de sa puissance sonore.
+ *
+ * La rampe evite le clic que produirait un saut de gain sur un son en cours.
+ */
+export function setMasterVolume(volume: number): void {
+  const borne = Math.max(0, Math.min(1, Number.isFinite(volume) ? volume : 0));
+  masterGain.gain.setTargetAtTime(borne, audioCtx.currentTime, 0.05);
+}
+
 /* ---------- Description declarative d'un son ---------- */
 
 /** Mode de transition vers une valeur d'enveloppe. */

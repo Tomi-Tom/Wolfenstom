@@ -13,6 +13,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { poserBoutonsSon } from './arcade/boutonSon';
 import { poserLiensArcade } from './arcade/lienArcade';
 import { TOUCH_DEVICE } from './core/pointer';
 import { camera, fatalError, renderer, scene } from './core/renderer';
@@ -39,6 +40,9 @@ if (!fatalError) {
   // Les quatre liens de retour existent deja dans index.html ; le catalogue
   // du paquet leur redonne l'adresse et le titre du jeu.
   poserLiensArcade();
+  // Le bouton de son est autonome : il pose l'amorce audio et suit la cle
+  // partagee `tombp.volume`. Il suffit de le monter pour que le son existe.
+  poserBoutonsSon();
 
   installInputHandlers();
   installMenuEvents();
