@@ -25,6 +25,9 @@ import { cleanupWeaponSwap, isSwapping } from './weaponSwap';
 const FOOTSTEP_INTERVAL = 0.4;
 const FOOTSTEP_INTERVAL_SPRINT = 0.28;
 
+/** Vitesse de rotation au clavier, en radians par seconde. */
+const KEYBOARD_TURN_SPEED = 2.4;
+
 let footstepTimer = 0;
 
 /** Remet a zero les compteurs transitoires du deplacement. */
@@ -50,6 +53,11 @@ export function resetPlayerTransients(): void {
  * esquive et balancement de la marche.
  */
 export function updatePlayerMovement(dt: number): void {
+  // Repli quand le verrouillage du pointeur est refuse : sans cela le joueur
+  // avancerait sans jamais pouvoir viser.
+  if (inputKeys.ArrowLeft) player.angle -= KEYBOARD_TURN_SPEED * dt;
+  if (inputKeys.ArrowRight) player.angle += KEYBOARD_TURN_SPEED * dt;
+
   const forwardX = Math.sin(player.angle);
   const forwardZ = -Math.cos(player.angle);
   const rightX = Math.cos(player.angle);
