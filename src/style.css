@@ -47,7 +47,7 @@ body.in-game #game-canvas {
 
 #splash-screen h1 {
   font-family: 'Cinzel Decorative', cursive;
-  font-size: clamp(3rem, 8vw, 7rem);
+  font-size: clamp(2rem, 11vw, 7rem);
   font-weight: 900;
   background: linear-gradient(180deg, var(--burnished) 0%, var(--brass) 40%, var(--copper) 100%);
   -webkit-background-clip: text;

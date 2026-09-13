@@ -18,6 +18,7 @@
     "check:path": "vite-node scripts/check-path.ts",
     "check:rng": "vite-node scripts/check-rng.ts",
     "check:lighting": "node scripts/check-lighting.mjs",
+    "check:mobile-title": "node scripts/check-mobile-title.mjs",
     "check:balance": "vite-node scripts/check-balance.ts"
   },
   "devDependencies": {
