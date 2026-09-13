@@ -17,7 +17,7 @@ import { DOM } from '../core/dom';
 import { game, player } from '../core/state';
 import { playSound } from '../engine/audio/sfx';
 import { showMessage } from '../ui/messages';
-import { eligibleIds } from './upgradeStacks';
+import { MAX_STACKS, eligibleIds } from './upgradeStacks';
 
 export interface UpgradeDef {
   id: string;
@@ -133,6 +133,22 @@ export function showUpgradeScreen(onChosen: () => void): void {
     desc.className = 'uc-desc';
     desc.textContent = upgrade.desc;
     card.append(icon, name, desc);
+
+    // Le rappel de pile : sans lui, un deuxieme passage sur la meme carte ne
+    // dit pas si on la prend pour la premiere ou pour la derniere fois, et le
+    // plafond de trois prises reste invisible jusqu'a ce que la carte
+    // disparaisse du tirage sans explication.
+    const owned = game.upgradeStacks[upgrade.id] ?? 0;
+    if (owned > 0) {
+      const stack = document.createElement('div');
+      stack.className = 'uc-stack';
+      stack.textContent = `Déjà pris : ${owned}/${MAX_STACKS}`;
+      card.append(stack);
+    }
+
+    // Les trois cartes arrivent l'une apres l'autre : trois blocs identiques
+    // apparus d'un coup se lisent comme un mur, pas comme un choix.
+    card.style.animationDelay = `${DOM.upgradeChoices.children.length * 80}ms`;
 
     card.addEventListener('click', () => {
       game.upgradeStacks[upgrade.id] = (game.upgradeStacks[upgrade.id] ?? 0) + 1;

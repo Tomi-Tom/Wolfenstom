@@ -581,15 +581,32 @@ body.in-game #game-canvas {
 }
 .upgrade-card {
   background: rgba(30,22,16,0.8);
-  border: 2px solid var(--brass);
+  border: 2px solid var(--laiton);
   padding: 1.2rem 1.5rem;
   text-align: center; min-width: 180px;
   cursor: pointer; pointer-events: all;
-  transition: all 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+  opacity: 0;
+  animation: uc-entree 0.35s ease-out forwards;
+}
+@keyframes uc-entree {
+  from { opacity: 0; transform: translateY(12px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+/* Mouvement reduit : les cartes sont deja la, sans arrivee decalee. */
+body.reduce-motion .upgrade-card { animation: none; opacity: 1; }
+@media (prefers-reduced-motion: reduce) {
+  body:not(.reduce-motion-off) .upgrade-card { animation: none; opacity: 1; }
+}
+.upgrade-card .uc-stack {
+  font-family: 'Space Mono', monospace;
+  font-size: 0.7rem;
+  color: var(--veilleuse-sur-sombre);
+  margin-top: 0.4rem;
 }
 .upgrade-card:hover {
-  border-color: var(--burnished);
-  box-shadow: 0 0 25px rgba(245,208,122,0.3);
+  border-color: var(--etincelle);
+  box-shadow: 0 0 25px rgba(255, 217, 138, 0.3);
   transform: translateY(-4px);
 }
 .upgrade-card .uc-icon {
