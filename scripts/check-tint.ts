@@ -114,5 +114,37 @@ check('une teinte deja claire reste elle-meme', normalizeTint('#ffffff').every((
 check('un gris donne une teinte neutre', normalizeTint('#404040').every((c) => c === 1));
 check('un noir absolu ne divise pas par zero', normalizeTint('#000000').every((c) => c === 1));
 
+console.log('\nContraste du HUD sur les deux eclairages');
+// La zone eclairee par la lampe et la zone froide sont deux fonds differents :
+// une seule teinte de HUD ne peut pas etre lisible sur les deux. D'ou les deux
+// variantes par accent, et ces quatre mesures qui les verrouillent. Le mur
+// eclaire de reference est ce que l'audit mesure a bout portant d'une lampe.
+{
+  const relLum = ([r, g, b]: Rgb): number => {
+    const f = (c: number) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+  };
+  const contrast = (a: string, b: string): number => {
+    const la = relLum(parseHex(a));
+    const lb = relLum(parseHex(b));
+    const [hi, lo] = la > lb ? [la, lb] : [lb, la];
+    return (hi + 0.05) / (lo + 0.05);
+  };
+
+  const MUR_SOMBRE = '#12100E';
+  const MUR_CLAIR = '#5a4a30';
+  const WCAG_MIN = 4.5;
+  const mesures: [string, string, string][] = [
+    ['laiton (sombre) lisible sur mur sombre', '#E8A85C', MUR_SOMBRE],
+    ['laiton (clair) lisible sur mur eclaire', '#EDCAA1', MUR_CLAIR],
+    ['veilleuse (sombre) lisible sur mur sombre', '#8FC7DE', MUR_SOMBRE],
+    ['veilleuse (clair) lisible sur mur eclaire', '#B2D5E4', MUR_CLAIR],
+  ];
+  for (const [label, teinte, fond] of mesures) {
+    const ratio = contrast(teinte, fond);
+    check(label, ratio >= WCAG_MIN, `${ratio.toFixed(2)}:1 >= ${WCAG_MIN}:1`);
+  }
+}
+
 console.log(failures === 0 ? '\nToutes les verifications passent.\n' : `\n${failures} verification(s) en echec.\n`);
 process.exit(failures === 0 ? 0 : 1);

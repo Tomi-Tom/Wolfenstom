@@ -11,11 +11,40 @@
   --void: #0a0705;
   --abyss: #120e08;
   --coal: #1e1610;
-  --brass: #c8922a;
-  --gold: #e8b84b;
-  --burnished: #f5d07a;
-  --copper: #9b5e2a;
-  --ember: #ff6b1a;
+  /* ── LA CHAUFFERIE, A LA LAMPE ──
+     Cinq couleurs, et pas une de plus : le fond, la chaleur du haut de la
+     descente, l'etincelle, le froid du bas, et le danger. */
+  --fonte: #12100E;      /* fond, murs non eclaires — jamais du noir pur */
+  --laiton: #D9903C;     /* la lampe, l'arme, la chaleur du haut de la descente */
+  --etincelle: #FFD98A;  /* flash de bouche, braises, marqueur de touche, score */
+  --veilleuse: #5FA8C7;  /* oeil des automates, froid du bas, portes */
+  --rouille: #C4472C;    /* degats, alerte, arene verrouillee, vie basse */
+
+  /* Le contraste vit entre la zone eclairee et la zone froide, jamais a
+     l'interieur d'une zone : une seule teinte ne peut pas servir aux deux
+     eclairages du jeu. D'ou deux variantes par accent, verrouillees par
+     check:tint contre les deux murs de reference.
+     Le plan prevoyait des variantes SOMBRES pour le mur eclaire ; la mesure
+     dit l'inverse. Un mur a bout portant de lampe vaut #5a4a30, soit une
+     luminance relative de 0,073 : aucune couleur, meme le noir, n'atteint
+     4,5:1 en descendant sous lui. La deuxieme variante monte donc, elle ne
+     descend pas. */
+  --laiton-sur-sombre: #E8A85C;   /* 9,2:1 sur un mur non eclaire */
+  --laiton-sur-clair: #EDCAA1;    /* 5,5:1 sur un mur a bout portant */
+  --veilleuse-sur-sombre: #8FC7DE;
+  --veilleuse-sur-clair: #B2D5E4;
+
+  /* Alias retro-compatibles : les ~80 usages de var(--brass) et consorts
+     continuent de lire ces noms, et les taches suivantes les remplacent la
+     ou elles touchent deja au fichier. */
+  --brass: var(--laiton);
+  --gold: var(--etincelle);
+  --burnished: var(--etincelle);
+  /* Le plan pointait --copper sur la variante « sur clair » ; toute
+     l'interface 2D est posee sur des voiles quasi noirs, donc c'est la
+     variante « sur sombre » qui s'y lit. */
+  --copper: var(--veilleuse-sur-sombre);
+  --ember: var(--rouille);
   --steam: rgba(220,200,170,0.06);
 
   /* Les quatre variables de @tombp/arcade, remplies par la palette du jeu.
