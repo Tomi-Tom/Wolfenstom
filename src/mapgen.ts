@@ -97,9 +97,21 @@ function inBounds(x: number, y: number, w: number, h: number): boolean {
 }
 
 /* ---------- Pass 1: Grid Init ---------- */
+/**
+ * Le palier de taille plafonne au niveau 12 : au-dela, la carte cesse de
+ * grandir. Mesure (scripts/check-pace.ts) : sans ce plafond, les niveaux
+ * 20-29 pesaient a eux seuls 66% de la distance totale d'une descente et
+ * portaient la duree moyenne a ~48 min, tres loin de la cible. Le rapport
+ * d'audit relie deja ce grossissement sans fin aux couloirs qui s'allongent
+ * pendant que le joueur devient plus fort (section B, "la courbe de
+ * difficulte est a l'envers").
+ */
+const SIZE_LEVEL_CAP = 12;
+
 function initGrid(level: number): { width: number; height: number; grid: number[] } {
-  const minSize: number = 20 + level * 2;
-  const maxSize: number = 25 + level * 5;
+  const sizeLevel = Math.min(level, SIZE_LEVEL_CAP);
+  const minSize: number = 20 + sizeLevel * 2;
+  const maxSize: number = 25 + sizeLevel * 5;
   const width: number = randomInt(minSize, maxSize);
   const height: number = randomInt(minSize, maxSize);
   const grid: number[] = new Array(width * height).fill(1);
@@ -108,7 +120,7 @@ function initGrid(level: number): { width: number; height: number; grid: number[
 
 /* ---------- Pass 2: Room Placement ---------- */
 function placeRooms(grid: number[], W: number, H: number, level: number): Room[] {
-  const targetCount: number = Math.min(8 + level * 3, 35);
+  const targetCount: number = Math.min(8 + Math.min(level, SIZE_LEVEL_CAP) * 3, 35);
   const minGap: number = W < 25 ? 1 : 2;
   const rooms: Room[] = [];
 
