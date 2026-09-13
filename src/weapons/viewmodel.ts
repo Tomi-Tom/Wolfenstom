@@ -22,6 +22,18 @@ const REST_POSITION = { x: 0.35, y: -0.3, z: -0.5 };
 
 /** Recul applique au tir, puis vitesse de retour a la position de repos. */
 const RECOIL_KICK = 0.08;
+
+/**
+ * La temperature de la lampe, de 0 (laiton, en haut de la forteresse) a 1
+ * (veilleuse, tout en bas). Elle glisse au lieu de sauter : la descente doit
+ * se sentir, pas se lire.
+ */
+const LAITON = new THREE.Color(0xD9903C);
+const VEILLEUSE = new THREE.Color(0x5FA8C7);
+/** Constante de temps du glissement, en secondes. */
+const TEMPERATURE_TAU = 3;
+let temperatureCible = 0;
+let temperatureActuelle = 0;
 const RECOIL_RECOVERY = 0.5;
 
 /** Vitesse d'extinction du flash de bouche. */
@@ -92,6 +104,20 @@ export function buildWeaponModels(): void {
   scene.add(camera);
 }
 
+/**
+ * Cible vers laquelle la couleur de la lampe glisse, de 0 (laiton) a 1
+ * (veilleuse). Appelee a chaque changement d'etage.
+ */
+export function setLampTemperature(t: number): void {
+  temperatureCible = Math.max(0, Math.min(1, t));
+}
+
+/** Remet la lampe au laiton, sans glissement : une partie commence en haut. */
+export function resetLampTemperature(): void {
+  temperatureCible = 0;
+  temperatureActuelle = 0;
+}
+
 /** Change d'arme si le joueur la possede deja. */
 export function switchWeapon(index: number): void {
   if (!player.weapons[index] || index === player.currentWeapon) return;
@@ -140,7 +166,10 @@ export function updateWeaponView(dt: number): void {
   // La lampe respire — 3 % a 0,7 Hz — et vacille de 15 % le temps que le recul
   // retombe. Le vacillement se cale sur `recoil`, deja anime par le tir : une
   // minuterie separee finirait par deriver du geste qu'elle accompagne.
+  temperatureActuelle += (temperatureCible - temperatureActuelle)
+    * Math.min(1, dt / TEMPERATURE_TAU);
   if (weaponLight) {
+    weaponLight.color.copy(LAITON).lerp(VEILLEUSE, temperatureActuelle);
     const breathe = 1 + Math.sin(world.frameNow * 0.0044) * 0.03;
     const muzzleKick = recoil > 0 ? 1 + (recoil / RECOIL_KICK) * 0.15 : 1;
     weaponLight.intensity = WEAPON_LIGHT_INTENSITY * breathe * muzzleKick;

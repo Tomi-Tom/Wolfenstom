@@ -12,7 +12,7 @@
 /* ************************************************************************** */
 
 import { getBiome } from '../config/biomes';
-import { CFG, ORIG_CFG, ORIG_WEAPONS, WEAPONS } from '../config/constants';
+import { CFG, MAX_LEVEL, ORIG_CFG, ORIG_WEAPONS, WEAPONS } from '../config/constants';
 import { DOM, hideAllScreens } from '../core/dom';
 import { lockPointer, unlockPointer } from '../core/pointer';
 import { clearRun, loadRun } from '../core/runSave';
@@ -27,7 +27,9 @@ import { fadeTransition } from '../gameplay/transitions';
 import { reapplyUpgrades, showUpgradeScreen } from '../gameplay/upgrades';
 import { resetTransients } from './transients';
 import { invalidateHUD } from '../ui/hud';
-import { buildWeaponModels, showOnly, switchWeapon } from '../weapons/viewmodel';
+import {
+  buildWeaponModels, resetLampTemperature, setLampTemperature, showOnly, switchWeapon,
+} from '../weapons/viewmodel';
 import { buildLevel } from '../world/level';
 import { buildMenuScene } from '../world/menuScene';
 
@@ -61,6 +63,11 @@ function initGameState(requestedSeed: number | null): void {
   setRunSeed(requestedSeed ?? randomRunSeed());
   // Une nouvelle descente efface l'ancienne, meme sur une autre graine.
   clearRun();
+
+  // Une descente commence en haut, a la lumiere de laiton. L'appel est
+  // explicite plutot que laisse a la valeur par defaut du module : il dit que
+  // la temperature appartient a l'etat de la partie, pas au chargement.
+  resetLampTemperature();
 
   buildLevel(0);
   buildWeaponModels();
@@ -149,6 +156,8 @@ export function nextLevel(): void {
   fadeTransition(() => {
     resetInputState();
     game.level++;
+    // Du laiton chaud du premier etage au bleu de veilleuse du dernier.
+    setLampTemperature(game.level / (MAX_LEVEL - 1));
     game.timer = 0;
     game.kills = 0;
     world.currentMapData = null;
