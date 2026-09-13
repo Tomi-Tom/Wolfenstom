@@ -1,3 +1,9 @@
+/* Le cadre commun de la collection : lien de retour, bouton de son, gabarits
+   d'accueil et de fin. Le paquet n'ecrit aucune couleur en dur — il lit les
+   quatre variables ci-dessous, que Wolfenstom remplit avec ses propres teintes.
+   On reconnait le meuble, pas la couleur. */
+@import '@tombp/arcade/arcade.css';
+
 /* ═══════════════════════════════════════
    SECTION: CSS VARIABLES & BASE STYLES
    ═══════════════════════════════════════ */
@@ -11,6 +17,14 @@
   --copper: #9b5e2a;
   --ember: #ff6b1a;
   --steam: rgba(220,200,170,0.06);
+
+  /* Les quatre variables de @tombp/arcade, remplies par la palette du jeu.
+     La cinquieme regle le texte pose SUR l'accent (le bouton REJOUER). */
+  --arcade-encre: var(--burnished);
+  --arcade-fond: rgba(10, 7, 5, 0.55);
+  --arcade-trait: color-mix(in srgb, var(--brass) 35%, transparent);
+  --arcade-accent: var(--gold);
+  --arcade-fond-sur-accent: var(--void);
 }
 
 * { margin: 0; padding: 0; box-sizing: border-box; }
@@ -828,35 +842,28 @@ body.reduce-motion #death-screen h1 { animation: none; }
 /* Le plancher de 44 px : la sortie du jeu mesurait trente et un pixels de haut.
    C'est une commande qui parait mineure, et c'est exactement pour cela qu'elle
    avait echappe a la regle du pouce. */
-.hub-link {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  margin-top: 2rem;
-  padding: 0.45rem 1.4rem;
-  font-family: 'Cinzel Decorative', cursive;
-  font-size: 0.72rem;
-  letter-spacing: 0.24em;
-  color: var(--brass);
-  text-decoration: none;
-  border: 1px solid rgba(200, 146, 42, 0.35);
-  border-radius: 2px;
-  opacity: 0.75;
-  transition: all 0.3s;
-}
-.hub-link:hover {
-  color: var(--gold);
-  border-color: var(--brass);
-  opacity: 1;
-  box-shadow: 0 0 14px rgba(200, 146, 42, 0.35);
+/* ── LE RETOUR A L'ARCADE ──
+   Le lien lui-meme vient de @tombp/arcade (losange + ARCADE, 44 px de haut,
+   couleurs prises sur les quatre variables) : il ne reste ici que sa place.
+   En haut a gauche sur les quatre ecrans ou le contrat l'exige — l'accueil,
+   la pause, la mort et la victoire — et jamais pendant l'action, ou une
+   sortie sur le trajet du pouce serait un piege. */
+#splash-screen .arcade-lien,
+#pause-screen .arcade-lien,
+#death-screen .arcade-lien,
+#win-screen .arcade-lien {
+  position: absolute;
+  top: max(1rem, env(safe-area-inset-top));
+  left: max(1rem, env(safe-area-inset-left));
+  z-index: 2;
+  font-family: 'Share Tech Mono', monospace;
 }
 
 /* ── SIGNATURE DE L'AUTEUR ──
-   Sous le retour au hub, plus bas dans la hierarchie que lui, qui est deja plus
-   bas que les boutons de menu : trois etages d'importance decroissante que l'oeil
-   descend sans qu'on ait a l'ecrire.
+   Au pied de la colonne, plus bas dans la hierarchie que les boutons de menu :
+   l'oeil descend du titre aux commandes puis au credit sans qu'on ait a
+   l'ecrire. (Le retour a l'arcade, lui, a rejoint le coin haut gauche que le
+   cadre commun lui reserve.)
    Le survol n'emprunte rien au reste de la page : ici tout ce qui compte est
    cercle d'un cadre de laiton, alors la signature ne s'encadre pas — elle
    chauffe. Le cuivre froid passe au laiton poli et la lueur monte, comme un
@@ -1127,7 +1134,7 @@ body.touch-device {
 body.touch-device .menu-btn,
 body.touch-device .screen-btn,
 body.touch-device .swap-card,
-body.touch-device .hub-link,
+body.touch-device .arcade-lien,
 body.touch-device .upgrade-card {
   touch-action: manipulation;
 }

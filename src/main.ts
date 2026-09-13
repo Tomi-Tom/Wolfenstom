@@ -13,6 +13,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { poserLiensArcade } from './arcade/lienArcade';
 import { TOUCH_DEVICE } from './core/pointer';
 import { camera, fatalError, renderer, scene } from './core/renderer';
 import { setReduceMotion, settings } from './core/settings';
@@ -34,6 +35,10 @@ if (!fatalError) {
   // Applique la preference d'accessibilite avant le premier rendu, pour que
   // l'ecran titre respecte deja le choix du joueur.
   setReduceMotion(settings.reduceMotion);
+
+  // Les quatre liens de retour existent deja dans index.html ; le catalogue
+  // du paquet leur redonne l'adresse et le titre du jeu.
+  poserLiensArcade();
 
   installInputHandlers();
   installMenuEvents();
