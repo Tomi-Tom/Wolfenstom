@@ -15,6 +15,7 @@
 
 import { poserBoutonsSon } from './arcade/boutonSon';
 import { poserDosDeBoite } from './arcade/dosDeBoite';
+import { poserBoutonsPartage } from './arcade/ecranFin';
 import { poserLiensArcade } from './arcade/lienArcade';
 import { TOUCH_DEVICE } from './core/pointer';
 import { camera, fatalError, renderer, scene } from './core/renderer';
@@ -47,6 +48,8 @@ if (!fatalError) {
   // Le pitch, le statut et la fiche technique de l'accueil viennent du
   // catalogue du paquet, jamais d'une copie dans index.html.
   poserDosDeBoite();
+  // Le troisieme bouton des ecrans de fin, celui qui manquait au contrat.
+  poserBoutonsPartage();
 
   installInputHandlers();
   installMenuEvents();

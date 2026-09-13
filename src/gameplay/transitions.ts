@@ -8,6 +8,7 @@
 /*                                                                            */
 /* ************************************************************************** */
 
+import { donneesFinDeNiveau, donneesVictoire, rendreFin } from '../arcade/ecranFin';
 import { CFG, MAX_LEVEL } from '../config/constants';
 import { DOM } from '../core/dom';
 import { unlockPointer } from '../core/pointer';
@@ -146,15 +147,17 @@ export function levelComplete(): void {
   if (game.level >= MAX_LEVEL - 1) {
     clearRun();
     DOM.win.style.display = 'flex';
-    DOM.winStats.innerHTML = `SCORE FINAL : ${game.score}`
-      + `<br>TOTAL DES ÉLIMINATIONS : ${game.totalKills}`
-      + `<br>TEMPS TOTAL : ${formatTime(game.totalTimer)}`;
+    rendreFin(
+      { chiffre: DOM.winChiffre, lignes: DOM.winStats, annonce: DOM.winAnnonce },
+      donneesVictoire(game.score, game.totalKills, formatTime(game.totalTimer)),
+    );
     DOM.winRunStats.innerHTML = buildRunStats();
     saveHighScore();
   } else {
     DOM.levelComplete.style.display = 'flex';
-    DOM.levelStats.innerHTML = `SCORE : ${game.score}`
-      + `<br>ÉLIMINATIONS : ${game.kills}`
-      + `<br>TEMPS : ${formatTime(game.timer)}`;
+    rendreFin(
+      { chiffre: DOM.levelChiffre, lignes: DOM.levelStats },
+      donneesFinDeNiveau(game.score, game.kills, game.level, formatTime(game.timer), MAX_LEVEL),
+    );
   }
 }

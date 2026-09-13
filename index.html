@@ -157,19 +157,37 @@
   </div>
 </div>
 
-<div id="death-screen">
-  <h1>DÉFAILLANCE SYSTÈME</h1>
-  <div class="screen-stats" id="death-stats"></div>
-  <div class="screen-stats" id="death-run-stats"></div>
-  <button class="screen-btn" id="btn-restart">RÉINITIALISER</button>
-  <a class="arcade-lien" data-arcade-lien href="https://arcade.tombp.fr/#TBP-002"
-     title="Retour a l'arcade — WOLFENSTOM 3D"><span class="arcade-lien-losange" aria-hidden="true"></span><span class="arcade-lien-mot">ARCADE</span></a>
+<!-- LES ECRANS DE FIN : VERDICT, CHIFFRE, TROIS LIGNES
+     Le gabarit de <EcranFin /> (@tombp/arcade), reproduit en DOM vanille. Les
+     trois actions gardent toujours le meme ordre — REJOUER, L'ARCADE,
+     PARTAGER — c'est le seul point ou le cadre commun impose quelque chose au
+     jeu : trois boutons qui changent de place d'un jeu a l'autre obligent a
+     lire au lieu de viser. -->
+<div id="death-screen" class="arcade-fin">
+  <!-- Sans region live, la fin de partie est silencieuse pour un lecteur
+       d'ecran : on entend le bouton REJOUER, jamais le resultat. -->
+  <div role="status" class="arcade-sr" id="death-annonce"></div>
+  <h1 class="arcade-fin-verdict">DÉFAILLANCE SYSTÈME</h1>
+  <p class="arcade-fin-chiffre" id="death-chiffre">0</p>
+  <ul class="arcade-fin-lignes" id="death-stats"></ul>
+  <div class="arcade-fin-libre">
+    <div class="screen-stats" id="death-run-stats"></div>
+  </div>
+  <nav class="arcade-fin-actions" aria-label="Fin de partie">
+    <button type="button" class="arcade-fin-action est-premiere" id="btn-restart">REJOUER</button>
+    <a class="arcade-lien arcade-fin-action" data-arcade-lien href="https://arcade.tombp.fr/#TBP-002"
+       title="Retour a l'arcade — WOLFENSTOM 3D"><span class="arcade-lien-losange" aria-hidden="true"></span><span class="arcade-lien-mot">ARCADE</span></a>
+    <button type="button" class="arcade-fin-action" data-arcade-partage>PARTAGER</button>
+  </nav>
 </div>
 
-<div id="level-complete-screen">
-  <h1>SECTEUR NETTOYÉ</h1>
-  <div class="screen-stats" id="level-stats"></div>
-  <button class="screen-btn" id="btn-next-level">SECTEUR SUIVANT</button>
+<div id="level-complete-screen" class="arcade-fin">
+  <h1 class="arcade-fin-verdict">SECTEUR NETTOYÉ</h1>
+  <p class="arcade-fin-chiffre" id="level-chiffre">0</p>
+  <ul class="arcade-fin-lignes" id="level-stats"></ul>
+  <nav class="arcade-fin-actions" aria-label="Fin de niveau">
+    <button type="button" class="arcade-fin-action est-premiere" id="btn-next-level">SECTEUR SUIVANT</button>
+  </nav>
 </div>
 
 <div id="upgrade-screen">
@@ -178,13 +196,20 @@
   <div id="upgrade-choices"></div>
 </div>
 
-<div id="win-screen">
-  <h1>VICTOIRE</h1>
-  <div class="screen-stats" id="win-stats"></div>
-  <div class="screen-stats" id="run-stats"></div>
-  <button class="screen-btn" id="btn-win-restart">REJOUER</button>
-  <a class="arcade-lien" data-arcade-lien href="https://arcade.tombp.fr/#TBP-002"
-     title="Retour a l'arcade — WOLFENSTOM 3D"><span class="arcade-lien-losange" aria-hidden="true"></span><span class="arcade-lien-mot">ARCADE</span></a>
+<div id="win-screen" class="arcade-fin">
+  <div role="status" class="arcade-sr" id="win-annonce"></div>
+  <h1 class="arcade-fin-verdict">VICTOIRE</h1>
+  <p class="arcade-fin-chiffre" id="win-chiffre">0</p>
+  <ul class="arcade-fin-lignes" id="win-stats"></ul>
+  <div class="arcade-fin-libre">
+    <div class="screen-stats" id="run-stats"></div>
+  </div>
+  <nav class="arcade-fin-actions" aria-label="Fin de partie">
+    <button type="button" class="arcade-fin-action est-premiere" id="btn-win-restart">REJOUER</button>
+    <a class="arcade-lien arcade-fin-action" data-arcade-lien href="https://arcade.tombp.fr/#TBP-002"
+       title="Retour a l'arcade — WOLFENSTOM 3D"><span class="arcade-lien-losange" aria-hidden="true"></span><span class="arcade-lien-mot">ARCADE</span></a>
+    <button type="button" class="arcade-fin-action" data-arcade-partage>PARTAGER</button>
+  </nav>
 </div>
 
 <div id="weapon-swap-screen">

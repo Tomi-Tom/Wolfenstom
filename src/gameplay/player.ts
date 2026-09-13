@@ -9,6 +9,7 @@
 /* ************************************************************************** */
 
 import { CFG } from '../config/constants';
+import { donneesMort, rendreFin } from '../arcade/ecranFin';
 import { DOM } from '../core/dom';
 import { unlockPointer } from '../core/pointer';
 import { clearRun } from '../core/runSave';
@@ -188,7 +189,10 @@ export function playerDeath(): void {
 
   clearRun();
   DOM.death.style.display = 'flex';
-  DOM.deathStats.innerHTML = `SCORE : ${game.score}<br>ÉLIMINATIONS : ${game.kills}<br>NIVEAU : ${game.level + 1}`;
+  rendreFin(
+    { chiffre: DOM.deathChiffre, lignes: DOM.deathStats, annonce: DOM.deathAnnonce },
+    donneesMort(game.score, game.kills, game.level),
+  );
   DOM.deathRunStats.innerHTML = buildRunStats();
 
   // Le niveau en cours doit etre comptabilise avant d'enregistrer le score.

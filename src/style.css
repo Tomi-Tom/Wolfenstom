@@ -581,7 +581,7 @@ body.in-game #game-canvas {
 
 #death-screen h1 {
   font-family: 'Cinzel Decorative', cursive;
-  font-size: 4rem;
+  font-size: clamp(2rem, 9vw, 4rem);
   color: var(--ember);
   text-shadow: 0 0 40px rgba(255,107,26,0.6);
   /* V5: slowed from 0.3s (6.7Hz) to 1.2s (1.7Hz) and halved the amplitude so the
@@ -607,14 +607,14 @@ body.reduce-motion #death-screen h1 { animation: none; }
 
 #level-complete-screen h1 {
   font-family: 'Cinzel Decorative', cursive;
-  font-size: 3rem;
+  font-size: clamp(1.8rem, 8vw, 3rem);
   color: var(--burnished);
   text-shadow: 0 0 30px rgba(245,208,122,0.5);
 }
 
 #win-screen h1 {
   font-family: 'Cinzel Decorative', cursive;
-  font-size: 3.5rem;
+  font-size: clamp(2rem, 9vw, 3.5rem);
   background: linear-gradient(180deg, var(--burnished), var(--brass));
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
@@ -658,6 +658,21 @@ body.reduce-motion #death-screen h1 { animation: none; }
   margin-top: 1rem;
   text-align: center;
   line-height: 2;
+}
+
+/* ── LE GABARIT DE FIN ──
+   Les trois ecrans de fin prennent la forme de <EcranFin /> : verdict,
+   chiffre, trois lignes, puis les actions. Le paquet tient la structure ; le
+   jeu ne pose ici que sa matiere — le chiffre en mono, les lignes en cuivre. */
+.arcade-fin-chiffre {
+  font-family: 'Share Tech Mono', monospace;
+}
+.arcade-fin-lignes {
+  font-family: 'Share Tech Mono', monospace;
+  letter-spacing: 0.08em;
+}
+.arcade-fin-action {
+  font-family: 'Cinzel Decorative', cursive;
 }
 
 #message-display {
@@ -886,9 +901,7 @@ body.reduce-motion #death-screen h1 { animation: none; }
    En haut a gauche sur les quatre ecrans ou le contrat l'exige — l'accueil,
    la pause, la mort et la victoire — et jamais pendant l'action, ou une
    sortie sur le trajet du pouce serait un piege. */
-#pause-screen .arcade-lien,
-#death-screen .arcade-lien,
-#win-screen .arcade-lien {
+#pause-screen .arcade-lien {
   position: absolute;
   top: max(1rem, env(safe-area-inset-top));
   left: max(1rem, env(safe-area-inset-left));
