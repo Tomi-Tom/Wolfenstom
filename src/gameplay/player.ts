@@ -8,8 +8,8 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { CFG } from '../config/constants';
 import { donneesMort, rendreFin } from '../arcade/ecranFin';
+import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
 import { unlockPointer } from '../core/pointer';
 import { clearRun } from '../core/runSave';
@@ -157,7 +157,13 @@ export function damagePlayer(amount: number, fromX?: number, fromZ?: number): vo
   DOM.damageFlash.style.opacity = '0.3';
   damageFlashTimer = DAMAGE_FLASH_MS / 1000;
 
-  if (fromX !== undefined && fromZ !== undefined) showDamageDirection(fromX, fromZ);
+  if (fromX !== undefined && fromZ !== undefined) {
+    showDamageDirection(fromX, fromZ);
+    // La direction existait deja, sous forme de vignette ; la camera
+    // l'ignorait et tremblait pareil d'ou que vienne le coup.
+    const angle = Math.atan2(fromX - player.x, -(fromZ - player.z));
+    triggerShake(0.012, 0.25, angle);
+  }
 
   if (player.health <= 0) {
     player.health = 0;

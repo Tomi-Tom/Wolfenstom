@@ -29,6 +29,13 @@ let targetX = 0;
 let targetY = 0;
 let retimer = 0;
 
+/**
+ * Angle monde du coup en cours, ou `null` pour une secousse isotrope. Un coup
+ * recu a une direction, et l'ecran doit la dire : la vignette de degats la
+ * montrait deja, la camera l'ignorait.
+ */
+let shakeAngle: number | null = null;
+
 /** Periode de retirage de la cible : ~12 Hz, lisse ensuite vers ~3 Hz. */
 const RETARGET_PERIOD = 0.08;
 
@@ -43,16 +50,21 @@ const SMOOTHING = 18;
  * la plus forte et la plus longue l'emportent, ce qui evite qu'une chaine
  * d'explosions ne sature l'ecran.
  */
-export function triggerShake(intensity: number, duration: number): void {
+export function triggerShake(intensity: number, duration: number, angle?: number): void {
   if (settings.reduceMotion) return;
   screenShake.intensity = Math.max(screenShake.intensity, intensity);
   screenShake.duration = Math.max(screenShake.duration, duration);
   screenShake.timer = screenShake.duration;
+  // Sans angle, le tremblement reste isotrope : c'est ce qu'attendent
+  // l'esquive et la mort d'un automate, qui ne viennent de nulle part en
+  // particulier.
+  shakeAngle = angle ?? null;
 }
 
 /** Remet le tremblement a plat, aux frontieres de niveau et de partie. */
 export function resetShake(): void {
   screenShake.intensity = 0;
+  shakeAngle = null;
   screenShake.duration = 0;
   screenShake.timer = 0;
   tremX = 0;
@@ -81,8 +93,18 @@ export function updateShake(dt: number): { x: number; y: number } {
       // Decroissance exponentielle : coup sec a l'impact, extinction douce.
       const remaining = screenShake.timer / screenShake.duration;
       const amount = screenShake.intensity * Math.exp(-3 * (1 - remaining));
-      targetX += (Math.random() - 0.5) * amount;
-      targetY += (Math.random() - 0.5) * amount;
+      if (shakeAngle === null) {
+        targetX += (Math.random() - 0.5) * amount;
+        targetY += (Math.random() - 0.5) * amount;
+      } else {
+        // L'axe du coup, ramene dans le repere de la camera : un tir recu de
+        // la gauche pousse a gauche, un tir recu de face pousse vers le haut.
+        // Le tirage ne fait plus que moduler l'amplitude, jamais le sens.
+        const relatif = shakeAngle - player.angle;
+        const force = amount * (0.75 + Math.random() * 0.5);
+        targetX += Math.sin(relatif) * force;
+        targetY += Math.cos(relatif) * force * 0.5;
+      }
     }
   }
 
@@ -95,6 +117,7 @@ export function updateShake(dt: number): { x: number; y: number } {
     if (screenShake.timer <= 0) {
       screenShake.intensity = 0;
       screenShake.duration = 0;
+      shakeAngle = null;
       targetX = 0;
       targetY = 0;
     }
