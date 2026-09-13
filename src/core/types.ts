@@ -42,7 +42,8 @@ export type FireMode = 'hitscan' | 'projectile';
 /** Identifiant d'un effet sonore ponctuel (cle du registre SFX). */
 export type SoundId =
   | 'pistol' | 'repeater' | 'cannon' | 'footstep' | 'enemy_death' | 'door'
-  | 'pickup' | 'hit' | 'headshot' | 'enemy_alert' | 'enemy_shoot' | 'enemy_step';
+  | 'pickup' | 'hit' | 'headshot' | 'enemy_alert' | 'enemy_shoot' | 'enemy_step'
+  | 'doorOpen' | 'doorRefused' | 'gearsSpill';
 
 /**
  * Fiche d'une arme. Les champs de stats sont mutables : les ameliorations de

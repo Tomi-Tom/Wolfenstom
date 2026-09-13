@@ -111,6 +111,53 @@ export const SFX: Record<SoundId, SoundSpec> = {
     ],
   },
 
+  /**
+   * Le souffle d'un seuil qui s'ouvre : de l'air qui passe sous la dalle, et
+   * le coup sourd du contrepoids. Il double `door`, qui ne dit que le
+   * mecanisme — c'est le souffle qui fait sentir le volume derriere.
+   */
+  doorOpen: {
+    layers: [
+      {
+        kind: 'noise', duration: 0.3, decay: 0.12,
+        filter: { type: 'lowpass', freq: 500 },
+        gainEnv: [[0, 0.1, 'set'], [0.3, 0.001, 'exp']],
+      },
+      {
+        kind: 'osc', type: 'sine', freq: 90, duration: 0.15,
+        gainEnv: [[0, 0.08, 'set'], [0.15, 0.001, 'exp']],
+      },
+    ],
+  },
+
+  /** Le refus d'une grille verrouillee : un cliquetis sec, et rien d'autre. */
+  doorRefused: {
+    layers: [
+      {
+        kind: 'osc', type: 'square', freq: 220, duration: 0.06,
+        gainEnv: [[0, 0.06, 'set'], [0.06, 0.001, 'exp']],
+      },
+    ],
+  },
+
+  /** Les engrenages d'un automate abattu qui roulent au sol. */
+  gearsSpill: {
+    layers: [
+      {
+        kind: 'osc', type: 'triangle', freq: 1800, duration: 0.08,
+        gainEnv: [[0, 0.05, 'set'], [0.08, 0.001, 'exp']],
+      },
+      {
+        kind: 'osc', type: 'triangle', freq: 2400, delay: 0.05, duration: 0.08,
+        gainEnv: [[0, 0.04, 'set'], [0.08, 0.001, 'exp']],
+      },
+      {
+        kind: 'osc', type: 'triangle', freq: 1500, delay: 0.11, duration: 0.1,
+        gainEnv: [[0, 0.04, 'set'], [0.1, 0.001, 'exp']],
+      },
+    ],
+  },
+
   pickup: { layers: PICKUP_ARPEGGIO },
 
   /** Degat subi : coup mat descendant. */

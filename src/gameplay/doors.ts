@@ -47,14 +47,19 @@ export function interactDoor(): void {
         const map = world.currentMap;
         if (map) map.grid[door.y * map.width + door.x] = CELL.DOOR;
         playSound('door');
+        playSound('doorOpen');
         showMessage('GRILLE DE LAITON DÉVERROUILLÉE');
       } else {
+        // Le refus s'entend avant de se lire : un cliquetis sec dit « non »
+        // plus vite qu'une ligne de texte au milieu de l'ecran.
+        playSound('doorRefused');
         showMessage('NÉCESSITE UNE CLÉ DE LAITON');
       }
     } else {
       door.open = true;
       door.openTimer = 0;
       playSound('door');
+      playSound('doorOpen');
       if (door.secret) {
         showMessage('SECRET DÉCOUVERT');
         game.secretsFound++;
