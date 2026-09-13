@@ -775,6 +775,18 @@ body.reduce-motion #death-screen h1 { animation: none; }
   max-width: 40ch;
 }
 #death-compare.is-record { color: var(--etincelle); }
+.death-compare-bar {
+  height: 6px;
+  margin-top: 0.4rem;
+  background: var(--fonte);
+  border: 1px solid var(--veilleuse-sur-clair);
+}
+.death-compare-fill {
+  height: 100%;
+  background: var(--laiton);
+  transition: width 0.6s ease-out;
+}
+#death-compare.is-record .death-compare-fill { background: var(--etincelle); }
 
 #message-display {
   position: fixed;

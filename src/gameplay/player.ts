@@ -8,11 +8,12 @@
 /*                                                                            */
 /* ************************************************************************** */
 
-import { donneesMort, rendreFin } from '../arcade/ecranFin';
+import { compterChiffre, donneesMort, rendreFin } from '../arcade/ecranFin';
 import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
 import { unlockPointer } from '../core/pointer';
 import { clearRun } from '../core/runSave';
+import { settings } from '../core/settings';
 import { playSound } from '../engine/audio/sfx';
 import { stopAmbient } from '../engine/audio/ambient';
 import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../core/state';
@@ -195,10 +196,21 @@ function comparerAuRecord(previousBest: number | null): void {
     DOM.deathCompare.textContent =
       `Nouveau record : +${game.score - previousBest} sur votre meilleure descente.`;
     DOM.deathCompare.classList.add('is-record');
-    return;
+  } else {
+    DOM.deathCompare.textContent =
+      `${previousBest - game.score} points sous votre meilleure descente (${previousBest}).`;
   }
-  DOM.deathCompare.textContent =
-    `${previousBest - game.score} points sous votre meilleure descente (${previousBest}).`;
+
+  // La barre dit d'un coup d'oeil ce que la phrase dit en toutes lettres :
+  // la part de la meilleure descente que celle-ci a atteinte.
+  const ratio = Math.max(0, Math.min(1, game.score / Math.max(previousBest, game.score, 1)));
+  const barre = document.createElement('div');
+  barre.className = 'death-compare-bar';
+  const remplissage = document.createElement('div');
+  remplissage.className = 'death-compare-fill';
+  remplissage.style.width = `${(ratio * 100).toFixed(0)}%`;
+  barre.append(remplissage);
+  DOM.deathCompare.append(barre);
 }
 
 /** Fin de partie : bascule sur l'ecran de mort et fige tout ce qui tourne. */
@@ -227,6 +239,7 @@ export function playerDeath(): void {
     { chiffre: DOM.deathChiffre, lignes: DOM.deathStats, annonce: DOM.deathAnnonce },
     donneesMort(game.score, game.kills, game.level),
   );
+  compterChiffre(DOM.deathChiffre, game.score, !settings.reduceMotion);
   DOM.deathRunStats.innerHTML = buildRunStats();
   comparerAuRecord(previousBest);
 

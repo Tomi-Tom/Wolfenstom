@@ -83,6 +83,40 @@ export function rendreFin(elements: ElementsFin, donnees: DonneesFin): void {
   }
 }
 
+/** Duree du comptage du chiffre, en millisecondes. */
+const COMPTAGE_MS = 1200;
+
+/**
+ * Jeton de generation : une partie relancee pendant le comptage abandonne le
+ * comptage precedent, sinon deux boucles ecrivent dans le meme element.
+ */
+let generationComptage = 0;
+
+/**
+ * Fait monter le chiffre depuis zero.
+ *
+ * Un nombre pose d'un coup ne se regarde pas ; le meme nombre qui monte
+ * pendant une seconde se regarde jusqu'au bout, et c'est la seule seconde ou
+ * le joueur lit son score. Sous mouvement reduit, il s'ecrit directement.
+ */
+export function compterChiffre(el: HTMLElement, valeur: number, anime: boolean): void {
+  generationComptage += 1;
+  const generation = generationComptage;
+  if (!anime) {
+    el.textContent = String(valeur);
+    return;
+  }
+  const debut = performance.now();
+  const pas = (maintenant: number): void => {
+    if (generation !== generationComptage) return;
+    const t = Math.min(1, (maintenant - debut) / COMPTAGE_MS);
+    el.textContent = String(Math.round(valeur * t));
+    if (t < 1) requestAnimationFrame(pas);
+  };
+  el.textContent = '0';
+  requestAnimationFrame(pas);
+}
+
 /**
  * Partage la derniere fin. `share` d'abord : sur telephone c'est la vraie
  * feuille de partage. Le presse-papier est le repli, et il ne doit jamais
