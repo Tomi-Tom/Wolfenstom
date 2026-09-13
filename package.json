@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "typecheck": "tsc --noEmit",
     "check:headers": "node scripts/check-headers.mjs",
-    "check": "npm run typecheck && npm run check:headers && npm run check:mapgen && npm run check:batches && npm run check:vision && npm run check:tint && npm run check:enemies && npm run check:path && npm run check:rng && npm run check:balance && npm run build",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run check:headers && npm run check:mapgen && npm run check:batches && npm run check:vision && npm run check:tint && npm run check:enemies && npm run check:path && npm run check:rng && npm run check:balance && npm run test && npm run build",
     "check:mapgen": "vite-node scripts/check-mapgen.ts",
     "check:batches": "vite-node scripts/check-batches.ts",
     "check:vision": "vite-node scripts/check-vision.ts",
@@ -22,11 +23,14 @@
     "check:balance": "vite-node scripts/check-balance.ts"
   },
   "devDependencies": {
+    "@types/node": "^22.20.2",
     "@types/three": "^0.183.1",
+    "jsdom": "^30.0.1",
     "playwright": "^1.63.0",
     "typescript": "^5.9.3",
     "vite": "^8.0.1",
-    "vite-node": "^6.0.0"
+    "vite-node": "^6.0.0",
+    "vitest": "^5.0.0"
   },
   "dependencies": {
     "three": "^0.183.2"
