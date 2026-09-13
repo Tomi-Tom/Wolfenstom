@@ -26,15 +26,22 @@ import { buildWeaponModels, showOnly } from '../weapons/viewmodel';
 import { resetTransients } from '../game/transients';
 import { buildLevel } from '../world/level';
 
-/** Duree du fondu au noir entre deux niveaux, en millisecondes. */
-const FADE_MS = 400;
+/** Duree de fermeture des volets, en millisecondes. Doit suivre le CSS. */
+const FADE_MS = 450;
+/** Temps ou le numero d'etage reste lisible, volets fermes. */
+const HOLD_MS = 900;
 
-/** Enchaine un fondu au noir, l'action, puis le retour a l'image. */
-export function fadeTransition(action: () => void): void {
-  DOM.levelTransition.style.opacity = '1';
+/**
+ * Ferme les deux volets sur le numero d'etage, execute l'action derriere, puis
+ * les rouvre. Le libelle est facultatif : les transitions qui ne changent pas
+ * d'etage referment simplement l'image.
+ */
+export function fadeTransition(action: () => void, label = ''): void {
+  DOM.levelTransition.classList.add('is-closed');
+  DOM.levelTransitionLabel.textContent = label;
   gameTimeout(() => {
     action();
-    gameTimeout(() => { DOM.levelTransition.style.opacity = '0'; }, 100);
+    gameTimeout(() => { DOM.levelTransition.classList.remove('is-closed'); }, HOLD_MS);
   }, FADE_MS);
 }
 

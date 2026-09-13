@@ -74,6 +74,7 @@ export const DOM = {
   killFeed: requireEl('kill-feed'),
   damageIndicators: requireEl('damage-indicators'),
   levelTransition: requireEl('level-transition'),
+  levelTransitionLabel: requireEl('level-transition-label'),
   leaderboardPanel: requireEl('leaderboard-panel'),
   leaderboardEntries: requireEl('leaderboard-entries'),
   continueBtn: requireEl('btn-continue'),

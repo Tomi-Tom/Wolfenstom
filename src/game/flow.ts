@@ -178,7 +178,9 @@ export function nextLevel(): void {
     game.state = 'playing';
     document.body.classList.add('in-game');
     grabPointer();
-  });
+    // Le libelle est evalue a l'appel, donc avant le `game.level++` ci-dessus :
+    // +2 donne le numero 1-based de l'etage vers lequel on descend.
+  }, `ÉTAGE ${String(game.level + 2).padStart(2, '0')} / ${MAX_LEVEL}`);
 }
 
 /** Ouvre l'ecran d'amelioration, qui enchainera sur le niveau suivant. */

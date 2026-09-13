@@ -798,11 +798,39 @@ body.reduce-motion #death-screen h1 { animation: none; }
 }
 
 /* Level transition */
+/* ── LES PAUPIERES DE L'ASCENSEUR ──
+   Le fondu au noir ne disait rien : on se retrouvait un etage plus bas sans
+   avoir rien senti. Deux volets se ferment sur le numero d'etage, tiennent
+   une seconde, puis se rouvrent sur le biome suivant. */
 #level-transition {
   position: fixed; inset: 0;
-  background: var(--void);
   z-index: 3000; pointer-events: none;
-  opacity: 0; transition: opacity 0.4s;
+}
+#level-transition .volet {
+  position: absolute; top: 0; bottom: 0; width: 50.5%;
+  background: var(--fonte);
+  transform: scaleX(0);
+  transition: transform 0.45s cubic-bezier(0.6, 0, 0.4, 1);
+}
+#level-transition .volet--gauche { left: 0; transform-origin: left; }
+#level-transition .volet--droit { right: 0; transform-origin: right; }
+#level-transition.is-closed .volet { transform: scaleX(1); }
+#level-transition-label {
+  position: absolute; inset: 0;
+  display: flex; align-items: center; justify-content: center;
+  font-family: 'Jost', sans-serif; font-weight: 900;
+  font-size: clamp(1.4rem, 6vw, 2rem);
+  letter-spacing: 0.1em;
+  color: var(--etincelle);
+  opacity: 0; transition: opacity 0.2s;
+}
+#level-transition.is-closed #level-transition-label { opacity: 1; }
+/* Mouvement reduit : les volets restent, le glissement disparait. */
+body.reduce-motion #level-transition .volet,
+body.reduce-motion #level-transition-label { transition: none; }
+@media (prefers-reduced-motion: reduce) {
+  body:not(.reduce-motion-off) #level-transition .volet,
+  body:not(.reduce-motion-off) #level-transition-label { transition: none; }
 }
 
 /* Briefing screen */
