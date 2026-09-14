@@ -20,6 +20,7 @@
     "check:rng": "vite-node scripts/check-rng.ts",
     "check:lighting": "node scripts/check-lighting.mjs",
     "check:mobile-title": "node scripts/check-mobile-title.mjs",
+    "check:mobile": "node scripts/audit-mobile.mjs",
     "check:balance": "vite-node scripts/check-balance.ts",
     "check:pace": "vite-node scripts/check-pace.ts"
   },
