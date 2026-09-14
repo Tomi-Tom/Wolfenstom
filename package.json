@@ -36,7 +36,7 @@
     "vitest": "^5.0.0"
   },
   "dependencies": {
-    "@tombp/arcade": "file:vendor/tombp-arcade-0.1.0.tgz",
+    "@tombp/arcade": "file:vendor/tombp-arcade-0.1.1.tgz",
     "three": "^0.183.2"
   }
 }
