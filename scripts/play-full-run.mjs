@@ -21,7 +21,14 @@
 import { chromium } from 'playwright';
 import { createServer } from 'vite';
 
-const PORT = 4321;
+/**
+ * 4322 et non 4321 : le serveur est monte en `strictPort`, et 4321 est le port
+ * par defaut d'Astro — un autre depot de la collection l'occupait, et le
+ * controle ne demarrait plus du tout sur une machine partagee. Les trois
+ * autres controles au navigateur tiennent deja 4318, 4319 et 4320 ; celui-ci
+ * rejoint leur bloc. `PORT` reste surchargeable pour les cas qu'on n'a pas vus.
+ */
+const PORT = Number(process.env.PORT) || 4322;
 
 /** De quoi voir le HUD entier : l'automate ne teste pas la mise en page. */
 const VIEWPORT = { width: 1280, height: 800 };
