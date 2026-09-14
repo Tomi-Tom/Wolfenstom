@@ -97,6 +97,14 @@ body.in-game #game-canvas {
   z-index: 1;
   width: 100%;
   text-align: left;
+
+  /* Le cadre commun garde 0,9 rem sous son pied. La signature qui y vit
+     deborde de quinze pixels au-dessous d'elle-meme pour atteindre le carre
+     de 44 px (voir SIGNATURE DE L'AUTEUR) : avec 14,4 px de marge, le bas de
+     cette zone tombe hors de l'ecran, et le pouce qui vise le credit vise la
+     barre de gestes du telephone. On reserve la hauteur que la cible reclame
+     — sans jamais descendre sous l'encoche du bas quand elle est plus haute. */
+  padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
 /* Le pitch, la fiche technique et le sous-titre prennent la matiere du jeu :
