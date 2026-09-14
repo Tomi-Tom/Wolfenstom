@@ -213,7 +213,21 @@ npm run check:tint      # Teintes de biome, plancher de luminosité
 npm run check:enemies   # Silhouette instanciée, orientation, hauteur de tête
 npm run check:path      # Recherche de chemin : validité, angles, budget
 npm run check:rng       # Graine d'habillage : reproductibilité et relâchement
+npm run check:balance   # Courbe de puissance : plafond de cumul, dégâts par palier
+npm run check:pace      # Durée estimée d'une descente complète, par simulation
 npm run check           # Toute la chaîne, puis le build
+```
+
+Quatre vérifications ouvrent un vrai navigateur (Playwright) et montent leur
+propre serveur de développement. Elles restent **hors de `npm run check`** :
+elles ont besoin d'un Chromium installé, et la chaîne doit rester lançable là
+où il n'y en a pas.
+
+```bash
+npm run check:lighting      # Luminance de l'image : l'arme est éclairée, le cadre reste sombre
+npm run check:mobile-title  # Le titre de l'écran-titre ne déborde à aucune des trois tailles
+npm run check:mobile        # Cibles tactiles < 44 px et débordement, six écrans joués, trois tailles
+npm run check:full-run      # Un automate joue les 30 étages jusqu'à l'écran de victoire
 ```
 
 <br>
