@@ -3,3 +3,5 @@ dist
 .superpowers
 .playwright-mcp
 *.local
+docs/refonte/*.md
+docs/superpowers/
