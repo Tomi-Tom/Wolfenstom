@@ -95,7 +95,10 @@ touches, déplace joueur et ennemis, puis dessine. Tout se passe dans le navigat
 Cuivre, laiton, brouillard et engrenages. **Aucun fichier image ni son** : tout est fabriqué par le
 code. Seules les polices Jost et Space Mono sont chargées depuis Google Fonts.
 
-Sur écran tactile, `src/game/touch.ts` pose un joystick à gauche et le regard à droite. L'adaptation
+**Le téléphone a ses propres écrans et ses commandes à deux pouces**, dans `src/poche/` (détail dans
+`docs/ARCHITECTURE.md`).
+
+Sur tablette, `src/game/touch.ts` pose un joystick à gauche et le regard à droite. L'adaptation
 aux petits écrans, aux encoches et au format couché est dans `src/style.css`.
 
 ## Mise en ligne
