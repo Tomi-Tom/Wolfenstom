@@ -1,261 +1,121 @@
-<div align="center">
+# Wolfenstom 3D
 
-# ⚙️ WOLFENSTOM 3D ⚙️
+**TBP-002** · Un jeu de tir à la première personne, en solo : trente étages de forteresse mécanique à
+descendre, dans un univers steampunk de cuivre et de vapeur.
 
-### *~ A Steampunk Descent ~*
+- En ligne : https://wolfenstom.tombp.fr
+- Statut : jouable, affiché dans l'arcade (https://arcade.tombp.fr)
+- Dépôt : https://github.com/Tomi-Tom/Wolfenstom
 
-<br>
+## Reprendre en 2 minutes
 
-![Three.js](https://img.shields.io/badge/Three.js-000000?style=for-the-badge&logo=three.js&logoColor=white)
-![TypeScript](https://img.shields.io/badge/TypeScript-3178C6?style=for-the-badge&logo=typescript&logoColor=white)
-![Vite](https://img.shields.io/badge/Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)
-![WebGL](https://img.shields.io/badge/WebGL-990000?style=for-the-badge&logo=webgl&logoColor=white)
-
-<br>
-
-> **Un FPS rétro-steampunk dans ton navigateur.**
-> Plonge dans les profondeurs d'une forteresse mécanique, élimine des hordes d'automates
-> et survis à 30 niveaux de chaos cuivré — le tout propulsé par Three.js et du pur TypeScript.
-
-<br>
-
----
-
-<img src="https://img.shields.io/badge/STATUS-EN%20D%C3%89VELOPPEMENT-e8b84b?style=flat-square&labelColor=1e1610" />
-<img src="https://img.shields.io/badge/VERSION-1.0.0-c8922a?style=flat-square&labelColor=1e1610" />
-<img src="https://img.shields.io/badge/LICENCE-PERSO-9b5e2a?style=flat-square&labelColor=1e1610" />
-
----
-
-</div>
-
-<br>
-
-## 📸 Captures d'écran
-
-<div align="center">
-
-> *Les captures d'écran seront ajoutées prochainement.*
->
-> `[ Écran titre ]` &nbsp;&nbsp; `[ Gameplay ]` &nbsp;&nbsp; `[ Combat ]` &nbsp;&nbsp; `[ Écran d'upgrade ]`
-
-</div>
-
-<br>
-
-## 🎮 Fonctionnalités
-
-### 🗡️ Combat intense
-- **3 armes uniques** — Aether Pistol, Steam Repeater & Void Cannon (hitscan + projectiles)
-- **3 types d'ennemis** — Clockwork Grunt, Steam Hussar & Aether Sniper, chacun avec son cône de vision et sa portée d'acquisition
-- **Détection orientée** — les automates ne voient que devant eux, mais le bruit des tirs et les cris d'alerte propagent l'alarme
-- **Système de combo** avec score multiplicateur pour les chaînes de kills
-- **Headshots** avec zone de précision améliorable
-- **Indicateurs directionnels** de dégâts et hit markers
-
-### 🏰 30 niveaux à traverser
-- **Niveau 1 crafté à la main** pour l'apprentissage, puis **génération procédurale** progressive
-- **6 biomes distincts** : Foundry, Laboratory, Catacombs, Void, Inferno & Abyss
-- **Système multi-étages** avec escaliers montants et descendants
-- **Portes normales & verrouillées** nécessitant des clés
-- **Arènes verrouillées** avec système de vagues d'ennemis
-- **Graine de partie** — un code de six caractères rejoue le même plan de descente, saisissable au menu et rappelé à la fin de la partie (le décor, lui, reste tiré au hasard)
-
-### ⚡ Système de progression roguelite
-- **10 améliorations** entre les niveaux : Brass Rounds, Iron Plating, Steam Pistons, Aether Siphon, Deep Magazines, Gear Overclock, Pressure Tank, Flash Step, Precision Gears, Chain Reaction
-- **Swap d'armes** avec comparaison côte à côte
-- **Statistiques de run** : précision, taux de headshot, meilleur combo, secrets trouvés
-
-### 🎨 Ambiance steampunk immersive
-- **Rendu 3D complet** via Three.js avec éclairage dynamique, brouillard par biome et particules
-- **Textures procédurales** (pas un seul fichier image !)
-- **Audio synthétisé** en temps réel via Web Audio API — aucun fichier son externe
-- **Décors contextuels** par biome : tuyaux, engrenages, cristaux, crânes, jauges, câbles...
-- **Effets visuels** : vignette, flash de dégâts, screen shake, muzzle flash, impact decals
-
-### 🗺️ HUD complet
-- **Minimap circulaire** avec légende couleur (joueur, ennemis, sortie, escaliers)
-- **Barres de vie & stamina** stylisées
-- **Compteur de munitions**, indicateur d'arme, système de clés
-- **Cooldown de dash** visuel
-- **Fil de kills** en temps réel
-
-<br>
-
-## 🛠️ Stack technique
-
-| Composant | Technologie |
-|-----------|------------|
-| **Moteur 3D** | [Three.js](https://threejs.org/) `v0.183` |
-| **Langage** | TypeScript `v5.9` |
-| **Bundler** | [Vite](https://vitejs.dev/) `v8.0` |
-| **Audio** | Web Audio API (synthèse procédurale) |
-| **Rendu** | WebGL via Three.js |
-| **Assets** | 100% procédural — zéro fichier externe |
-
-<br>
-
-## 🚀 Installation & Lancement
-
-### Prérequis
-
-- [Node.js](https://nodejs.org/) (v18+)
-- npm
-
-### Démarrage rapide
+Prendre **Node 24**. Vite, Vitest et jsdom, dans les versions verrouillées, refusent Node 18 et 20 ;
+il faut au moins 22.22.
 
 ```bash
-# 1. Cloner le dépôt
-git clone https://github.com/Tomi-Tom/Wolfenstom3D.git
-cd Wolfenstom3D
-
-# 2. Installer les dépendances
 npm install
-
-# 3. Lancer en mode développement
-npm run dev
+npm run dev        # http://localhost:5173
 ```
 
-Le jeu sera accessible sur `http://localhost:5173` (port par défaut de Vite).
+C'est tout : ni serveur de jeu, ni base de données, ni variable à régler.
 
-### Build de production
+Avant de livrer :
 
 ```bash
-# Compiler le projet
-npm run build
-
-# Prévisualiser le build
-npm run preview
+npm run check      # types, en-têtes, neuf contrôles du jeu, tests, puis construction
 ```
 
-Les fichiers compilés seront dans le dossier `dist/`.
+Quatre contrôles à part ouvrent un vrai navigateur (Chromium de Playwright, `npx playwright install
+chromium`) et lancent eux-mêmes leur serveur :
 
-<br>
+| Commande | Ce qu'elle vérifie |
+|---|---|
+| `npm run check:lighting` | la luminosité de l'image : arme éclairée, cadre sombre |
+| `npm run check:mobile-title` | le titre ne déborde sur aucune des trois tailles d'écran |
+| `npm run check:mobile` | boutons d'au moins 44 px, aucun débordement, sur six écrans |
+| `npm run check:full-run` | un automate joue les 30 étages jusqu'à la victoire |
 
-## 🎮 Contrôles
+Les contrôles réunis dans `npm run check` se lancent aussi un par un : `check:headers`, `check:mapgen`
+(niveaux), `check:batches` (décor groupé), `check:vision` (vue des ennemis), `check:tint` (teintes),
+`check:enemies`, `check:path` (chemins), `check:rng` (hasard), `check:balance` (puissance),
+`check:pace` (durée d'une descente). `npm run preview` sert la version construite dans `dist/`.
+
+## Où est quoi
+
+```
+index.html        toute l'interface : menus, affichage en jeu, écrans de fin
+src/
+  main.ts         démarrage
+  mapgen.ts       fabrication des niveaux, sans navigateur ni 3D
+  style.css       thème et adaptation au téléphone
+  config/         données : constantes, armes, ennemis, ambiances, niveaux dessinés à la main
+  core/           état partagé, rendu, sauvegarde, réglages, hasard
+  engine/         textures et sons fabriqués par le code
+  world/          construction d'un étage, collisions, décor
+  gameplay/       joueur, ennemis, portes, objets, améliorations
+  weapons/        modèles d'armes et tir
+  fx/  ui/        effets visuels ; affichage en jeu, minicarte
+  game/           boucle, enchaînement des écrans, clavier, souris, tactile
+  arcade/         lien avec le paquet commun @tombp/arcade
+scripts/          les contrôles
+vendor/           copie figée de @tombp/arcade
+```
+
+À ouvrir en premier : `src/core/state.ts` (tout l'état), `src/game/loop.ts` (ce qui se passe à chaque
+image), `src/game/flow.ts` (changements d'écran), `src/config/constants.ts` (réglages), `src/mapgen.ts`.
+
+Les dossiers dépendent les uns des autres dans un seul sens :
+`config → core → engine → world/collision → fx → gameplay → weapons → world → ui → game → main`.
+
+## Comment ça marche
+
+Three.js dessine la 3D, le reste est du TypeScript sans framework. À chaque image, la boucle lit les
+touches, déplace joueur et ennemis, puis dessine. Tout se passe dans le navigateur.
+
+- **Contenu** : 30 niveaux, le premier fait à la main puis génération ; six ambiances (Foundry,
+  Laboratory, Catacombs, Void, Inferno, Abyss) ; trois armes (Aether Pistol, Steam Repeater, Void
+  Cannon) ; trois ennemis (Clockwork Grunt, Steam Hussar, Aether Sniper) ; dix améliorations.
+- **Ennemis** : ils ne voient que devant eux, mais le bruit des tirs les alerte.
+- **Graine** : un code de six caractères rejoue le même plan. Le décor, lui, reste tiré au hasard.
+- **Reprise** : la descente en cours est sauvée dans le navigateur (`wolfenstom3d.run`, voir
+  `src/core/runSave.ts`) et effacée au retour au menu ou à une nouvelle descente.
+- En développement, `window.wolfenstom` donne accès à la partie depuis la console.
 
 | Touche | Action |
-|--------|--------|
-| `W A S D` | Se déplacer |
-| `Souris` | Regarder autour |
-| `Clic gauche` | Tirer |
-| `1 / 2 / 3` | Changer d'arme |
-| `E` | Interagir (portes) |
-| `Shift` | Sprinter |
-| `Espace` | Dash (esquive) |
-| `Échap` | Pause |
+|---|---|
+| `W A S D` (position des touches : `Z Q S D` sur un clavier français) | se déplacer |
+| Souris, clic gauche | regarder, tirer |
+| `1` `2` `3` | changer d'arme |
+| `E` | ouvrir une porte |
+| `Maj` / `Espace` | courir / esquiver |
+| `Échap` | pause |
 
-<br>
+## L'univers et le téléphone
 
-## 📁 Structure du projet
+Cuivre, laiton, brouillard et engrenages. **Aucun fichier image ni son** : tout est fabriqué par le
+code. Seules les polices Jost et Space Mono sont chargées depuis Google Fonts.
 
-```
-Wolfenstom3D/
-├── index.html              # Markup de l'interface (HUD, menus, écrans)
-├── src/
-│   ├── main.ts             # Amorçage (~40 lignes)
-│   ├── mapgen.ts           # Générateur procédural — module pur, testable
-│   ├── style.css           # Thème steampunk cuivré
-│   ├── config/             # Données pures : constantes, armes, ennemis,
-│   │                         biomes, niveaux dessinés à la main
-│   ├── core/               # État, types, rendu, DOM, stockage, préférences
-│   ├── engine/             # Textures procédurales, synthèse audio
-│   ├── world/              # Construction de niveau, collision, décor, menu
-│   ├── gameplay/           # Joueur, ennemis, objets, barils, portes, arènes
-│   ├── weapons/            # Modèles d'armes, vue subjective, tir
-│   ├── fx/                 # Particules, secousses, dégâts flottants, impacts
-│   ├── ui/                 # HUD, minicarte, journal de kills, bilans
-│   └── game/               # Boucle, états, entrées, boutons
-├── scripts/                # Outillage de vérification (en-têtes, génération,
-│                           lots de décor, perception)
-├── docs/
-│   ├── ARCHITECTURE.md     # Organisation du code et points d'extension
-│   └── superpowers/        # Notes de conception et spécifications
-├── package.json
-├── tsconfig.json
-└── vite.config.js
-```
+Sur écran tactile, `src/game/touch.ts` pose un joystick à gauche et le regard à droite. L'adaptation
+aux petits écrans, aux encoches et au format couché est dans `src/style.css`.
 
-<br>
+## Mise en ligne
 
-## 🧬 Architecture du code
+Chaque push sur `main` est mis en ligne par Vercel. Il n'y a pas de `vercel.json` dans le dépôt : la
+page construite va dans `dist/`. Rien à déployer à la main, aucune variable d'environnement.
 
-Le jeu est découpé en modules dont le graphe de dépendances est **sans cycle**,
-du plus stable au plus volatil :
+## Pièges connus
 
-```
-config → core → engine → world/collision → fx → gameplay → weapons
-       → world → ui → game → main
-```
+Le détail est dans [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-Chaque point d'extension est **piloté par les données** : ajouter une arme, un
-ennemi, un biome, un objet, un son ou un décor revient à ajouter une entrée
-dans une table, sans toucher à la logique.
+- **Ne jamais réassigner un export de `src/core/state.ts` depuis un autre fichier** : on modifie son contenu.
+- Ajouter une arme ou un ennemi **en fin de liste**, jamais au milieu.
+- Le nombre de lumières doit rester constant : s'il change, la carte graphique recompile tout et le jeu saccade.
+- Chaque fichier source doit garder son bandeau d'en-tête, sinon `npm run check:headers` échoue.
+- Une septième ambiance ne serait jamais atteinte : 30 niveaux, un changement tous les cinq.
 
-👉 **[docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)** détaille l'organisation,
-la règle de gestion de l'état partagé et la marche à suivre pour chaque ajout.
+## Documentation, auteur, licence
 
-Le **générateur de cartes** (`mapgen.ts`) ne dépend ni du DOM ni de Three.js :
-il s'exécute hors navigateur (`npx vite-node`), ce qui le rend directement
-testable.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) : organisation, marche à suivre pour chaque ajout, choix techniques
 
-<br>
-
-## 🔍 Vérifications
-
-```bash
-npm run typecheck       # Vérification des types (mode strict)
-npm run check:headers   # En-tête de chaque source
-npm run check:mapgen    # Génération de niveaux, graine de partie, hors navigateur
-npm run check:batches   # Équivalence géométrique et conservation des lots
-npm run check:vision    # Cône, portées, invariants de bestiaire
-npm run check:tint      # Teintes de biome, plancher de luminosité
-npm run check:enemies   # Silhouette instanciée, orientation, hauteur de tête
-npm run check:path      # Recherche de chemin : validité, angles, budget
-npm run check:rng       # Graine d'habillage : reproductibilité et relâchement
-npm run check:balance   # Courbe de puissance : plafond de cumul, dégâts par palier
-npm run check:pace      # Durée estimée d'une descente complète, par simulation
-npm run check           # Toute la chaîne, puis le build
-```
-
-Quatre vérifications ouvrent un vrai navigateur (Playwright) et montent leur
-propre serveur de développement. Elles restent **hors de `npm run check`** :
-elles ont besoin d'un Chromium installé, et la chaîne doit rester lançable là
-où il n'y en a pas.
-
-```bash
-npm run check:lighting      # Luminance de l'image : l'arme est éclairée, le cadre reste sombre
-npm run check:mobile-title  # Le titre de l'écran-titre ne déborde à aucune des trois tailles
-npm run check:mobile        # Cibles tactiles < 44 px et débordement, six écrans joués, trois tailles
-npm run check:full-run      # Un automate joue les 30 étages jusqu'à l'écran de victoire
-```
-
-<br>
-
-## ✍️ Auteur
-
-<div align="center">
-
-Créé avec 🔧 et beaucoup de cuivre par
-
-### **Tomi-Tom**
-
-[![GitHub](https://img.shields.io/badge/GitHub-Tomi--Tom-1e1610?style=for-the-badge&logo=github&logoColor=e8b84b)](https://github.com/Tomi-Tom)
-
-</div>
-
-<br>
-
-## 📜 Licence
-
-Ce projet est un projet personnel. Tous droits réservés.
-
----
-
-<div align="center">
-
-*« Dans les entrailles de la machine, seul l'acier survit. »*
-
-**⚙️ WOLFENSTOM 3D ⚙️**
-
-</div>
+Créé par **Tomi-Tom** (https://github.com/Tomi-Tom). Ce projet est un projet personnel. Tous droits
+réservés.
