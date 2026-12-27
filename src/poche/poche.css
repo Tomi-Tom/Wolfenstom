@@ -1,0 +1,611 @@
+/* ═══════════════════════════════
+   LE TELEPHONE
+   Tout est garde par html[data-poche], que seul src/poche/ pose : ni
+   l'ordinateur ni la tablette ne lisent une seule de ces regles.
+   debout : la vue en haut, un pupitre de fonte en bas.
+   couche : la vue partout, les commandes dans les coins.
+   ═══════════════════════════════ */
+html[data-poche] {
+  --pupitre: 0px;
+  --endurance: 100%;
+  --haut: max(10px, env(safe-area-inset-top));
+  --bas: max(12px, env(safe-area-inset-bottom));
+  --cote: max(14px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --plaque: #1d1712;
+  --plaque-claire: #2b2119;
+  --lisere: rgba(217, 144, 60, 0.42);
+}
+html[data-poche] body {
+  position: fixed; inset: 0;
+  -webkit-user-select: none; user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+html[data-poche] #game-canvas { filter: none; transition: none; }
+html[data-poche] :is(button, a, input, [role='button']) { touch-action: manipulation; }
+html[data-poche] :focus-visible { outline: 2px solid var(--etincelle); outline-offset: 3px; }
+html[data-poche] .ico {
+  width: 24px; height: 24px; flex: none;
+  fill: none; stroke: currentColor; stroke-width: 2;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+/* L'ecran qui surgit sous un pouce qui tire attend une demi-seconde. */
+html[data-poche][data-garde] :is(#pause-screen, #death-screen, #win-screen,
+  #level-complete-screen, #upgrade-screen, #weapon-swap-screen) { pointer-events: none; }
+
+/* ── Le bouton de laiton ── */
+.p-bouton {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  min-height: 52px; padding: 0 18px; width: 100%;
+  font: 700 1rem/1.15 'Jost', sans-serif; letter-spacing: 0.04em;
+  color: var(--etincelle);
+  background: var(--plaque);
+  border: 1px solid var(--lisere); border-radius: 10px;
+}
+.p-bouton:active { background: var(--plaque-claire); }
+.p-bouton--fort {
+  min-height: 64px; font-size: 1.2rem; font-weight: 900; letter-spacing: 0.08em;
+  color: #1a0f05;
+  background: linear-gradient(180deg, #ffdf9c, #e2a04c 62%, #c9822f);
+  border: 0; border-radius: 12px;
+  box-shadow: 0 3px 0 #7a4a18, 0 10px 24px rgba(0, 0, 0, 0.45);
+}
+.p-bouton--fort:active { transform: translateY(3px); box-shadow: 0 0 0 #7a4a18; background: #e2a04c; }
+.p-bouton.est-question { color: #fff; background: #8f2f1b; border-color: #e0684c; }
+.p-bouton[hidden] { display: none; }
+
+/* ── Le cadran d'etages ── */
+.cadran { width: min(100%, 300px); margin: 0 auto; }
+.cadran svg { display: block; width: 100%; height: auto; overflow: visible; }
+.cadran path { stroke: var(--laiton-sur-sombre); stroke-width: 1.4; stroke-linecap: round; fill: none; }
+.cadran .cadran-grand { stroke: var(--etincelle); stroke-width: 2.4; }
+.cadran .cadran-fond { fill: rgba(18, 14, 10, 0.86); stroke: var(--laiton); stroke-width: 2.5; }
+.cadran text { fill: var(--laiton-sur-clair); font: 700 12.5px 'Space Mono', monospace; text-anchor: middle; }
+.cadran .cadran-aiguille {
+  fill: var(--etincelle); stroke: none;
+  transform-origin: 110px 108px; transition: transform 0.9s cubic-bezier(0.3, 1.4, 0.5, 1);
+}
+.cadran .cadran-repere { fill: var(--veilleuse-sur-sombre); stroke: none; transform-origin: 110px 108px; }
+.cadran-axe { fill: var(--laiton); stroke: #5a3513; stroke-width: 2; }
+
+/* ═══ L'ACCUEIL ═══ */
+html[data-poche] #splash-screen {
+  background: linear-gradient(180deg, rgba(10, 7, 5, 0.72), rgba(10, 7, 5, 0.28) 38%, rgba(10, 7, 5, 0.9) 74%);
+  padding: 0; overflow: hidden; cursor: default;
+}
+html[data-poche] #splash-screen .arcade-dos { display: none; }
+#accueil-poche {
+  height: 100%; display: flex; flex-direction: column;
+  padding: var(--haut) var(--cote) var(--bas);
+}
+.acc-barre { display: flex; justify-content: space-between; align-items: center; }
+html[data-poche] .arcade-lien { font-size: 0.875rem; letter-spacing: 0.12em; }
+.acc-affiche { margin-top: clamp(8px, 4.5vh, 44px); text-align: center; }
+html[data-poche] #splash-screen .acc-affiche h1 {
+  font-size: min(11.4vw, 60px); line-height: 1; letter-spacing: 0.02em; margin: 0;
+  background: linear-gradient(180deg, #ffe7b4, var(--laiton) 70%, #a55f22);
+  -webkit-background-clip: text; background-clip: text;
+  filter: drop-shadow(0 3px 0 rgba(0, 0, 0, 0.6));
+}
+.acc-affiche p {
+  max-width: 30ch; margin: 10px auto 0;
+  font: 400 1.06rem/1.35 'Jost', sans-serif; color: var(--laiton-sur-clair);
+}
+.acc-cadran { margin: auto 0; padding: 10px 0; }
+.acc-lecture {
+  margin-top: 8px; text-align: center;
+  font: 700 0.95rem/1.3 'Jost', sans-serif; color: var(--etincelle);
+}
+.acc-commandes { display: grid; gap: 10px; }
+.acc-petits { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+.acc-petits button {
+  display: grid; justify-items: center; align-content: center; gap: 4px;
+  min-height: 58px; padding: 4px 0; min-width: 0;
+  font: 700 0.9rem/1 'Jost', sans-serif; color: var(--laiton-sur-clair);
+  background: rgba(29, 23, 18, 0.88);
+  border: 1px solid rgba(217, 144, 60, 0.28); border-radius: 10px;
+}
+.acc-petits button:active { background: var(--plaque-claire); }
+.acc-petits .est-active { color: var(--etincelle); border-color: var(--etincelle); }
+
+/* ═══ LES FEUILLES ═══ */
+.feuille-fond {
+  position: fixed; inset: 0; z-index: 2800;
+  display: flex; flex-direction: column; justify-content: flex-end;
+  background: rgba(6, 4, 3, 0.66);
+}
+.feuille-fond.est-translucide { background: none; }
+.feuille {
+  display: flex; flex-direction: column; max-height: 86%;
+  background: var(--plaque); color: var(--laiton-sur-clair);
+  border-top: 3px solid var(--laiton); border-radius: 16px 16px 0 0;
+  animation: feuille-monte 0.22s cubic-bezier(0.2, 0.8, 0.3, 1);
+}
+.est-translucide .feuille { max-height: 58%; }
+@keyframes feuille-monte { from { transform: translateY(40%); opacity: 0; } }
+body.reduce-motion .feuille { animation: none; }
+.feuille header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 8px 8px 4px var(--cote);
+}
+.feuille h2 { font: 900 1.3rem 'Jost', sans-serif; color: var(--etincelle); }
+.feuille-fermer {
+  min-height: 48px; padding: 0 16px; background: none; border: 0;
+  font: 700 1rem 'Jost', sans-serif; color: var(--etincelle);
+}
+.feuille-corps {
+  overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y;
+  padding: 4px var(--cote) calc(16px + var(--bas));
+  font: 400 1rem/1.45 'Jost', sans-serif;
+}
+.feuille p + p, .feuille dl { margin-top: 12px; }
+.feuille #seed-input {
+  display: block; width: 100%; height: 56px; margin: 12px 0 6px;
+  font-size: 1.3rem; border-radius: 10px;
+}
+.acc-erreur { min-height: 1.45em; color: #ff9b80; }
+.acc-rangee { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 8px 0 10px; }
+.acc-scores { list-style: none; counter-reset: rang; }
+.acc-scores li {
+  counter-increment: rang; display: grid; grid-template-columns: 2.2rem 1fr; gap: 0 8px;
+  padding: 10px 0; border-bottom: 1px solid rgba(217, 144, 60, 0.2);
+}
+.acc-scores li::before {
+  content: counter(rang); grid-row: 1 / 3; align-self: center;
+  font: 700 1.1rem 'Space Mono', monospace; color: var(--veilleuse-sur-sombre);
+}
+.acc-scores b { font: 700 1.2rem 'Space Mono', monospace; color: var(--etincelle); }
+.acc-scores span { font-size: 0.95rem; }
+.acc-propos dl, .fin-detail { display: grid; grid-template-columns: auto 1fr; gap: 8px 16px; }
+.acc-propos dt, .fin-detail dt { color: var(--veilleuse-sur-sombre); }
+.acc-propos dd, .fin-detail dd { text-align: right; color: var(--etincelle); font-weight: 700; }
+.acc-propos a { display: inline-block; padding: 12px 8px; color: var(--etincelle); }
+
+/* ── Les reglages ── */
+.reg-ligne {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  width: 100%; min-height: 52px; padding: 0; text-align: left;
+  font: 700 1.02rem/1.2 'Jost', sans-serif; color: var(--laiton-sur-clair);
+  background: none; border: 0; border-bottom: 1px solid rgba(217, 144, 60, 0.2);
+}
+.reg-curseur { display: block; padding-top: 4px; }
+.reg-curseur b { color: var(--etincelle); font-size: 1.2rem; margin-left: 4px; }
+.reg-curseur input {
+  -webkit-appearance: none; appearance: none;
+  display: block; width: 100%; height: 48px; background: none; touch-action: pan-y;
+}
+.reg-curseur input::-webkit-slider-runnable-track {
+  height: 8px; border-radius: 4px;
+  background: repeating-linear-gradient(90deg, var(--laiton) 0 2px, #4a3520 2px 11.11%);
+}
+.reg-curseur input::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 34px; height: 34px; margin-top: -13px;
+  border-radius: 50%; border: 3px solid #5a3513;
+  background: radial-gradient(circle at 40% 35%, #ffe7b4, var(--laiton));
+}
+.reg-curseur input::-moz-range-track { height: 8px; border-radius: 4px; background: #4a3520; }
+.reg-curseur input::-moz-range-thumb { width: 30px; height: 30px; border: 3px solid #5a3513; background: var(--laiton); }
+.reg-bascule b {
+  min-width: 62px; padding: 7px 0; text-align: center; border-radius: 20px;
+  border: 1px solid var(--lisere); color: var(--laiton-sur-clair);
+}
+.reg-bascule[aria-checked='true'] b { background: var(--laiton-sur-sombre); color: #1a0f05; }
+.reg-gestes dt { font-weight: 700; color: var(--etincelle); margin-top: 10px; }
+.reg-banc { flex: 1; min-height: 0; display: grid; place-items: end center; touch-action: none; }
+.reg-banc span {
+  margin-bottom: 14px; padding: 8px 16px; border-radius: 20px;
+  background: rgba(10, 7, 5, 0.8); color: var(--etincelle);
+  font: 700 1rem 'Jost', sans-serif; transition: opacity 0.2s;
+}
+.reg-banc.est-touche span { opacity: 0; }
+body.essai-visee #pause-screen { visibility: hidden; }
+
+/* ═══ EN JEU ═══ */
+html[data-poche] :is(#hud-top, #hud-bottom, #minimap-legend) { display: none; }
+html[data-poche][data-poche='debout'] :is(#vignette, #damage-flash, #low-health-overlay, #damage-indicators) {
+  bottom: var(--pupitre);
+}
+html[data-poche] #vignette {
+  background: radial-gradient(ellipse at center, transparent 55%, rgba(8, 3, 0, 0.55) 100%);
+}
+html[data-poche]:not([data-etat='playing']):not([data-etat='briefing']) #vignette { opacity: 0; }
+#pouces { position: absolute; inset: 0; pointer-events: auto; touch-action: none; }
+html[data-etat='briefing'] #pouces { pointer-events: none; }
+html[data-poche] :is(#crosshair, #hit-marker) { top: calc((100% - var(--pupitre)) / 2); }
+
+/* ── En haut de la vue ── */
+html[data-poche] #minimap-container { top: var(--haut); left: var(--cote); }
+html[data-poche] #minimap {
+  width: 88px !important; height: 88px !important; box-shadow: none; display: block;
+}
+.po-compteurs {
+  position: absolute; top: var(--haut); left: calc(var(--cote) + 98px);
+  display: grid; gap: 2px; pointer-events: none;
+  text-shadow: 0 1px 2px #000, 0 0 6px #000;
+  font: 700 0.9rem/1.25 'Space Mono', monospace; color: var(--laiton-sur-clair);
+}
+.po-compteurs #hud-level { color: var(--veilleuse-sur-clair); }
+.po-compteurs #hud-score { font-size: 1.3rem; color: var(--etincelle); }
+html[data-poche] #hud-combo.po-chaine {
+  position: absolute; top: calc(var(--haut) + 74px); left: calc(var(--cote) + 98px);
+  min-width: 0; font-weight: 900; line-height: 1; color: var(--etincelle);
+  text-shadow: 0 2px 3px #000; pointer-events: none;
+}
+.po-pause {
+  position: absolute; top: calc(var(--haut) - 4px); right: calc(var(--cote) - 6px);
+  width: 52px; height: 52px; display: grid; place-items: center;
+  color: var(--etincelle); background: rgba(10, 7, 5, 0.55);
+  border: 1px solid var(--lisere); border-radius: 12px;
+}
+html[data-poche] #kill-feed {
+  top: calc(var(--haut) + 56px); right: var(--cote); max-width: 52vw; align-items: flex-end;
+}
+html[data-poche] .kill-entry { font-size: 0.875rem; text-overflow: ellipsis; max-width: 100%; }
+html[data-poche] .kill-entry:nth-last-child(n + 4) { display: none; }
+html[data-poche] #message-display {
+  top: calc((100% - var(--pupitre)) * 0.3); width: 88%;
+  font-size: 1.15rem; line-height: 1.2; text-shadow: 0 1px 3px #000, 0 0 10px #000;
+}
+html[data-poche] #interact-hint {
+  bottom: calc(var(--pupitre) + 14px);
+  font: 700 1rem 'Jost', sans-serif; letter-spacing: 0; white-space: nowrap;
+  background: rgba(10, 7, 5, 0.82);
+}
+html[data-poche] .po-nom-arme {
+  position: absolute; right: var(--cote); bottom: calc(var(--pupitre) + 10px);
+  font-size: 1rem; color: var(--etincelle); text-shadow: 0 1px 3px #000, 0 0 8px #000;
+  opacity: 0; pointer-events: none;
+}
+.po-nom-arme.est-montre { animation: po-nom 1.8s ease-out; }
+@keyframes po-nom { 0%, 70% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ── Le pupitre ── */
+#pupitre { position: absolute; pointer-events: none; }
+#pupitre button { pointer-events: auto; }
+/* Pour un gaucher, tout le pupitre se retourne : ses positions sont ecrites en
+   debut et fin de ligne, il suffit de changer le sens. */
+html[data-main='gauche'] #pupitre { direction: rtl; }
+html[data-poche='debout'] #pupitre {
+  left: 0; right: 0; bottom: 0; height: var(--pupitre);
+  background:
+    radial-gradient(circle at 12px 66px, var(--laiton) 0 2.5px, transparent 3px),
+    radial-gradient(circle at calc(100% - 12px) 66px, var(--laiton) 0 2.5px, transparent 3px),
+    linear-gradient(180deg, #2b2119, #17120e 34%, #0f0c0a);
+  border-top: 3px solid var(--laiton);
+  box-shadow: 0 -8px 20px rgba(0, 0, 0, 0.5);
+}
+
+/* La vie */
+.po-vie { position: absolute; display: flex; align-items: center; gap: 8px; }
+html[data-poche='debout'] .po-vie {
+  top: 5px; height: 48px; inset-inline-start: 12px; width: calc(100% - 24px - 192px);
+}
+html[data-poche='couche'] .po-vie {
+  left: 50%; bottom: calc(var(--bas) - 2px); transform: translateX(-50%);
+  width: min(30vw, 260px); height: 34px;
+}
+html[data-poche] #hud-health-bar { flex: 1; min-width: 0; gap: 8px; }
+html[data-poche] #hud-health-icon { display: none; }
+html[data-poche] #hud-health-track {
+  order: 2; flex: 1; width: auto; height: 16px;
+  border: 1px solid var(--lisere); background: #0a0705;
+}
+html[data-poche] #hud-health-text {
+  min-width: 2.2ch; font: 700 1.35rem/1 'Space Mono', monospace; color: var(--etincelle);
+  text-shadow: 0 1px 3px #000;
+}
+html[data-poche] .hud-key { width: 24px; height: 24px; font-size: 14px; }
+
+/* Le barillet : une chambre par arme, avec ce qu'il reste dedans */
+.po-barillet { position: absolute; display: flex; gap: 6px; }
+html[data-poche='debout'] .po-barillet { top: 5px; inset-inline-end: 10px; width: 184px; }
+.po-chambre {
+  flex: 1; min-width: 0; height: 48px; padding: 0;
+  display: grid; place-content: center; justify-items: center; gap: 1px;
+  color: #6d5a45; background: #0c0907;
+  border: 1px solid #3a2c1e; border-radius: 9px;
+}
+html[data-poche] .po-chambre .ico { width: 36px; height: 20px; stroke-width: 2.2; }
+.po-chambre b { font: 700 0.95rem/1 'Space Mono', monospace; }
+.po-chambre:not(.est-pourvue) { border-style: dashed; }
+.po-chambre:not(.est-pourvue) b { visibility: hidden; }
+.po-chambre.est-pourvue { color: var(--laiton-sur-clair); background: var(--plaque-claire); }
+.po-chambre.est-en-main {
+  color: #1a0f05; border-color: var(--etincelle);
+  background: linear-gradient(180deg, #ffdf9c, #d9903c);
+}
+.po-chambre.est-vide b { text-decoration: line-through; }
+.po-chambre.est-pourvue.est-presse { background: var(--laiton); }
+
+/* Le manche */
+.po-repos, .po-bague { width: 112px; height: 112px; border-radius: 50%; }
+.po-repos {
+  position: absolute; bottom: calc(var(--bas) + 28px); inset-inline-start: calc(var(--cote) + 18px);
+  border: 2px dashed rgba(217, 144, 60, 0.4);
+  background: radial-gradient(circle, rgba(217, 144, 60, 0.3) 0 20px, rgba(10, 7, 5, 0.35) 21px);
+}
+html[data-poche='debout'] .po-repos { bottom: calc((var(--pupitre) - 60px - 112px) / 2); }
+.po-bague {
+  position: fixed; left: -56px; top: -56px; z-index: 2; pointer-events: none; opacity: 0;
+  background: rgba(10, 7, 5, 0.3); will-change: transform;
+}
+.po-bague.est-tenu { opacity: 1; }
+#pouces:has(.po-bague.est-tenu) .po-repos { opacity: 0; }
+/* L'endurance fait le tour du manche : elle se lit la ou elle se depense. */
+.po-bague::before {
+  content: ''; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(var(--laiton-sur-sombre) var(--endurance), rgba(80, 60, 40, 0.5) 0);
+  -webkit-mask: radial-gradient(circle, transparent 50px, #000 51px);
+  mask: radial-gradient(circle, transparent 50px, #000 51px);
+}
+.po-bague.est-sprint::before { background: conic-gradient(var(--etincelle) var(--endurance), rgba(196, 71, 44, 0.8) 0); }
+.po-pommeau {
+  position: absolute; left: 30px; top: 30px; width: 52px; height: 52px; border-radius: 50%;
+  border: 2px solid #5a3513;
+  background: radial-gradient(circle at 38% 32%, #ffe7b4, var(--laiton) 62%, #8a5220);
+}
+
+/* Les actions, en arc autour de la gachette */
+.po-actions > button {
+  position: absolute; border-radius: 50%; padding: 0;
+  display: grid; place-content: center; justify-items: center; gap: 1px;
+  font: 700 0.875rem/1 'Jost', sans-serif; letter-spacing: -0.02em;
+  color: var(--laiton-sur-clair);
+}
+.po-tir {
+  inset-inline-end: calc(var(--cote) + 2px); bottom: calc(var(--bas) + 4px);
+  width: 104px; height: 104px;
+  color: #fff !important; font-size: 1.1rem !important; font-weight: 900 !important;
+  background: radial-gradient(circle at 42% 34%, #e0684c, #a33620 68%, #6d2010);
+  border: 4px solid #3a1a10; box-shadow: 0 0 0 2px var(--lisere);
+}
+html[data-poche] .po-tir .ico { width: 34px; height: 34px; }
+.po-tir.est-presse { background: #ff9b6a; color: #1a0f05 !important; }
+.po-tir.est-vide { background: #3a2c24; color: var(--laiton-sur-clair) !important; }
+.po-bouton {
+  width: 68px; height: 68px;
+  background: rgba(29, 23, 18, 0.92); border: 2px solid var(--lisere);
+}
+.po-esquive { inset-inline-end: calc(var(--cote) + 116px); bottom: calc(var(--bas) + 2px); }
+.po-esquive::before {
+  content: ''; position: absolute; inset: -5px; border-radius: 50%;
+  background: conic-gradient(var(--veilleuse) var(--recharge, 100%), transparent 0);
+  -webkit-mask: radial-gradient(circle, transparent 34px, #000 35px);
+  mask: radial-gradient(circle, transparent 34px, #000 35px);
+}
+.po-esquive:not(.est-prete) { opacity: 0.65; }
+.po-porte { inset-inline-end: calc(var(--cote) + 72px); bottom: calc(var(--bas) + 98px); }
+.po-porte.est-proche {
+  color: #06202c; background: var(--veilleuse-sur-sombre); border-color: #fff;
+  transform: scale(1.12);
+}
+.po-porte.est-verrou { color: #fff; background: #8f2f1b; }
+.po-bouton.est-presse { background: var(--laiton); color: #1a0f05; }
+
+/* Couche */
+html[data-poche='couche'] #pupitre { inset: 0; }
+html[data-poche='couche'] .po-barillet {
+  flex-direction: column; gap: 4px; width: 60px;
+  top: calc(var(--haut) + 54px); inset-inline-end: calc(var(--cote) - 6px);
+}
+html[data-poche='couche'] .po-chambre { flex: none; height: 44px; opacity: 0.92; }
+html[data-poche='couche'] .po-repos { inset-inline-start: calc(var(--cote) + 34px); }
+html[data-poche='couche'] .po-tir:not(.est-presse, .est-vide) { background: radial-gradient(circle at 42% 34%, rgba(224, 104, 76, 0.92), rgba(140, 44, 24, 0.86)); }
+html[data-poche='couche'] #kill-feed { top: var(--haut); right: calc(var(--cote) + 62px); max-width: 32vw; }
+html[data-poche='couche'] .po-nom-arme { right: calc(var(--cote) + 62px); top: calc(var(--haut) + 66px); bottom: auto; }
+html[data-poche='couche'] #interact-hint { bottom: calc(var(--bas) + 44px); }
+html[data-poche='couche'][data-main='gauche'] .po-nom-arme { right: auto; left: calc(var(--cote) + 62px); top: calc(var(--haut) + 104px); }
+html[data-poche='couche'][data-main='gauche'] #minimap-container { left: calc(var(--cote) + 64px); }
+html[data-poche='couche'][data-main='gauche'] :is(.po-compteurs, #hud-combo.po-chaine) { left: calc(var(--cote) + 162px); }
+
+/* ═══ LES ECRANS ═══ */
+html[data-poche] :is(#briefing-screen, #pause-screen, #death-screen, #win-screen,
+  #level-complete-screen, #upgrade-screen, #weapon-swap-screen) {
+  padding: var(--haut) var(--cote) var(--bas);
+  min-height: 0; overflow: hidden; touch-action: manipulation;
+}
+html[data-poche] :is(#death-screen, #win-screen, #level-complete-screen, #upgrade-screen, #weapon-swap-screen) {
+  background: radial-gradient(ellipse at 50% 20%, #2a1a10, #0c0806 70%);
+}
+
+/* ── Prise en main ── */
+html[data-poche] #briefing-screen {
+  bottom: var(--pupitre); animation: none; justify-content: flex-end;
+  background: linear-gradient(180deg, rgba(10, 7, 5, 0.62), rgba(10, 7, 5, 0.88));
+}
+html[data-poche] .briefing-border { display: none; }
+.pm { width: 100%; max-width: 520px; color: var(--laiton-sur-clair); font: 400 1rem/1.35 'Jost', sans-serif; }
+.pm h2, .pp h2 { font: 900 1.7rem/1.1 'Jost', sans-serif !important; letter-spacing: 0 !important; color: var(--etincelle) !important; }
+.pm ul { list-style: none; margin: 10px 0 14px; display: grid; gap: 7px; }
+.pm li b { color: var(--etincelle); display: block; }
+html[data-poche] #btn-briefing-start {
+  animation: none; opacity: 1; min-height: 60px; padding: 0 18px; letter-spacing: 0.08em;
+  color: #1a0f05; background: linear-gradient(180deg, #ffdf9c, #e2a04c 62%, #c9822f); border: 0;
+}
+html[data-etat='briefing'] :is(#minimap-container, .po-compteurs, .po-pause, #crosshair, .po-nom-arme) { visibility: hidden; }
+html[data-etat='briefing'] #damage-indicators { display: none; }
+
+/* ── Pause ── */
+html[data-poche] #pause-screen { background: rgba(10, 7, 5, 0.8); justify-content: stretch; }
+html[data-poche] #pause-screen > :not(.pp) { display: none; }
+.pp { flex: 1; width: 100%; max-width: 520px; min-height: 0; display: flex; flex-direction: column; }
+.pp-haut { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; gap: 12px; text-align: center; }
+.pp-haut p { font: 400 1rem/1.4 'Jost', sans-serif; color: var(--laiton-sur-clair); }
+.pp .cadran { width: min(74%, 250px); }
+.pp-bas { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.pp-rangee { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+html[data-poche] #pause-screen :is(.arcade-lien, .arcade-son) { position: static; flex: none; }
+.p-bouton--discret { width: auto; flex: 1; min-height: 48px; padding: 0 8px; background: none; color: var(--laiton-sur-clair); }
+
+/* ── Bilans et fins ── */
+html[data-poche] .arcade-fin { justify-content: flex-start; }
+html[data-poche] .arcade-fin h1 {
+  font-size: min(8.6vw, 40px); letter-spacing: 0.02em; margin-top: clamp(4px, 4vh, 40px); animation: none;
+}
+html[data-poche] .arcade-fin .cadran { width: min(72%, 270px); margin-top: clamp(8px, 2.5vh, 26px); flex: none; }
+html[data-poche] .arcade-fin-chiffre { font-size: min(17vw, 76px); margin-top: 8px; }
+html[data-poche] .arcade-fin-lignes { margin-top: 8px; font-size: 1rem; line-height: 1.45; letter-spacing: 0; opacity: 1; }
+html[data-poche] #death-compare { font: 400 1rem/1.35 'Jost', sans-serif; color: var(--veilleuse-sur-clair); width: 100%; }
+html[data-poche] .arcade-fin-libre { display: none; }
+html[data-poche] .arcade-fin-actions {
+  margin-top: auto; padding: 0; width: 100%; max-width: 520px;
+  display: grid; grid-template-columns: 1fr 1fr; gap: 10px;
+}
+html[data-poche] .arcade-fin-action {
+  width: 100%; min-height: 50px; padding: 0 6px; justify-content: center;
+  font: 700 0.95rem 'Jost', sans-serif; letter-spacing: 0.06em; border-radius: 10px;
+  color: var(--etincelle); background: var(--plaque); border: 1px solid var(--lisere);
+}
+html[data-poche] .arcade-fin-action.est-premiere {
+  grid-column: 1 / -1; min-height: 64px; font-size: 1.2rem; font-weight: 900;
+  color: #1a0f05; background: linear-gradient(180deg, #ffdf9c, #e2a04c 62%, #c9822f); border: 0;
+  box-shadow: 0 3px 0 #7a4a18; margin-bottom: 3px;
+}
+
+/* ── Amelioration : trois plaques, sous le pouce ── */
+html[data-poche] #upgrade-screen { justify-content: flex-end; align-items: stretch; }
+html[data-poche] #upgrade-screen h1 { font-size: 1.8rem; text-align: center; text-shadow: none; margin-top: auto; }
+html[data-poche] .upgrade-subtitle { font: 400 1.05rem 'Jost', sans-serif; text-align: center; margin: 6px 0 auto; color: var(--laiton-sur-clair); }
+html[data-poche] #upgrade-choices { flex-wrap: nowrap; flex-direction: column; gap: 12px; }
+html[data-poche] .upgrade-card {
+  display: grid; grid-template-columns: 56px 1fr; column-gap: 14px; align-content: center;
+  min-height: clamp(84px, 16vh, 118px); padding: 10px 14px; text-align: left;
+  background: linear-gradient(180deg, #3a2a1c, var(--plaque)); border: 1px solid var(--laiton); border-radius: 12px;
+}
+html[data-poche] .upgrade-card:active { background: var(--laiton); }
+html[data-poche] .upgrade-card .uc-icon {
+  grid-row: 1 / 4; align-self: center; margin: 0; width: 56px; height: 56px;
+  display: grid; place-items: center; border-radius: 50%;
+  color: #1a0f05; background: radial-gradient(circle at 40% 32%, #ffe7b4, var(--laiton));
+}
+html[data-poche] .uc-icon .ico { width: 32px; height: 32px; }
+html[data-poche] .upgrade-card .uc-name { font-size: 1.1rem; line-height: 1.15; }
+html[data-poche] .upgrade-card .uc-desc { font: 400 1rem/1.25 'Jost', sans-serif; margin-top: 3px; color: var(--veilleuse-sur-clair); }
+html[data-poche] .upgrade-card .uc-stack { font: 700 0.9rem 'Jost', sans-serif; }
+
+/* ── Echange d'arme : deux cartes cote a cote ── */
+html[data-poche] #weapon-swap-screen { justify-content: flex-end; }
+html[data-poche] #weapon-swap-screen h1 { font-size: 1.8rem; margin: auto 0; text-shadow: none; }
+html[data-poche] :is(.swap-vs, .swap-hint) { display: none; }
+html[data-poche] .swap-container { width: 100%; max-width: 560px; align-items: stretch; gap: 10px; }
+html[data-poche] .swap-card {
+  flex: 1; min-width: 0; padding: 12px 8px 8px; border-width: 1px; border-radius: 12px;
+  display: flex; flex-direction: column; background: var(--plaque);
+}
+html[data-poche] .swap-card:active { border-color: var(--etincelle); }
+html[data-poche] .swap-card canvas {
+  width: 100% !important; height: auto !important; aspect-ratio: 1.25; object-fit: cover;
+  border: 0; background: #0c0907; border-radius: 8px;
+}
+html[data-poche] .swap-label { font: 700 0.95rem 'Jost', sans-serif; letter-spacing: 0.08em; }
+html[data-poche] .swap-name { font-size: 1.05rem; line-height: 1.15; min-height: 2.3em; display: grid; place-content: center; }
+html[data-poche] .swap-stats { font: 400 0.95rem/1.5 'Jost', sans-serif; color: var(--laiton-sur-clair); margin-bottom: 10px; }
+html[data-poche] .swap-stats .better { color: #7fe3ae; }
+html[data-poche] .swap-stats .better::after { content: ' ▲'; }
+html[data-poche] .swap-stats .worse { color: #ff9b80; }
+html[data-poche] .swap-stats .worse::after { content: ' ▼'; }
+.swap-action {
+  display: grid; place-items: center; min-height: 56px; margin-top: auto; border-radius: 9px;
+  font: 900 1.05rem 'Jost', sans-serif; letter-spacing: 0.06em;
+  color: var(--etincelle); border: 1px solid var(--lisere); background: var(--plaque-claire);
+}
+#swap-new .swap-action { color: #1a0f05; border: 0; background: linear-gradient(180deg, #ffdf9c, #d9903c); }
+
+/* ── La descente ── */
+#level-transition .cadran {
+  position: absolute; left: 50%; top: 50%; width: min(70vw, 270px, 55vh); translate: -50% -92%;
+  opacity: 0; transition: opacity 0.2s;
+}
+#level-transition.is-closed .cadran { opacity: 1; }
+html[data-poche] #level-transition-label { padding-top: 90px; }
+html[data-poche] .uc-impression :is(.uc-impression-desc, .uc-impression-stack) { font: 400 1.05rem 'Jost', sans-serif; }
+
+/* ═══ COUCHE : deux colonnes, l'image a gauche, le pouce a droite ═══ */
+html[data-poche='couche'] #accueil-poche {
+  display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: auto auto 1fr; column-gap: 28px;
+}
+html[data-poche='couche'] .acc-barre { grid-column: 1 / -1; }
+html[data-poche='couche'] .acc-affiche { grid-column: 1; margin-top: 0; }
+html[data-poche='couche'] #splash-screen .acc-affiche h1 { font-size: min(6.6vw, 15vh, 60px); }
+html[data-poche='couche'] .acc-affiche p { font-size: 1rem; margin-top: 4px; max-width: 38ch; }
+html[data-poche='couche'] .acc-cadran { grid-column: 1; margin: auto 0 0; padding: 4px 0 0; }
+html[data-poche='couche'] .acc-cadran .cadran { width: min(100%, 74vh); }
+html[data-poche='couche'] .acc-lecture { margin-top: 2px; }
+html[data-poche='couche'] .acc-commandes { grid-column: 2; grid-row: 2 / 4; align-self: end; }
+html[data-poche='couche'] .feuille { max-height: 94%; }
+html[data-poche='couche'] .feuille-fond.est-translucide { flex-direction: row; justify-content: stretch; }
+html[data-poche='couche'] .est-translucide .feuille {
+  width: 45%; max-height: none; border-top: 0; border-left: 3px solid var(--laiton); border-radius: 16px 0 0 16px;
+}
+html[data-poche='couche'] .pm { max-width: 460px; }
+html[data-poche='couche'] #briefing-screen {
+  justify-content: center;
+  background: radial-gradient(ellipse 62% 90% at center, rgba(10, 7, 5, 0.94) 55%, rgba(10, 7, 5, 0.3));
+}
+html[data-poche='couche'] .pm p { display: none; }
+html[data-poche='couche'] .pm ul { margin: 8px 0 10px; gap: 4px; }
+html[data-poche='couche'] .pp { max-width: none; flex-direction: row; gap: 28px; }
+html[data-poche='couche'] .pp > div { flex: 1; min-width: 0; }
+html[data-poche='couche'] .pp-haut { gap: 6px; }
+html[data-poche='couche'] .pp-bas { align-content: center; }
+html[data-poche='couche'] .arcade-fin[style*='flex'] {
+  display: grid !important; grid-template-columns: 1fr 1fr; column-gap: 28px;
+  grid-template-rows: auto minmax(0, 1fr) auto auto auto; align-items: center;
+}
+html[data-poche='couche'] .arcade-fin > * { grid-column: 2; margin-top: 0; }
+html[data-poche='couche'] .arcade-fin h1 { grid-column: 1; grid-row: 1; margin-top: 0; font-size: min(4.6vw, 38px); }
+html[data-poche='couche'] .arcade-fin .cadran { grid-column: 1; grid-row: 2; width: min(100%, 66vh); margin: 0 auto; }
+html[data-poche='couche'] .arcade-fin-lignes { grid-column: 1; grid-row: 3; margin: 0; }
+html[data-poche='couche'] #death-compare { grid-column: 1; grid-row: 4; margin: 0; max-width: none; }
+html[data-poche='couche'] .arcade-fin-chiffre { grid-row: 1; font-size: min(9vw, 60px); }
+html[data-poche='couche'] .arcade-fin-actions { grid-row: 2 / 5; align-self: end; margin: 0; }
+html[data-poche='couche'] .arcade-fin .arcade-sr { grid-column: 1; grid-row: 1; }
+html[data-poche='couche'] #upgrade-choices { flex-direction: row; }
+html[data-poche='couche'] .upgrade-card { flex: 1; min-width: 0; min-height: 170px; grid-template-columns: 1fr; text-align: center; justify-items: center; }
+html[data-poche='couche'] .upgrade-card .uc-icon { grid-row: auto; margin-bottom: 8px; }
+html[data-poche='couche'] .swap-container { max-width: none; }
+html[data-poche='couche'] #weapon-swap-screen h1 { font-size: 1.3rem; }
+html[data-poche='couche'] .swap-card { display: grid; grid-template-columns: 38% 1fr; column-gap: 12px; grid-template-rows: auto auto 1fr auto; }
+html[data-poche='couche'] .swap-card canvas { grid-row: 1 / 4; margin: 0; aspect-ratio: 1; }
+html[data-poche='couche'] .swap-name { min-height: 0; margin: 2px 0; }
+html[data-poche='couche'] .swap-stats { font-size: 0.9rem; line-height: 1.35; margin-bottom: 6px; }
+html[data-poche='couche'] .swap-action { grid-column: 1 / -1; min-height: 50px; }
+
+/* ── Petits ecrans debout ── */
+@media (max-width: 345px) {
+  html[data-poche='debout'] .po-barillet { width: 156px; }
+  html[data-poche='debout'] .po-vie { width: calc(100% - 24px - 164px); }
+  .po-tir { width: 92px; height: 92px; inset-inline-end: 10px; }
+  .po-esquive { inset-inline-end: 110px; }
+  .po-bouton { width: 60px; height: 60px; font-size: 0.875rem !important; }
+  .po-esquive::before { -webkit-mask: radial-gradient(circle, transparent 30px, #000 31px); mask: radial-gradient(circle, transparent 30px, #000 31px); }
+  .po-porte { bottom: calc(var(--bas) + 94px); inset-inline-end: 66px; }
+  .po-repos { inset-inline-start: 14px; }
+}
+@media (max-width: 375px) and (orientation: portrait) {
+  html[data-poche] .swap-card { padding-inline: 4px; }
+  html[data-poche] .swap-stats { font-size: 0.875rem; letter-spacing: -0.02em; white-space: nowrap; }
+}
+@media (max-width: 640px) and (orientation: landscape) {
+  .acc-petits { grid-template-columns: 1fr 1fr; }
+  .acc-petits button {
+    grid-auto-flow: column; justify-content: center; align-items: center;
+    gap: 8px; min-height: 48px;
+  }
+  html[data-poche='couche'] .pp { gap: 14px; }
+  html[data-poche='couche'] .pp .pp-haut { flex: 0.8; }
+  .pp-rangee .p-bouton--discret { padding: 0 2px; font-size: 0.95rem; letter-spacing: 0; }
+}
+@media (max-height: 620px) and (orientation: portrait) {
+  .acc-affiche { margin-top: 2px; }
+  .acc-cadran .cadran { width: 210px; }
+  .pp .cadran { width: 180px; }
+  html[data-poche] .arcade-fin .cadran { width: 180px; }
+  .pm { font-size: 0.94rem; line-height: 1.25; }
+  .pm ul { gap: 3px; margin: 6px 0 8px; }
+  .pm p { display: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body:not(.reduce-motion-off) .feuille { animation: none; }
+}

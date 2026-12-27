@@ -17,7 +17,7 @@ import { poserBoutonsSon } from './arcade/boutonSon';
 import { poserDosDeBoite } from './arcade/dosDeBoite';
 import { poserBoutonsPartage } from './arcade/ecranFin';
 import { poserLiensArcade } from './arcade/lienArcade';
-import { TOUCH_DEVICE } from './core/pointer';
+import { POCHE, TOUCH_DEVICE } from './core/pointer';
 import { camera, fatalError, renderer, scene } from './core/renderer';
 import { setReduceMotion, settings } from './core/settings';
 import * as state from './core/state';
@@ -25,6 +25,7 @@ import { installInputHandlers } from './game/input';
 import { startLoop } from './game/loop';
 import { installMenuEvents } from './game/menuEvents';
 import { installTouchControls } from './game/touch';
+import { installerPoche } from './poche';
 import { buildMenuScene } from './world/menuScene';
 
 // Passerelle d'inspection, uniquement en developpement : permet d'observer la
@@ -53,9 +54,11 @@ if (!fatalError) {
 
   installInputHandlers();
   installMenuEvents();
-  // Le calque tactile ne se pose que la ou le doigt est le seul pointeur : sur
-  // ordinateur il volerait les clics du canvas pour des boutons inutiles.
-  if (TOUCH_DEVICE) installTouchControls();
+  // Le telephone a sa propre composition, ecrans et commandes compris. Le calque
+  // tactile d'origine reste celui de la tablette ; sur ordinateur, aucun des
+  // deux ne se pose, ils voleraient les clics du canvas.
+  if (POCHE) installerPoche();
+  else if (TOUCH_DEVICE) installTouchControls();
 
   buildMenuScene();
   startLoop();

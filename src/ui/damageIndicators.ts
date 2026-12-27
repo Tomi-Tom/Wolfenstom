@@ -12,6 +12,7 @@
 import { DOM } from '../core/dom';
 import { player } from '../core/state';
 import { angleTo, shortestAngle } from '../core/angles';
+import { cadre } from '../core/renderer';
 
 interface Indicator {
   el: HTMLElement;
@@ -36,8 +37,10 @@ export function showDamageDirection(sourceX: number, sourceZ: number): void {
   const el = document.createElement('div');
   el.className = 'dmg-indicator';
 
-  const cx = window.innerWidth / 2;
-  const cy = window.innerHeight / 2;
+  // Le centre de la vue, qui n'est pas celui de l'ecran sur un telephone debout.
+  const { largeur, hauteur } = cadre.mesurer();
+  const cx = largeur / 2;
+  const cy = hauteur / 2;
   const radius = Math.min(cx, cy) * RING_RATIO;
   // Repere ecran : l'angle nul pointe vers le haut, d'ou le quart de tour.
   const screenAngle = -relAngle + Math.PI / 2;

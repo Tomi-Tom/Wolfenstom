@@ -116,3 +116,14 @@ export function isNearClosedDoor(): boolean {
   return doors.some((door) => !door.open && !door.secret
     && distanceToDoor(door.x, door.y) < CFG.TILE * 2);
 }
+
+/**
+ * Ce que ferait une demande d'ouverture ici, pour le bouton du telephone. Un
+ * passage secret n'est jamais annonce : le decouvrir reste l'affaire du joueur.
+ */
+export function porteAPortee(): 'aucune' | 'libre' | 'verrouillee' {
+  const door = doors.find((d) => !d.open && !d.secret
+    && distanceToDoor(d.x, d.y) < CFG.TILE * REACH_TILES);
+  if (!door) return 'aucune';
+  return door.locked && player.keys <= 0 ? 'verrouillee' : 'libre';
+}

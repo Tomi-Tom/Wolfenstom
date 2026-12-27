@@ -47,7 +47,26 @@ main.ts          amorçage
 | `weapons/` | Armes : modèles 3D, vue à la première personne, tir. |
 | `fx/` | Effets visuels sans règle de jeu. |
 | `ui/` | Tout ce qui écrit dans le DOM. |
-| `game/` | Orchestration : boucle, états, entrées, interface. |
+| `game/` | Orchestration : boucle, états, entrées, interface. `touch.ts` est le calque tactile de la **tablette**. |
+| `poche/` | La composition **téléphone** : écrans et commandes à deux pouces, posés par `main.ts` seulement si `POCHE` est vrai. |
+
+---
+
+## Le téléphone
+
+`src/poche/` n'ajoute aucune règle : il écrit dans `input`, `inputKeys` et
+`player.angle` comme le clavier et la souris, et surveille `game.state` pour
+habiller l'écran du moment. Où toucher :
+
+- `gestes.ts` : tout ce qui se règle au ressenti (manche, courbe du regard,
+  coup de piston, finesse d'image), sans DOM, donc testé en chiffres ;
+- `commandes.ts` : les doigts, le pupitre et ses témoins ;
+- `ecran.ts` : la part de l'écran donnée à la vue, l'angle de la caméra et la
+  cadence de rendu, à travers `cadre` de `core/renderer.ts` ;
+- `accueil.ts`, `ecrans.ts`, `panneau.ts`, `feuille.ts` : les écrans, les
+  réglages et le bouton retour ;
+- `poche.css` : tout est sous `html[data-poche]`, ni l'ordinateur ni la
+  tablette n'en lisent une règle.
 
 ---
 

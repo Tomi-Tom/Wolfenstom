@@ -148,6 +148,8 @@ export function showUpgradeScreen(onChosen: () => void): void {
   for (const upgrade of drawUpgrades(CHOICES)) {
     const card = document.createElement('div');
     card.className = 'upgrade-card';
+    // La composition telephone dessine sa propre icone d'apres cet identifiant.
+    card.dataset.amelioration = upgrade.id;
 
     const icon = document.createElement('div');
     icon.className = 'uc-icon';

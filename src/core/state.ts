@@ -256,6 +256,12 @@ export const inputKeys: Record<string, boolean> = {};
 export const input = {
   mouseDown: false,
   pointerLocked: false,
+  /**
+   * Direction du manche tactile dans le repere du joueur, de longueur 1 ou
+   * nulle. Seule la direction compte : la vitesse reste celle du clavier.
+   */
+  mancheAvant: 0,
+  mancheDroite: 0,
 };
 
 /**
@@ -266,6 +272,8 @@ export const input = {
 export function resetInputState(): void {
   for (const code in inputKeys) inputKeys[code] = false;
   input.mouseDown = false;
+  input.mancheAvant = 0;
+  input.mancheDroite = 0;
   player.shooting = false;
 }
 

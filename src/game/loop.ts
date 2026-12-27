@@ -14,7 +14,7 @@
 import { getBiome } from '../config/biomes';
 import { CFG } from '../config/constants';
 import { DOM } from '../core/dom';
-import { camera, clock, renderer, scene } from '../core/renderer';
+import { cadre, camera, clock, renderer, scene } from '../core/renderer';
 import { saveRun } from '../core/runSave';
 import { game, player, world } from '../core/state';
 import { showFatalError } from '../core/renderer';
@@ -145,7 +145,7 @@ function frame(): void {
     const dt = clock.delta();
     if (game.state === 'menu') updateMenuCamera(dt);
     else update(dt);
-    renderer.render(scene, camera);
+    if (cadre.avantRendu()) renderer.render(scene, camera);
   } catch (error) {
     errorCount++;
     if (errorCount <= MAX_REPORTED_ERRORS) {

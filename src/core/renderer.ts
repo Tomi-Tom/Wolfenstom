@@ -41,6 +41,7 @@ function createInertRenderer(): THREE.WebGLRenderer {
     setSize() {},
     setPixelRatio() {},
     render() {},
+    compile() {},
     dispose() {},
     capabilities: { getMaxAnisotropy: () => 1 },
   } as unknown as THREE.WebGLRenderer;
@@ -102,9 +103,27 @@ export const clock = {
   },
 };
 
-/** Reajuste le rendu et la camera a la taille de la fenetre. */
+/** Ce que la vue occupe a l'ecran, et l'angle vertical de la camera. */
+export interface MesureVue { largeur: number; hauteur: number; champ: number }
+
+/**
+ * Les deux reglages que la couche telephone remplace : la part de l'ecran
+ * laissee au monde (debout, le bas est un pupitre), et l'accord donne avant
+ * chaque rendu — un ecran de pause n'a pas besoin de soixante images identiques.
+ * Partout ailleurs, la vue prend toute la fenetre et chaque image est rendue.
+ */
+export const cadre = {
+  mesurer: (): MesureVue => ({
+    largeur: window.innerWidth, hauteur: window.innerHeight, champ: 75,
+  }),
+  avantRendu: (): boolean => true,
+};
+
+/** Reajuste le rendu et la camera a la taille de la vue. */
 export function handleResize(): void {
-  camera.aspect = window.innerWidth / window.innerHeight;
+  const { largeur, hauteur, champ } = cadre.mesurer();
+  camera.fov = champ;
+  camera.aspect = largeur / hauteur;
   camera.updateProjectionMatrix();
-  renderer.setSize(window.innerWidth, window.innerHeight);
+  renderer.setSize(largeur, hauteur);
 }

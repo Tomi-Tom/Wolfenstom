@@ -28,6 +28,18 @@ export const TOUCH_DEVICE: boolean =
   && window.matchMedia('(hover: none) and (pointer: coarse)').matches;
 
 /**
+ * Vrai sur un telephone, tenu debout ou couche. La tablette n'en est pas : elle
+ * garde la page large et les commandes de `game/touch.ts`. Le telephone, lui,
+ * recoit la composition de `src/poche/`.
+ */
+export const POCHE: boolean =
+  typeof window !== 'undefined'
+  && typeof window.matchMedia === 'function'
+  && window.matchMedia(
+    '(pointer: coarse) and (max-width: 760px), (pointer: coarse) and (max-height: 500px)',
+  ).matches;
+
+/**
  * Verrouille la souris sur un element, si tant est que ca ait un sens.
  *
  * Deux gardes, et chacune couvre un plantage reel : Safari iOS n'expose pas du
@@ -36,7 +48,8 @@ export const TOUCH_DEVICE: boolean =
  * toute facon rien a verrouiller.
  */
 export function lockPointer(element: Element): void {
-  if (TOUCH_DEVICE) return;
+  // Certains telephones annoncent un survol : la seconde garde les couvre.
+  if (TOUCH_DEVICE || POCHE) return;
   if (typeof element.requestPointerLock !== 'function') return;
   // Le navigateur peut refuser (page non focalisee, geste utilisateur absent) :
   // `pointerlockerror` s'en charge, mais certaines versions rejettent la

@@ -16,7 +16,9 @@ import { clearRun } from '../core/runSave';
 import { settings } from '../core/settings';
 import { playSound } from '../engine/audio/sfx';
 import { stopAmbient } from '../engine/audio/ambient';
-import { clearGameTimeouts, game, inputKeys, player, resetArenaState } from '../core/state';
+import {
+  clearGameTimeouts, game, input, inputKeys, player, resetArenaState,
+} from '../core/state';
 import { triggerShake } from '../fx/shake';
 import { showDamageDirection } from '../ui/damageIndicators';
 import { resetMessages } from '../ui/messages';
@@ -72,6 +74,10 @@ export function updatePlayerMovement(dt: number): void {
   if (inputKeys.KeyS) { moveX -= forwardX; moveZ -= forwardZ; }
   if (inputKeys.KeyA) { moveX -= rightX; moveZ -= rightZ; }
   if (inputKeys.KeyD) { moveX += rightX; moveZ += rightZ; }
+  // Le manche du telephone donne une direction fine ; la somme est normalisee
+  // plus bas comme celle du clavier, donc personne ne va plus vite au pouce.
+  moveX += forwardX * input.mancheAvant + rightX * input.mancheDroite;
+  moveZ += forwardZ * input.mancheAvant + rightZ * input.mancheDroite;
 
   const moving = moveX !== 0 || moveZ !== 0;
 
